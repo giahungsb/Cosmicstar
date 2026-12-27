@@ -1,0 +1,185 @@
+const { EmbedBuilder } = require("discord.js");
+const { useHooks } = require("zihooks");
+
+const maxBet = 250000;
+const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
+const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
+const zigold = "✨"; // Sao emoji
+const spin = "🔄"; // Spinning emoji for animation
+const heads = "🟦"; // Blue square for heads
+const tails = "🟥"; // Red square for tails
+
+module.exports.data = {
+	name: "coinflip",
+	description: "Trò chơi tung đồng xu với hệ thống cược",
+	type: 1,
+	options: [
+		{
+			name: "side",
+			description: "Chọn mặt đồng xu",
+			type: 3,
+			required: true,
+			choices: [
+				{ name: "Ngửa (Heads)", value: "heads" },
+				{ name: "Sấp (Tails)", value: "tails" },
+			],
+		},
+		{
+			name: "bet",
+			description: "Số tiền cược (mặc định: 100, tối thiểu: 20, thắng nhận về 1,95x)",
+			type: 4,
+			required: false,
+			min_value: minBet,
+			max_value: maxBet,
+		},
+	],
+	integration_types: [0],
+	contexts: [0, 1],
+};
+
+/**
+ * @param { object } command - object command
+ * @param { import("discord.js").CommandInteraction } command.interaction - interaction
+ * @param { import("../../lang/vi.js") } command.lang - language
+ */
+module.exports.execute = async ({ interaction, lang }) => {
+	// Check if useHooks is available
+	if (!useHooks) {
+		console.error("useHooks is not available");
+		return (
+			interaction?.reply?.({ content: "System is under maintenance, please try again later.", ephemeral: true }) ||
+			console.error("No interaction available")
+		);
+	}
+	const DataBase = useHooks.get("db");
+	const choice = interaction.options.getString("side");
+	let bet = interaction.options.getInteger("bet") || 100;
+	const words = lang?.Coinflip ?? {};
+	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
+
+	// Validate bet amount
+	if (bet < minBet) {
+		const errorEmbed = new EmbedBuilder()
+			.setTitle("❌ Lỗi")
+			.setColor("#FF0000")
+			.setDescription(`Cược tối thiểu là ${minBet} Sao!`);
+		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+	}
+
+	if (bet > maxBet) {
+		bet = maxBet;
+	}
+
+	// Check database availability
+	if (!DataBase) {
+		const errorEmbed = new EmbedBuilder()
+			.setTitle("❌ Lỗi Database")
+			.setColor("#FF0000")
+			.setDescription("Không thể kết nối đến database. Vui lòng thử lại sau!");
+		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+	}
+
+	try {
+		// Check if user has enough Sao
+		const userDB = await DataBase.ZiUser.findOne({ userID: interaction.user.id });
+		const userBalance = userDB?.coin || 0;
+
+		if (userBalance < bet) {
+			const errorEmbed = new EmbedBuilder()
+				.setTitle("❌ Không đủ Sao")
+				.setColor("#FF0000")
+				.setDescription(
+					`Bạn không có đủ Sao để cược! Bạn có **${userBalance.toLocaleString()} Sao** nhưng cần **${bet.toLocaleString()} Sao**.`,
+				)
+				.addFields({
+					name: "💡 Gợi ý",
+					value: "Sử dụng `/sao` để kiểm tra số dư hoặc chơi các trò chơi khác để kiếm Sao!",
+				});
+			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+		}
+
+		const displayChoice = choice === "heads" ? (words.head ?? "Ngửa") : (words.tail ?? "Sấp");
+
+		// Initial embed with spinning animation
+		const spinningEmbed = new EmbedBuilder()
+			.setTitle(`${zigold} Sao Coinflip`)
+			.setColor("#FFD700")
+			.setDescription(
+				`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Sao** và chọn **${displayChoice}**\n\n${spin} Đồng xu đang quay...`,
+			)
+			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
+
+		const message = await interaction.reply({ embeds: [spinningEmbed], fetchReply: true });
+
+		// Simulate coin flip delay for suspense
+		setTimeout(async () => {
+			try {
+				// First, atomically deduct the bet amount
+				const deductResult = await DataBase.ZiUser.findOneAndUpdate(
+					{ userID: interaction.user.id, coin: { $gte: bet } },
+					{ $inc: { coin: -bet, xp: 1 } },
+					{ new: true, upsert: false },
+				);
+
+				if (!deductResult) {
+					const errorEmbed = new EmbedBuilder()
+						.setTitle("❌ Không đủ Sao")
+						.setColor("#FF0000")
+						.setDescription("Bạn không còn đủ Sao để thực hiện cược này!");
+					return await message.edit({ embeds: [errorEmbed] });
+				}
+
+				const result = Math.random() < 0.5 ? "heads" : "tails";
+				const win = choice === result;
+				const displayResult = result === "heads" ? (words.head ?? "Ngửa") : (words.tail ?? "Sấp");
+				const resultEmoji = result === "heads" ? heads : tails;
+
+				let resultText = "";
+				let embedColor = "";
+				let newBalance = deductResult.coin;
+
+				if (win) {
+					// Total payout 1.95x bet (bet already deducted above)
+					const payout = Math.floor(bet * payoutMultiplier);
+					const winResult = await DataBase.ZiUser.findOneAndUpdate(
+						{ userID: interaction.user.id },
+						{ $inc: { coin: payout } },
+						{ new: true },
+					);
+					newBalance = winResult?.coin ?? newBalance + payout;
+					resultText = `${resultEmoji} **${displayResult}** - Bạn thắng **${zigold} ${(payout - bet).toLocaleString()} Sao** (nhận về ${payout.toLocaleString()} Sao)!`;
+					embedColor = "#00FF00";
+				} else {
+					resultText = `${resultEmoji} **${displayResult}** - Bạn thua **${zigold} ${bet.toLocaleString()} Sao**... 😢`;
+					embedColor = "#FF0000";
+				}
+
+				const finalEmbed = new EmbedBuilder()
+					.setTitle(`${zigold} Sao Coinflip - Kết quả`)
+					.setColor(embedColor)
+					.setDescription(
+						`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Sao** và chọn **${displayChoice}**\n\n` +
+							`🎯 ${words.result ?? "Kết quả"}: ${resultText}\n\n` +
+							`💰 Số dư mới: **${newBalance.toLocaleString()} Sao**`,
+					)
+					.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
+
+				await message.edit({ embeds: [finalEmbed] });
+			} catch (error) {
+				console.error("Coinflip error:", error);
+				const errorEmbed = new EmbedBuilder()
+					.setTitle("❌ Lỗi")
+					.setColor("#FF0000")
+					.setDescription("Có lỗi xảy ra khi thực hiện lệnh. Vui lòng thử lại!");
+				await message.edit({ embeds: [errorEmbed] });
+			}
+		}, 2500); // 2.5 second delay for suspense
+	} catch (error) {
+		console.error("Coinflip error:", error);
+		const errorEmbed = new EmbedBuilder()
+			.setTitle("❌ Lỗi")
+			.setColor("#FF0000")
+			.setDescription("Có lỗi xảy ra khi thực hiện lệnh. Vui lòng thử lại!");
+		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+	}
+};

@@ -25,6 +25,8 @@ const MODEL_CONFIGS = {
 			"xp",
 			"level",
 			"coin",
+			"bankCoin",
+			"birthday",
 			"starterGranted",
 			"lang",
 			"volume",
@@ -109,6 +111,8 @@ const MODEL_CONFIGS = {
 		defaults: {
 			level: 1,
 			coin: 0,
+			bankCoin: 0, // Cosmicstar v3.1: ngân hàng Sao (không lãi)
+			birthday: null, // "MM-DD" hoặc null
 			starterGranted: false,
 			volume: 100,
 			color: "Random",
@@ -179,9 +183,12 @@ const MODEL_CONFIGS = {
 			"counting",
 			"ticket",
 			"youtube",
+			"levelRoles",
+			"birthdayChannel",
+			"starboard",
 		],
 		indexedFields: ["id", "guildId"],
-		jsonFields: ["voice", "joinToCreate", "autoRole", "noitu", "counting", "ticket", "youtube"],
+		jsonFields: ["voice", "joinToCreate", "autoRole", "noitu", "counting", "ticket", "youtube", "levelRoles", "birthdayChannel", "starboard"],
 		dateFields: ["updatedAt"],
 		defaults: {
 			voice: { logMode: false },
@@ -217,6 +224,10 @@ const MODEL_CONFIGS = {
 			youtube: {
 				channels: [],
 			},
+			// Cosmicstar v3.1 (nhóm A): role thưởng cấp / sinh nhật / starboard.
+			levelRoles: {}, // { "<level>": "<roleId>" }
+			birthdayChannel: { channelId: null, roleId: null },
+			starboard: { enabled: false, channelId: null, threshold: 3 },
 		},
 		touchUpdatedAt: true,
 	},
@@ -285,6 +296,8 @@ const SQLITE_SCHEMA_SQL = [
 		"xp" INTEGER,
 		"level" INTEGER,
 		"coin" INTEGER,
+		"bankCoin" INTEGER,
+		"birthday" TEXT,
 		"starterGranted" BOOLEAN,
 		"lang" TEXT,
 		"volume" INTEGER,
@@ -378,8 +391,12 @@ const SQLITE_SCHEMA_SQL = [
 		"music_channel" TEXT,
 		"updatedAt" DATETIME,
 		"noitu" TEXT,
+		"counting" TEXT,
 		"ticket" TEXT,
-		"youtube" TEXT
+		"youtube" TEXT,
+		"levelRoles" TEXT,
+		"birthdayChannel" TEXT,
+		"starboard" TEXT
 	)`,
 	`CREATE INDEX IF NOT EXISTS "ziguilds_guildId_idx" ON "ziguilds"("guildId")`,
 	`CREATE TABLE IF NOT EXISTS "ziconfesses" (
@@ -465,12 +482,17 @@ const SQLITE_ADDITIONAL_COLUMNS = {
 		["equippedWeapon", "TEXT"],
 		["weaponShards", "INTEGER"],
 		["starterGranted", "BOOLEAN"],
+		["bankCoin", "INTEGER"],
+		["birthday", "TEXT"],
 	],
 	ziguilds: [
 		["noitu", "TEXT"],
 		["counting", "TEXT"],
 		["ticket", "TEXT"],
 		["youtube", "TEXT"],
+		["levelRoles", "TEXT"],
+		["birthdayChannel", "TEXT"],
+		["starboard", "TEXT"],
 	],
 };
 
@@ -1484,6 +1506,10 @@ const createLocalDatabase = () => {
 		ZiGuild: createModel(db, "ZiGuild"),
 		ZiConfess: createModel(db, "ZiConfess"),
 		ZiGuildCommand: createModel(db, "ZiGuildCommand"),
+		// Cosmicstar v3.1: LocalDB trước đây thiếu ZiNote/ZiData khiến
+		// nhắc việc/starboard/xổ số... mất tính năng khi fallback.
+		ZiNote: createModel(db, "ZiNote"),
+		ZiData: createModel(db, "ZiData"),
 	};
 };
 

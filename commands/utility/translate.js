@@ -1,194 +1,163 @@
 const { EmbedBuilder } = require("discord.js");
-const translate = require("@iamtraction/google-translate");
+const { LANGUAGES, languageName, isSupported, detectLangHeuristic, translateText } = require("../../utils/translateCore.js");
+
+// Cosmicstar v3.1 (nhóm B): dịch thuật qua MyMemory (chính, không key) +
+// @iamtraction/google-translate (dự phòng), xem utils/translateCore.js.
+// - /translate text [to] [from]: không chọn "to" thì Anh -> Việt, Việt -> Anh.
+// - cs dich <nội dung> (hoặc cs dich en <nội dung> để chỉ định ngôn ngữ đích).
+// Bản cũ dùng option "lang" và không có try/catch (lỗi là sập lệnh), nay đổi
+// thành "to"/"from" theo đặc tả v3.1 và bọc lỗi đầy đủ.
+
+const CHOICES = [
+	{ name: "Tiếng Việt", value: "vi" },
+	{ name: "English", value: "en" },
+	{ name: "Tiếng Trung (giản thể)", value: "zh-cn" },
+	{ name: "Tiếng Nhật", value: "ja" },
+	{ name: "Tiếng Hàn", value: "ko" },
+	{ name: "Tiếng Thái", value: "th" },
+	{ name: "Tiếng Pháp", value: "fr" },
+	{ name: "Tiếng Đức", value: "de" },
+	{ name: "Tiếng Tây Ban Nha", value: "es" },
+];
+
 module.exports.data = {
 	name: "translate",
-	description: "Translate any language",
+	alias: ["dich"],
+	description: "Dịch văn bản giữa các ngôn ngữ",
 	type: 1, // slash command
 	options: [
 		{
 			name: "text",
-			description: "Text to translate",
+			description: "Nội dung cần dịch",
 			type: 3, // string
 			required: true,
 			autocomplete: true,
 		},
 		{
-			name: "lang",
-			description: "Language to translate to",
-			type: 3, // string
+			name: "to",
+			description: "Dịch sang ngôn ngữ (trống = Việt <-> Anh tự động)",
+			type: 3,
 			required: false,
-			choices: [
-				{ name: "Tiếng Việt", value: "vi" },
-				{ name: "English", value: "en" },
-				{ name: "Chinese Simplified", value: "zh-cn" },
-				{ name: "Japanese", value: "ja" },
-				{ name: "Korean", value: "ko" },
-				{ name: "Español", value: "es" },
-				{ name: "Français", value: "fr" },
-				{ name: "Deutsch", value: "de" },
-				{ name: "Italiano", value: "it" },
-				{ name: "Thai", value: "th" },
-			],
+			choices: CHOICES,
+		},
+		{
+			name: "from",
+			description: "Ngôn ngữ gốc (trống = tự nhận diện Việt/Anh)",
+			type: 3,
+			required: false,
+			choices: [{ name: "Tự nhận diện", value: "auto" }, ...CHOICES],
 		},
 	],
 	integration_types: [0, 1],
 	contexts: [0, 1, 2],
 };
 
+function errorEmbed(text) {
+	return new EmbedBuilder().setColor("Red").setDescription(text);
+}
+
+function clip(text, max) {
+	const clean = String(text || "");
+	return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
+}
+
+async function handleTranslate({ text, to, from, user, send }) {
+	const original = String(text || "").trim();
+	if (!original) {
+		return send({
+			embeds: [errorEmbed("❌ Bạn chưa nhập nội dung cần dịch. Ví dụ: `cs dich hello world` hoặc `/translate text: xin chào`.")],
+		});
+	}
+	// Không chọn ngôn ngữ đích: gốc Việt -> Anh, còn lại -> Việt.
+	const target = to || (detectLangHeuristic(original) === "vi" ? "en" : "vi");
+	try {
+		const result = await translateText({ text: original, from: from || "auto", to: target });
+		const sourceLabel = result.source === "mymemory" ? "MyMemory" : result.source === "google" ? "Google Translate" : "—";
+		const embed = new EmbedBuilder()
+			.setColor("Random")
+			.setTitle(`🌐 ${languageName(result.from)} → ${languageName(result.to)}`)
+			.addFields(
+				{ name: `Bản gốc (${languageName(result.from)})`, value: clip(original, 1024) },
+				{ name: `Bản dịch (${languageName(result.to)})`, value: clip(result.text, 1024) },
+			)
+			.setFooter({
+				text: [
+					`Nguồn dịch: ${sourceLabel}`,
+					result.truncated ? "Nội dung dài nên chỉ dịch phần đầu" : null,
+					`Yêu cầu bởi ${user?.username || "bạn"}`,
+				]
+					.filter(Boolean)
+					.join(" · ")
+					.slice(0, 2048),
+				iconURL: user?.displayAvatarURL?.({ size: 1024 }) ?? null,
+			})
+			.setTimestamp();
+		return send({ embeds: [embed] });
+	} catch (err) {
+		return send({ embeds: [errorEmbed(`❌ ${err?.message || "Dịch không thành công, bạn thử lại sau nhé."}`)] });
+	}
+}
+
 /**
  * @param { object } command - object command
  * @param { import ("discord.js").CommandInteraction } command.interaction - interaction
  * @param { import('../../lang/vi.js') } command.lang - language
  */
-
-module.exports.execute = async ({ interaction, lang }) => {
-	await interaction.deferReply();
-	const { options, user } = interaction;
-	const text = options.getString("text", true);
-	const langTo = options.getString("lang", false) || lang?.name || "en";
-	const translated = await translate(text, { from: "auto", to: langTo });
-	const embed = new EmbedBuilder()
-		.setTitle(`Translated ${this.language[translated.from.language.iso]} -> ${this.language[langTo]}:`)
-		.setDescription(translated.text)
-		.setColor(lang?.color || "Random")
-		.setFooter({
-			text: `${lang.until.requestBy} ${user?.username}`,
-			iconURL: user.displayAvatarURL({ size: 1024 }),
-		})
-		.setTimestamp();
-
-	await interaction.editReply({ embeds: [embed] });
-};
-
-/**
- * @param { object } autocomplete - object autocomplete
- * @param { AutocompleteInteraction } autocomplete.interaction - interaction
- * @param { import('../../lang/vi.js') } autocomplete.lang - language
- */
-
-module.exports.autocomplete = async ({ interaction, lang }) => {
+module.exports.execute = async ({ interaction }) => {
 	try {
-		const text = interaction.options.getString("text", true);
-		const langTo = lang?.name || "en";
-		const translated = await translate(text, { to: langTo });
-		const transtext = translated.from?.text?.value;
-		if (!transtext) return;
-		await interaction.respond([
-			{
-				name: transtext,
-				value: transtext.replace(/[\[\]]/g, ""),
-			},
-		]);
-		return;
-	} catch (e) {
-		console.error(e);
+		await handleTranslate({
+			text: interaction.options?.getString?.("text", true) || "",
+			to: interaction.options?.getString?.("to") || null,
+			from: interaction.options?.getString?.("from") || "auto",
+			user: interaction.user,
+			send: (payload) => interaction.editReply(payload),
+		});
+	} catch (err) {
+		console.error("[translate]", err);
+		await interaction.editReply({ embeds: [errorEmbed("❌ Có lỗi khi dịch. Bạn thử lại sau ít phút nhé.")] }).catch(() => {});
 	}
 };
 
-module.exports.language = {
-	auto: "Automatic",
-	af: "Afrikaans",
-	sq: "Albanian",
-	am: "Amharic",
-	ar: "Arabic",
-	hy: "Armenian",
-	az: "Azerbaijani",
-	eu: "Basque",
-	be: "Belarusian",
-	bn: "Bengali",
-	bs: "Bosnian",
-	bg: "Bulgarian",
-	ca: "Catalan",
-	ceb: "Cebuano",
-	ny: "Chichewa",
-	"zh-cn": "Chinese Simplified",
-	"zh-tw": "Chinese Traditional",
-	co: "Corsican",
-	hr: "Croatian",
-	cs: "Czech",
-	da: "Danish",
-	nl: "Dutch",
-	en: "English",
-	eo: "Esperanto",
-	et: "Estonian",
-	tl: "Filipino",
-	fi: "Finnish",
-	fr: "French",
-	fy: "Frisian",
-	gl: "Galician",
-	ka: "Georgian",
-	de: "German",
-	el: "Greek",
-	gu: "Gujarati",
-	ht: "Haitian Creole",
-	ha: "Hausa",
-	haw: "Hawaiian",
-	iw: "Hebrew",
-	hi: "Hindi",
-	hmn: "Hmong",
-	hu: "Hungarian",
-	is: "Icelandic",
-	ig: "Igbo",
-	id: "Indonesian",
-	ga: "Irish",
-	it: "Italian",
-	ja: "Japanese",
-	jw: "Javanese",
-	kn: "Kannada",
-	kk: "Kazakh",
-	km: "Khmer",
-	ko: "Korean",
-	ku: "Kurdish (Kurmanji)",
-	ky: "Kyrgyz",
-	lo: "Lao",
-	la: "Latin",
-	lv: "Latvian",
-	lt: "Lithuanian",
-	lb: "Luxembourgish",
-	mk: "Macedonian",
-	mg: "Malagasy",
-	ms: "Malay",
-	ml: "Malayalam",
-	mt: "Maltese",
-	mi: "Maori",
-	mr: "Marathi",
-	mn: "Mongolian",
-	my: "Myanmar (Burmese)",
-	ne: "Nepali",
-	no: "Norwegian",
-	ps: "Pashto",
-	fa: "Persian",
-	pl: "Polish",
-	pt: "Portuguese",
-	pa: "Punjabi",
-	ro: "Romanian",
-	ru: "Russian",
-	sm: "Samoan",
-	gd: "Scots Gaelic",
-	sr: "Serbian",
-	st: "Sesotho",
-	sn: "Shona",
-	sd: "Sindhi",
-	si: "Sinhala",
-	sk: "Slovak",
-	sl: "Slovenian",
-	so: "Somali",
-	es: "Spanish",
-	su: "Sundanese",
-	sw: "Swahili",
-	sv: "Swedish",
-	tg: "Tajik",
-	ta: "Tamil",
-	te: "Telugu",
-	th: "Thai",
-	tr: "Turkish",
-	uk: "Ukrainian",
-	ur: "Urdu",
-	uz: "Uzbek",
-	vi: "Vietnamese",
-	cy: "Welsh",
-	xh: "Xhosa",
-	yi: "Yiddish",
-	yo: "Yoruba",
-	zu: "Zulu",
+/** Prefix: cs dich <nội dung> · cs dich <mã ngôn ngữ> <nội dung> (vd: cs dich ja xin chào) */
+module.exports.run = async ({ message, args }) => {
+	try {
+		const tokens = [...(args || [])];
+		let to = null;
+		if (tokens.length > 1 && isSupported(tokens[0].toLowerCase())) {
+			to = tokens.shift().toLowerCase();
+		}
+		await handleTranslate({
+			text: tokens.join(" ").trim(),
+			to,
+			from: "auto",
+			user: message.author,
+			send: (payload) => message.reply(payload),
+		});
+	} catch (err) {
+		console.error("[translate]", err);
+		await message.reply({ embeds: [errorEmbed("❌ Có lỗi khi dịch. Bạn thử lại sau ít phút nhé.")] }).catch(() => {});
+	}
 };
+
+/**
+ * Autocomplete an toàn: không gọi API dịch theo từng phím gõ (bản cũ làm vậy
+ * nên dễ chậm/hết hạn mức), chỉ gợi lại chính nội dung đang gõ nếu đủ ngắn.
+ * Mọi lỗi đều nuốt và trả danh sách rỗng, không bao giờ crash.
+ */
+module.exports.autocomplete = async ({ interaction }) => {
+	try {
+		const focused = interaction.options?.getFocused?.() ?? interaction.options?.getString?.("text") ?? "";
+		const text = String(focused || "").trim();
+		if (!text || text.length > 100) return interaction.respond([]);
+		return interaction.respond([{ name: `Dịch: ${text}`.slice(0, 100), value: text }]);
+	} catch {
+		try {
+			return interaction.respond([]);
+		} catch {
+			return null;
+		}
+	}
+};
+
+// Giữ export cũ cho tương thích nếu nơi khác còn đọc bảng ngôn ngữ.
+module.exports.language = { auto: "Tự nhận diện", ...LANGUAGES };

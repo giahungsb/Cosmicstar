@@ -227,7 +227,7 @@ module.exports.execute = async (interaction) => {
 	}
 
 	const langfunc = Functions.get("ZiRank");
-	const lang = await langfunc.execute({ user, XpADD: interaction.isAutocomplete() ? 0 : 1 });
+	const lang = await langfunc.execute({ user, XpADD: interaction.isAutocomplete() ? 0 : 1, member: interaction.member }); // member: role thưởng cấp (v3.1)
 
 	try {
 		if (interaction.isAutocomplete()) {

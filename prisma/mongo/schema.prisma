@@ -17,6 +17,8 @@ model ZiUser {
   xp                 Int?
   level              Int?
   coin               Int?
+  bankCoin           Int?
+  birthday           String?
   starterGranted     Boolean?
   lang               String?
   volume             Int?
@@ -122,6 +124,9 @@ model ZiGuild {
   counting      Json?
   ticket        Json?
   youtube       Json?
+  levelRoles      Json?
+  birthdayChannel Json?
+  starboard       Json?
 
   @@index([guildId])
   @@map("ziguilds")

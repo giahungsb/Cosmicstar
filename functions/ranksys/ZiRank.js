@@ -2,6 +2,7 @@ const { useHooks } = require("zihooks");
 const config = useHooks.get("config");
 const path = require("path");
 const { ensureStarterGrant } = require("../../utils/starterGrant.js");
+const { applyLevelRolesForMember } = require("../../utils/levelRoles.js");
 
 function getLang(lang) {
 	const defaultLang = config?.DefaultLang || "en";
@@ -40,7 +41,7 @@ function enqueueForUser(userId, task) {
 	return run;
 }
 
-async function applyRank({ user, XpADD, CoinADD }) {
+async function applyRank({ user, XpADD, CoinADD, member }) {
 	const DataBase = useHooks.get("db");
 	if (!DataBase || !user) return null;
 
@@ -84,21 +85,45 @@ async function applyRank({ user, XpADD, CoinADD }) {
 			// condition failed would create a duplicate row.
 			{ new: true, upsert: !existing },
 		);
-		if (updated) return userData;
+		if (updated) {
+			// Cosmicstar v3.1: role thưởng cấp độ. Áp theo cấp hiện tại
+			// (không chỉ khi vừa lên cấp trong lượt này) để mốc đạt được
+			// từ lệnh game không truyền member vẫn được bù ở tương tác
+			// kế tiếp; applyLevelRoles chỉ thêm role còn thiếu.
+			if (member?.guild) {
+				await applyLevelRolesForMember(DataBase, member, newLevel).catch(() => {});
+			}
+			return {
+				userData,
+				rank: {
+					level: newLevel,
+					previousLevel: level,
+					leveledUp: newLevel > level,
+					xp: newXp,
+				},
+			};
+		}
 		// Balance changed under us (concurrent spend): re-read and recompute.
 	}
 	console.error(`ZiRank: could not apply update for user ${user.id} after retries`);
 	return null;
 }
 
-module.exports.execute = async ({ user, XpADD = 1, CoinADD = 0 }) => {
+// Trả về lang như cũ, kèm langdef._rank = { level, previousLevel,
+// leveledUp, xp } (v3.1) để caller biết vừa lên cấp. Truyền thêm
+// `member` (GuildMember) để bot tự cấp role thưởng cấp độ nếu server
+// đã cấu hình bằng /levelrole.
+module.exports.execute = async ({ user, XpADD = 1, CoinADD = 0, member }) => {
 	if (!useHooks) return;
 	try {
 		if (user) {
-			const userData = await enqueueForUser(user.id, () => applyRank({ user, XpADD, CoinADD }));
-			if (userData) {
-				const langdef = getLang(userData.lang);
-				langdef.color = userData.color;
+			const result = await enqueueForUser(user.id, () => applyRank({ user, XpADD, CoinADD, member }));
+			if (result?.userData) {
+				// Clone nông để _rank/color của người này không ghi đè
+				// lên object lang dùng chung trong require cache.
+				const langdef = { ...getLang(result.userData.lang) };
+				langdef.color = result.userData.color;
+				langdef._rank = result.rank;
 				return langdef;
 			}
 		}

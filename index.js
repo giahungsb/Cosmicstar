@@ -24,7 +24,7 @@ const client = new Client({
 		GatewayIntentBits.DirectMessageReactions,
 		GatewayIntentBits.MessageContent,
 	],
-	partials: [Partials.User, Partials.GuildMember, Partials.Message, Partials.Channel],
+	partials: [Partials.User, Partials.GuildMember, Partials.Message, Partials.Channel, Partials.Reaction], // Reaction: starboard (v3.1)
 	allowedMentions: { parse: ["users"], repliedUser: false },
 });
 const startup = new StartupManager(client);

@@ -140,7 +140,7 @@ module.exports.execute = async (message) => {
 	// Get the user's language preference
 	const langfunc = Functions.get("ZiRank");
 
-	const lang = await langfunc.execute({ user: message.author, XpADD: 1 });
+	const lang = await langfunc.execute({ user: message.author, XpADD: 1, member: message.member }); // member: role thưởng cấp (v3.1)
 
 	modinteraction(message);
 

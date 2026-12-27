@@ -158,7 +158,7 @@ module.exports.execute = async (message) => {
 	//tts
 	if (message.channel?.isThread?.() && message.channel?.name?.startsWith(`${message?.client?.user?.username} TTS |`)) {
 		const langfunc = Functions.get("ZiRank");
-		const lang = await langfunc.execute({ user: message.author, XpADD: 0 });
+		const lang = await langfunc.execute({ user: message.author, XpADD: 0, member: message.member });
 		return await reqTTS(message, lang);
 	}
 	// Auto Responder

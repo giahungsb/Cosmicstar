@@ -31,6 +31,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const DataBase = useHooks.get("db");
 
 	let coin = 0;
+	let bankCoin = 0; // Cosmicstar v3.1: ngân hàng Sao
 	let level = 1;
 	let xp = 1;
 	let starPoints = 0;
@@ -43,6 +44,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			const userDB = await DataBase.ZiUser.findOne({ userID: targetUser.id });
 			if (userDB) {
 				coin = userDB.coin || 0;
+				bankCoin = userDB.bankCoin || 0;
 				level = userDB.level || 1;
 				xp = userDB.xp || 1;
 				starPoints = userDB.starPoints || 0;
@@ -75,7 +77,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 		.setTitle("✨ Ví Sao")
 		.setColor("#FFD700")
 		.setDescription(
-			`**${displayName}** đang có **${fmt(coin)} Sao** ✨\n` +
+			`**${displayName}** đang có **${fmt(coin + bankCoin)} Sao** ✨\n` +
+				`👛 Ví **${fmt(coin)}** · 🏦 Ngân hàng **${fmt(bankCoin)}** (\`/nganhang sodu\`)\n` +
 				`📈 Cấp **${level}** ${xpInfo.bar} \`${fmt(xpInfo.current)}/${fmt(xpInfo.threshold)} XP\``,
 		)
 		.addFields(
@@ -90,7 +93,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	if (huntStreak >= 3) {
 		embed.addFields({ name: "🔥 Chuỗi săn", value: `Đang nóng tay **x${huntStreak}** — săn tiếp kẻo nguội!`, inline: false });
 	}
-	if (coin === 0) {
+	if (coin + bankCoin === 0) {
 		embed.setDescription(`**${displayName}** chưa có Sao nào! Gõ \`/daily\` nhận Sao đầu tiên ${possessive} đi nè ✨`);
 	}
 

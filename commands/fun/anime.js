@@ -1,140 +1,264 @@
 const { EmbedBuilder } = require("discord.js");
+const { searchMedia, getMediaById, statusVi } = require("../../utils/animeCore.js");
+
+// Cosmicstar v3.1 (nhóm B): tra anime/manga qua Jikan (MyAnimeList, không
+// key), xem utils/animeCore.js. Jikan lỗi thì anime còn fallback Kitsu như
+// bản cũ; manga không có nguồn dự phòng nên báo lỗi rõ ràng.
+// - /anime name [type: anime|manga]
+// - cs anime <tên> · cs manga <tên> (alias "manga" đăng ký qua data.alias,
+//   loader nạp vào Mcommands như mọi alias khác; run tự nhận diện alias từ
+//   token thứ hai của tin nhắn giống commands/fun/tuongtac.js).
 
 function removeVietnameseTones(str) {
 	if (!str) return "";
-	str = str.replace(/à|á|ạ|ả|ã|â|ầ|ấ|ậ|ẩ|ẫ|ă|ằ|ắ|ặ|ẳ|ẵ/g, "a");
-	str = str.replace(/è|é|ẹ|ẻ|ẽ|ê|ề|ế|ệ|ể|ễ/g, "e");
-	str = str.replace(/ì|í|ị|ỉ|ĩ/g, "i");
-	str = str.replace(/ò|ó|ọ|ỏ|õ|ô|ồ|ố|ộ|ổ|ỗ|ơ|ờ|ớ|ợ|ở|ỡ/g, "o");
-	str = str.replace(/ù|ú|ụ|ủ|ũ|ư|ừ|ứ|ự|ử|ữ/g, "u");
-	str = str.replace(/ỳ|ý|ỵ|ỷ|ỹ/g, "y");
-	str = str.replace(/đ/g, "d");
-	str = str.replace(/À|Á|Ạ|Ả|Ã|Â|Ầ|Ấ|Ậ|Ẩ|Ẫ|Ă|Ằ|Ắ|Ặ|Ẳ|Ẵ/g, "A");
-	str = str.replace(/È|É|Ẹ|Ẻ|Ẽ|Ê|Ề|Ế|Ệ|Ể|Ễ/g, "E");
-	str = str.replace(/Ì|Í|Ị|Ỉ|Ĩ/g, "I");
-	str = str.replace(/Ò|Ó|Ọ|Ỏ|Õ|Ô|Ồ|Ố|Ộ|Ổ|Ỗ|Ơ|Ờ|Ớ|Ợ|Ở|Ỡ/g, "O");
-	str = str.replace(/Ù|Ú|Ụ|Ủ|Ũ|Ư|Ừ|Ứ|Ự|Ử|Ữ/g, "U");
-	str = str.replace(/Ỳ|Ý|Ỵ|Ỷ|Ỹ/g, "Y");
-	str = str.replace(/Đ/g, "D");
-	str = str.replace(/\u0300|\u0301|\u0303|\u0309|\u0323/g, "");
-	str = str.replace(/\u02C6|\u0306|\u031B/g, "");
-	str = str.replace(/ + /g, " ");
-	str = str.trim();
-	str = str.replace(/!|@|%|\^|\*|\(|\)|\+|\=|\<|\>|\?|\/|,|\.|\:|\;|\'|\"|\&|\#|\[|\]|~|\$|_|`|-|{|}|\||\\/g, " ");
-	return str;
+	return str
+		.normalize("NFD")
+		.replace(/[̀-ͯ]/g, "")
+		.replace(/đ/g, "d")
+		.replace(/Đ/g, "D")
+		.replace(/[^\p{L}\p{N} ]/gu, " ")
+		.replace(/ +/g, " ")
+		.trim();
 }
 
-function getTitle(attributes) {
+function getKitsuTitle(attributes) {
 	return (
 		attributes?.titles?.en ||
 		attributes?.titles?.en_jp ||
 		attributes?.titles?.ja_jp ||
 		attributes?.canonicalTitle ||
-		"Unknown Title"
+		"Không rõ tên"
 	);
 }
 
+// Giữ export cũ: tra Kitsu, nay có timeout và không ném lỗi ra ngoài.
 module.exports.Zisearch = async (params) => {
 	try {
-		let search = encodeURIComponent(removeVietnameseTones(params));
-		// Tăng limit lên một chút để dễ filter theo ID nếu cần
-		const Link = `https://kitsu.io/api/edge/anime?filter[text]=${search}&page[limit]=5`;
-		const response = await fetch(Link);
-		const body = await response.json();
-		return body.data || [];
-	} catch (e) {
-		console.error("API Error:", e);
+		const search = encodeURIComponent(removeVietnameseTones(params));
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 8000);
+		try {
+			const response = await fetch(`https://kitsu.io/api/edge/anime?filter[text]=${search}&page[limit]=5`, {
+				signal: controller.signal,
+			});
+			if (!response.ok) return [];
+			const body = await response.json().catch(() => null);
+			return body?.data || [];
+		} finally {
+			clearTimeout(timer);
+		}
+	} catch {
 		return [];
 	}
 };
 
 module.exports.data = {
 	name: "anime",
-	description: "Xem thông tin anime cực nhanh.",
+	alias: ["manga"],
+	description: "Tra thông tin anime hoặc manga (MyAnimeList)",
 	type: 1,
 	options: [
 		{
 			name: "name",
-			description: "Nhập tên anime bạn muốn tìm",
+			description: "Tên anime/manga bạn muốn tìm",
 			type: 3,
 			required: true,
 			autocomplete: true,
+		},
+		{
+			name: "type",
+			description: "Tìm anime hay manga (mặc định anime)",
+			type: 3,
+			required: false,
+			choices: [
+				{ name: "Anime", value: "anime" },
+				{ name: "Manga", value: "manga" },
+			],
 		},
 	],
 	integration_types: [0, 1],
 	contexts: [0, 1, 2],
 };
 
-module.exports.execute = async ({ interaction, lang }) => {
-	await interaction.deferReply();
+function errorEmbed(text) {
+	return new EmbedBuilder().setColor("Red").setDescription(text);
+}
 
-	const { options, user } = interaction;
-	const query = options.getString("name", true);
+function mediaEmbed(media, user) {
+	const isManga = media.type === "manga";
+	const fields = [
+		{ name: "⭐ Điểm", value: media.score ? `${media.score}/10` : "Chưa có", inline: true },
+		{
+			name: isManga ? "📖 Chương" : "🎞️ Số tập",
+			value: String((isManga ? media.chapters : media.episodes) ?? "Chưa rõ"),
+			inline: true,
+		},
+		{ name: "📌 Trạng thái", value: statusVi(media.status), inline: true },
+	];
+	if (isManga && media.volumes) fields.push({ name: "📚 Số tập truyện", value: String(media.volumes), inline: true });
+	if (media.year) fields.push({ name: "🗓️ Năm", value: String(media.year), inline: true });
+	if (media.rank) fields.push({ name: "🏆 Hạng MAL", value: `#${media.rank}`, inline: true });
+	if (!isManga && media.duration) fields.push({ name: "⏱️ Thời lượng/tập", value: media.duration, inline: true });
+	if (media.genres.length) fields.push({ name: "🏷️ Thể loại", value: media.genres.join(", ").slice(0, 1024), inline: false });
+	const creators = isManga ? media.authors : media.studios;
+	if (creators.length) {
+		fields.push({ name: isManga ? "✍️ Tác giả" : "🎬 Studio", value: creators.join(", ").slice(0, 1024), inline: false });
+	}
 
-	// Tách name và id từ value của autocomplete
-	const [name, id] = query.split(":::");
-	const data = await this.Zisearch(name);
+	const embed = new EmbedBuilder()
+		.setColor(isManga ? "#FF9FB2" : "#4ECDC4")
+		.setTitle(`${isManga ? "📚" : "🍥"} ${media.title}`.slice(0, 256))
+		.setDescription(media.synopsis ? `**Tóm tắt** (tiếng Anh, từ MyAnimeList):\n${media.synopsis}` : "Chưa có tóm tắt cho mục này.")
+		.addFields(fields)
+		.setFooter({
+			text: `Nguồn: Jikan/MyAnimeList · Yêu cầu bởi ${user?.username || "bạn"}`.slice(0, 2048),
+			iconURL: user?.displayAvatarURL?.({ size: 1024 }) ?? null,
+		})
+		.setTimestamp();
+	if (media.url) embed.setURL(media.url);
+	if (media.image) embed.setImage(media.image);
+	return embed;
+}
 
-	if (!data || data.length === 0) {
-		return interaction.editReply({
-			embeds: [new EmbedBuilder().setColor("Red").setDescription(lang?.until?.noresult || "Không tìm thấy anime này rồi!")],
+function kitsuEmbed(entry, user) {
+	const anime = entry.attributes || {};
+	const title = getKitsuTitle(anime);
+	const embed = new EmbedBuilder()
+		.setColor("#4ECDC4")
+		.setTitle(`🍥 ${title}`.slice(0, 256))
+		.setURL(`https://kitsu.io/anime/${entry.id}`)
+		.setDescription(
+			anime.synopsis
+				? `**Tóm tắt** (tiếng Anh, từ Kitsu):\n${anime.synopsis.replace(/<[^>]*>/g, "").split("\n")[0].slice(0, 700)}`
+				: "Chưa có tóm tắt cho anime này.",
+		)
+		.addFields([
+			{ name: "⭐ Điểm", value: anime.averageRating ? `${anime.averageRating}%` : "Chưa có", inline: true },
+			{ name: "🎞️ Số tập", value: String(anime.episodeCount ?? "Chưa rõ"), inline: true },
+			{ name: "🗓️ Phát sóng", value: `${anime.startDate || "??"} → ${anime.endDate || "??"}`, inline: true },
+		])
+		.setFooter({
+			text: `Nguồn dự phòng: Kitsu (Jikan đang lỗi) · Yêu cầu bởi ${user?.username || "bạn"}`.slice(0, 2048),
+			iconURL: user?.displayAvatarURL?.({ size: 1024 }) ?? null,
+		})
+		.setTimestamp();
+	const image = anime.posterImage?.original || anime.coverImage?.large;
+	if (image) embed.setImage(image);
+	return embed;
+}
+
+async function handleMedia({ rawQuery, type, user, send }) {
+	// Value từ autocomplete có dạng "Tên:::mal_id:::anime|manga".
+	const [namePart, idPart, typePart] = String(rawQuery || "").split(":::");
+	const name = (namePart || "").trim();
+	const kind = typePart === "manga" || type === "manga" ? "manga" : "anime";
+	const label = kind === "manga" ? "manga" : "anime";
+	if (!name && !idPart) {
+		return send({
+			embeds: [errorEmbed(`❌ Bạn nhập tên ${label} muốn tìm nhé, ví dụ: \`cs ${label} One Piece\`.`)],
 		});
 	}
 
-	// Tìm anime khớp ID hoặc lấy kết quả đầu tiên
-	let selectedAnime = id ? data.find((a) => a.id === id) : data[0];
-	if (!selectedAnime) selectedAnime = data[0];
+	let media = null;
+	let jikanError = null;
+	try {
+		if (idPart) media = await getMediaById({ id: idPart, type: kind }).catch(() => null);
+		if (!media) {
+			const results = await searchMedia({ query: name, type: kind, limit: 5 });
+			media = results[0] || null;
+		}
+	} catch (err) {
+		jikanError = err;
+	}
 
-	const anime = selectedAnime.attributes;
-	const animeId = selectedAnime.id;
-	const title = getTitle(anime);
+	if (media) return send({ embeds: [mediaEmbed(media, user)] });
 
-	const info = new EmbedBuilder()
-		.setColor(lang?.color || "Blue")
-		.setTitle(`**${title}**`)
-		.setURL(`https://kitsu.io/anime/${animeId}`)
-		.setDescription(
-			`**Synopsis:**\n> ${anime?.synopsis ? anime.synopsis.replace(/<[^>]*>/g, "").split("\n")[0] : "No description available."}\n\n` +
-				`**[[Trailer]](https://www.youtube.com/watch?v=${anime?.youtubeVideoId || "dQw4w9WgXcQ"})**`,
-		)
-		.setThumbnail(anime?.posterImage?.original || "")
-		.setImage(anime?.coverImage?.large || null)
-		.setTimestamp()
-		.setFooter({
-			text: `${lang?.until?.requestBy || "Requested by"} ${user?.username}`,
-			iconURL: user.displayAvatarURL(),
-		})
-		.addFields([
-			{ name: "🗓️ Date", value: `${anime?.startDate || "??"} to ${anime?.endDate || "??"}`, inline: true },
-			{ name: "⭐ Rating", value: `${anime?.averageRating || "??"}%`, inline: true },
-			{ name: "📇 Type", value: `${anime?.showType || "Unknown"}`, inline: true },
-			{ name: "🎞️ Episodes", value: `${anime?.episodeCount || "??"}`, inline: true },
-			{ name: "⏱️ Duration", value: `${anime?.episodeLength || "??"} min`, inline: true },
-			{ name: "🏆 Rank", value: `#${anime?.ratingRank || "N/A"}`, inline: true },
-		]);
+	// Jikan lỗi/không có kết quả: anime còn nguồn dự phòng Kitsu như bản cũ.
+	if (kind === "anime" && name) {
+		const kitsu = await module.exports.Zisearch(name);
+		if (kitsu.length > 0) return send({ embeds: [kitsuEmbed(kitsu[0], user)] });
+	}
 
-	await interaction.editReply({ embeds: [info] }).catch(console.error);
+	if (jikanError?.code === "RATE_LIMIT") {
+		return send({
+			embeds: [
+				errorEmbed("❌ Nguồn tra cứu (Jikan) đang giới hạn tốc độ vì nhiều người tra cùng lúc. Bạn chờ vài giây rồi thử lại nhé."),
+			],
+		});
+	}
+	if (jikanError) {
+		return send({
+			embeds: [errorEmbed(`❌ Không tra được ${label} lúc này (nguồn Jikan đang lỗi). Bạn thử lại sau ít phút nhé.`)],
+		});
+	}
+	return send({
+		embeds: [errorEmbed(`❌ Không tìm thấy ${label} nào khớp với **${name}**. Bạn thử ghi tên tiếng Anh/Nhật gốc nhé.`)],
+	});
+}
+
+/**
+ * @param { object } command - object command
+ * @param { import ("discord.js").CommandInteraction } command.interaction - interaction
+ */
+module.exports.execute = async ({ interaction }) => {
+	try {
+		await handleMedia({
+			rawQuery: interaction.options?.getString?.("name", true) || "",
+			type: interaction.options?.getString?.("type") || "anime",
+			user: interaction.user,
+			send: (payload) => interaction.editReply(payload),
+		});
+	} catch (err) {
+		console.error("[anime]", err);
+		await interaction.editReply({ embeds: [errorEmbed("❌ Có lỗi khi tra cứu. Bạn thử lại sau ít phút nhé.")] }).catch(() => {});
+	}
 };
 
+/** Prefix: cs anime <tên> · cs manga <tên> (alias quyết định loại) */
+module.exports.run = async ({ message, args }) => {
+	try {
+		const tokens = [...(args || [])];
+		// Token thứ hai của tin nhắn là alias đã gõ ("cs manga ...").
+		const invoked = String(message.content || "")
+			.trim()
+			.split(/\s+/)[1]
+			?.toLowerCase();
+		let type = invoked === "manga" ? "manga" : "anime";
+		if (/^(anime|manga)$/i.test(tokens[0] || "")) type = tokens.shift().toLowerCase();
+		await handleMedia({
+			rawQuery: tokens.join(" ").trim(),
+			type,
+			user: message.author,
+			send: (payload) => message.reply(payload),
+		});
+	} catch (err) {
+		console.error("[anime]", err);
+		await message.reply({ embeds: [errorEmbed("❌ Có lỗi khi tra cứu. Bạn thử lại sau ít phút nhé.")] }).catch(() => {});
+	}
+};
+
+/**
+ * Autocomplete qua Jikan (limit 5). Lưu ý: option "name" bắt buộc đứng
+ * trước "type" theo luật Discord nên khi đang gõ tên, type có thể chưa
+ * được chọn — lúc đó gợi ý mặc định là anime; value vẫn ghi rõ loại để
+ * execute tra đúng mục đã chọn. Mọi lỗi (kể cả 429) đều trả rỗng.
+ */
 module.exports.autocomplete = async ({ interaction }) => {
 	try {
-		const focusedValue = interaction.options.getFocused();
-		if (!focusedValue) return;
-
-		const data = await this.Zisearch(focusedValue);
-		if (!data || data.length === 0) return await interaction.respond([]);
-
-		const choices = data.slice(0, 25).map((anime) => {
-			const title = getTitle(anime.attributes);
-			// Value format: "Tên:::ID" để execute có thể parse lại
-			return {
-				name: title.length > 100 ? title.substring(0, 97) + "..." : title,
-				value: `${title.substring(0, 50)}:::${anime.id}`,
-			};
-		});
-
-		await interaction.respond(choices);
-	} catch (e) {
-		console.error("Autocomplete Error:", e);
+		const focused = String(interaction.options?.getFocused?.() || "").trim();
+		if (focused.length < 2) return interaction.respond([]);
+		const type = interaction.options?.getString?.("type") === "manga" ? "manga" : "anime";
+		const results = await searchMedia({ query: focused, type, limit: 5 });
+		const choices = results.slice(0, 5).map((media) => ({
+			name: `${media.title}${media.year ? ` (${media.year})` : ""}`.slice(0, 100),
+			value: `${media.title.slice(0, 60)}:::${media.id}:::${media.type}`.slice(0, 100),
+		}));
+		return interaction.respond(choices);
+	} catch {
+		try {
+			return interaction.respond([]);
+		} catch {
+			return null;
+		}
 	}
 };

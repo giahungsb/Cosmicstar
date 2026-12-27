@@ -1,89 +1,183 @@
-# Hướng dẫn cài đặt Cosmicstar (cho Quỳnh)
+# Hướng dẫn cài đặt và chạy Cosmicstar
 
-Bot chạy trên máy của Quỳnh. Token bot do Quỳnh giữ riêng — **không gửi token qua chat cho bất kỳ ai**.
+Hướng dẫn này dành cho bất kỳ ai muốn tự chạy Cosmicstar trên máy cá nhân, máy chủ riêng hoặc VPS.
 
-## 1. Cài Node.js
-- Cài **Node.js 22 LTS** từ https://nodejs.org (Node 20+ dùng được; ưu tiên 22 LTS cho thư viện native/Prisma).
-- Kiểm tra: mở terminal/PowerShell, gõ `node -v` và `npm -v`.
+## 1. Chuẩn bị
 
-## 2. Giải nén và cài thư viện
-- Giải nén `cosmicstar-zibot-v2.3.zip` vào thư mục riêng (ví dụ `C:\cosmicstar` hoặc `~/cosmicstar`).
-- Giữ nguyên thư mục `packages/` trong bản giải nén — đó là mã nguồn 3 gói lõi (`zihooks`, `@zibot/db`, `@zibot/ziencryptor`) đã clone về chạy thẳng trong bot, `npm install` sẽ tự nối vào; xóa đi là bot không chạy được.
-- Mở terminal tại thư mục đó, chạy:
+Bạn cần:
+
+- Một tài khoản Discord.
+- Một server Discord mà bạn có quyền quản trị để mời bot vào.
+- Node.js 20 trở lên, khuyến nghị Node.js 22 LTS.
+- Git, nếu bạn muốn tải mã nguồn bằng lệnh clone.
+
+Kiểm tra Node.js và npm:
+
+```bash
+node -v
+npm -v
+```
+
+## 2. Tải mã nguồn
+
+```bash
+git clone https://github.com/giahungsb/Cosmicstar.git
+cd Cosmicstar
+```
+
+Giữ nguyên thư mục `packages/` trong mã nguồn. Đây là các gói nội bộ bot cần để khởi động.
+
+## 3. Cài thư viện
 
 ```bash
 npm install
 ```
 
-- Cần mạng lúc cài (tải ffmpeg, prisma, yt-dlp...), có thể mất vài phút. Chỉ dùng `npm install --force` nếu npm báo xung đột peer dependency và đã lưu lại log lỗi; nếu lỗi ở bước `postinstall`/`prisma generate`, chụp màn hình lỗi gửi lại để cùng xem.
+Lần cài đầu tiên cần Internet và có thể mất vài phút. Chỉ dùng `npm install --force` khi npm báo xung đột peer dependency và bạn đã lưu lại thông báo lỗi để kiểm tra.
 
-## 3. Chuẩn bị ứng dụng bot trên Discord Developer Portal
-1. Vào https://discord.com/developers/applications → ứng dụng bot **Cosmicstar** (đổi tên + avatar tại đây).
-2. Mục **Bot** → bật cả hai: **Server Members Intent** và **Message Content Intent** → Save. (Không bật thì bot không đăng nhập được.)
-3. Reset/copy **token** và giữ riêng.
+## 4. Tạo ứng dụng bot trên Discord
 
-## 4. Tạo file `.env`
-Copy `.env.example` thành `.env`, chỉ cần điền tối thiểu:
+1. Mở [Discord Developer Portal](https://discord.com/developers/applications).
+2. Chọn **New Application**, đặt tên cho bot rồi tạo ứng dụng.
+3. Vào mục **Bot**, tạo bot nếu Discord yêu cầu.
+4. Bật hai mục sau rồi bấm **Save Changes**:
+   - **Server Members Intent**
+   - **Message Content Intent**
+5. Sao chép token của bot và giữ riêng. Không gửi token qua chat, không đăng token lên GitHub và không đưa token vào ảnh chụp màn hình.
+
+Nếu token bị lộ, hãy reset token ngay trong Developer Portal.
+
+## 5. Tạo file `.env`
+
+Sao chép file mẫu:
+
+Trên Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Trên macOS/Linux:
+
+```bash
+cp .env.example .env
+```
+
+Mở `.env` và điền tối thiểu:
 
 ```ini
-TOKEN="token-cua-ban"
+TOKEN="token-cua-bot"
 DISABLE_UPDATE="true"
 ```
 
-- Để trống `MONGO` → bot tự dùng SQLite, không cần cài database.
-- `JWT_SECRET`: chỉ cần nếu dùng web dashboard; tự đặt chuỗi ngẫu nhiên dài, **không** dùng giá trị mẫu. Để trống thì dashboard không đăng nhập được nhưng bot vẫn chạy bình thường.
-- `HOYO_COOKIE_SECRET`: **bắt buộc đặt chuỗi ngẫu nhiên dài nếu dùng tính năng HoYoLAB/Genshin** (`/genshin bind/claim/auto`) — cookie được mã hóa AES-256-GCM bằng secret này. Để trống cả `HOYO_COOKIE_SECRET` lẫn `JWT_SECRET` thì bot **từ chối liên kết/nhận daily HoYoLAB** (không lưu cookie dạng thường nữa); cookie cũ chưa mã hóa cũng tạm dừng claim cho tới khi đặt secret để bot mã hóa lại (không bị xóa). Đổi secret sau này thì người dùng phải bind lại cookie.
-- Các API key khác (Gemini, thời tiết, OCR...) đều tùy chọn; thiếu thì tính năng đó tắt êm.
+Các biến khác đều tùy chọn:
 
-## 5. Tạo file `config.js`
-Copy `config.js.example` thành `config.js` rồi sửa:
-- `prefix: "cs "` (đã đặt sẵn)
-- `OwnerID: ["ID Discord của Quỳnh"]` (bật Developer Mode trong Discord → chuột phải vào avatar → Copy User ID)
-- `DevGuild: ["ID server test"]`
-- `SupportServer`, `InviteBot`: thay link placeholder bằng link của mình (InviteBot thay `THAY-BANG-CLIENT-ID-CUA-BAN` bằng Application ID).
-- `DefaultLang: "vi"` (đã đặt sẵn)
+- `MONGO`: chuỗi kết nối MongoDB. Để trống nếu muốn dùng SQLite.
+- `JWT_SECRET`: chuỗi ngẫu nhiên dài dùng cho dashboard. Không dùng giá trị mẫu.
+- `HOYO_COOKIE_SECRET`: bắt buộc đặt chuỗi ngẫu nhiên dài nếu dùng tính năng HoYoLAB/Genshin.
+- `GEMINI_API_KEY`, `WEATHER_API_KEY`, `OCR_API_KEY`: chỉ cần khi dùng tính năng tương ứng.
+- `SERVER_HOST`: mặc định `127.0.0.1`. Không đổi thành `0.0.0.0` nếu chưa có firewall hoặc reverse proxy phù hợp.
+- `SERVER_PORT`: cổng dashboard/API, mặc định `2003`.
 
-> Nếu không tạo `.env`/`config.js`, bot sẽ tự copy từ file mẫu — nhưng vẫn phải điền TOKEN và OwnerID sau đó.
+## 6. Tạo file `config.js`
 
-## 6. (Tùy chọn) Tạo schema SQLite cho chắc chắn
-```bash
-npm run prisma:push:sqlite
+Sao chép file mẫu:
+
+Trên Windows PowerShell:
+
+```powershell
+Copy-Item config.js.example config.js
 ```
-Bỏ qua cũng được, bot tự tạo schema khi kết nối.
 
-## 7. Mời bot vào server test
-Dùng link InviteBot ở bước 5 (quyền tối thiểu: Send Messages, Embed Links, Add Reactions, Connect + Speak cho nhạc; thêm Manage Messages/Roles nếu dùng moderation).
+Trên macOS/Linux:
+
+```bash
+cp config.js.example config.js
+```
+
+Mở `config.js` và sửa các mục quan trọng:
+
+- `prefix`: tiền tố lệnh, mặc định `"cs "`.
+- `OwnerID`: danh sách ID Discord của chủ bot, ví dụ `["123456789012345678"]`.
+- `DevGuild`: danh sách ID server dùng để thử nghiệm, có thể để `[]`.
+- `SupportServer`: link server hỗ trợ của bạn.
+- `InviteBot`: link mời bot, thay `THAY-BANG-CLIENT-ID-CUA-BAN` bằng Application ID trong Developer Portal.
+- `DefaultLang`: ngôn ngữ mặc định, ví dụ `"vi"`.
+
+Cách lấy ID Discord: bật **Developer Mode** trong Discord Settings > Advanced, sau đó chuột phải vào người dùng hoặc server và chọn **Copy User ID** hoặc **Copy Server ID**.
+
+## 7. Mời bot vào server
+
+Dùng link `InviteBot` trong `config.js` hoặc tạo link mời trong Developer Portal tại **OAuth2 > URL Generator**:
+
+- Scopes: `bot`, `applications.commands`.
+- Quyền tối thiểu cho tính năng cơ bản: View Channel, Send Messages, Embed Links, Add Reactions, Connect, Speak và Use Application Commands.
+- Nếu dùng moderation, cấp thêm Manage Messages và Manage Roles khi thật sự cần.
+
+Chỉ cấp quyền bot cần dùng. Không nên cấp Administrator cho bot ở server công cộng.
 
 ## 8. Chạy bot
+
 ```bash
 npm start
 ```
-- Bot tự deploy slash command khi khởi động, không cần chạy lệnh deploy riêng.
-- Log khỏe mạnh có dòng kết nối SQLite thành công, không có lỗi intents/login.
 
-## 9. Test trong server
-Theo thứ tự:
-1. `cs daily` (hoặc `/daily`) — nhận Sao
-2. `cs hunt` vài lần liên tiếp — săn không cooldown, tốn 200 Sao/lần; thú Hiếm trở lên có hiệu ứng vệt sao
-3. `cs zoo` — xem vườn thú (thú Việt Nam + bậc Thần thoại nếu may mắn)
-4. `cs sao` (hoặc `/sao`, `cs balance`) — xem số dư
-5. `/battle`, `/sell`, `/giveanimal @bạn chuot_dong`, `/quests`
-6. Vào voice channel, thử một lệnh nhạc (ví dụ `/play`)
+Khi khởi động thành công, terminal sẽ hiện log kết nối Discord và cơ sở dữ liệu. Bot tự đăng ký slash command khi khởi động.
 
-Có lỗi thì chụp màn hình + copy đoạn log lỗi trong terminal gửi lại (nhớ che token nếu lỡ hiện).
+Để dừng bot, nhấn `Ctrl + C` trong terminal.
 
-## 10. An toàn vận hành
-- **Không mở cổng 2003 ra internet** (web dashboard + trang `/config` sửa được cấu hình). Bot mặc định chỉ nghe `127.0.0.1:2003`; chỉ dùng local `http://localhost:2003`, đừng đổi `SERVER_HOST=0.0.0.0` nếu chưa có firewall/reverse proxy.
-- **Trang `/config` có mật khẩu dùng một lần**: khi chạy bot với `--config`, console in mã truy cập; mở `/config` rồi nhập mã đó (mã đổi ngay sau khi dùng, hết hạn sau 30 phút — luôn dùng mã mới nhất trong console). Coi log console lúc chạy `--config` là bí mật và tắt `--config` khi setup xong.
-- **Nếu đặt bot sau nginx/reverse proxy**: người ngoài có thể trông giống localhost với bot, nên chặn hẳn trang config ở nginx:
+## 9. Kiểm tra sau khi chạy
 
-```nginx
-location ^~ /config     { return 404; }
-location ^~ /api/config { return 404; }
+Thử lần lượt trong server:
+
+```text
+cs daily
+cs hunt
+cs zoo
+cs sao
+/help
 ```
 
-  Nếu vẫn cần vào `/config` qua tên miền, thêm `proxy_set_header X-Forwarded-Host $host;` nếu không các POST sẽ bị 403.
-- Link transcript ticket là link bí mật dùng trong **7 ngày** rồi tự xóa — đừng chia sẻ link cho người không liên quan.
-- Giữ `DISABLE_UPDATE="true"` để bot không tự `git pull` ghi đè bản Cosmicstar.
-- Không chạy 2 bản bot cùng một database.
-- Không chia sẻ file `.env` cho ai.
+Sau đó thử thêm `/battle`, `/sell`, `/giveanimal`, `/quests` và vào kênh thoại để thử `/play`.
+
+## 10. Chạy lâu dài
+
+Khi chạy trên VPS hoặc máy chủ riêng, bạn có thể dùng trình quản lý tiến trình như PM2:
+
+```bash
+npm install -g pm2
+pm2 start index.js --name cosmicstar
+pm2 logs cosmicstar
+```
+
+Không chạy hai bản bot cùng dùng một cơ sở dữ liệu.
+
+## 11. An toàn vận hành
+
+- Không chia sẻ `.env`, `config.js` chứa thông tin riêng, token hoặc khóa API.
+- Không mở cổng dashboard `2003` ra Internet nếu chưa có bảo vệ phù hợp.
+- Giữ `DISABLE_UPDATE="true"` để bot không tự cập nhật mã nguồn ngoài ý muốn.
+- Sao lưu cơ sở dữ liệu trước khi nâng cấp.
+- Khi báo lỗi, gửi log đã che token và các khóa bí mật.
+
+## 12. Lỗi thường gặp
+
+### Bot không đăng nhập được
+
+Kiểm tra token trong `.env`, đồng thời bảo đảm đã bật **Server Members Intent** và **Message Content Intent**.
+
+### Bot online nhưng không phản hồi lệnh prefix
+
+Kiểm tra `prefix` trong `config.js`, quyền xem/gửi tin nhắn của bot trong kênh và **Message Content Intent**.
+
+### Slash command chưa xuất hiện
+
+Chờ vài phút để Discord cập nhật, kiểm tra bot đã được mời với scope `applications.commands`, rồi khởi động lại bot.
+
+### `npm install` bị lỗi
+
+Kiểm tra phiên bản Node.js, kết nối Internet và dung lượng ổ đĩa. Xóa thư mục `node_modules` rồi chạy lại `npm install` nếu lần cài trước bị gián đoạn.
+
+### Bot không phát nhạc
+
+Kiểm tra bot có quyền Connect và Speak trong kênh thoại, đồng thời bảo đảm máy chạy bot có kết nối Internet ổn định.

@@ -39,6 +39,7 @@ const GAME_HELP_LINES = [
 	"`cs nhacviec 10 uống nước` — hẹn nhắc việc sau 10 phút (hoặc `1h`, `2d`), `list` xem, `huy` hủy",
 	"`cs levelrole` — admin đặt role thưởng theo cấp độ",
 	"`cs starboard` — admin đặt kênh ghim tin nhắn được thả nhiều ⭐",
+	"`cs capnhat` — chủ bot/admin kiểm tra/cập nhật bot từ GitHub ngay (bot cũng tự cập nhật khi có bản mới)",
 	"",
 	"## 💞 Xã hội",
 	"`cs tuongtac` — ôm, xoa đầu, bắt tay, ghép đôi, bói vui (alias thẳng: `cs om`, `cs xoa`, `cs batay`, `cs ghepdoi`, `cs boi`)",

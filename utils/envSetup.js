@@ -114,8 +114,8 @@ const ENV_SCHEMA = [
 		icon: "fa-solid fa-server",
 		fields: [
 			{
-				key: "DISABLE_UPDATE",
-				label: "Tắt tự động cập nhật (DISABLE_UPDATE)",
+				key: "AUTO_UPDATE",
+				label: "Tự cập nhật từ GitHub (AUTO_UPDATE)",
 				type: "select",
 				options: ["true", "false"],
 			},

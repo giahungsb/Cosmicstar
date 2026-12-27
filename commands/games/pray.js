@@ -51,7 +51,7 @@ module.exports.execute = async ({ interaction }) => {
 	const now = new Date();
 	let giverDB = await DataBase.ZiUser.findOne({ userID: giver.id });
 	if (!giverDB) {
-		giverDB = await DataBase.ZiUser.create({ userID: giver.id, level: 1, xp: 1, coin: 1000, luckPoints: 0 });
+		giverDB = await DataBase.ZiUser.create({ userID: giver.id, level: 1, xp: 1, coin: 1000, starterGranted: true, luckPoints: 0 });
 	}
 
 	const lastPray = giverDB.lastPray ? new Date(giverDB.lastPray).getTime() : 0;
@@ -82,7 +82,7 @@ module.exports.execute = async ({ interaction }) => {
 	// Cộng điểm may mắn cho người nhận (tạo hồ sơ nếu chưa có)
 	let targetDB = await DataBase.ZiUser.findOne({ userID: target.id });
 	if (!targetDB) {
-		targetDB = await DataBase.ZiUser.create({ userID: target.id, level: 1, xp: 1, coin: 1000, luckPoints: 0 });
+		targetDB = await DataBase.ZiUser.create({ userID: target.id, level: 1, xp: 1, coin: 1000, starterGranted: true, luckPoints: 0 });
 	}
 	await DataBase.ZiUser.updateOne({ userID: target.id }, { $inc: { luckPoints: 1 } });
 	const newLuck = (targetDB.luckPoints || 0) + 1;

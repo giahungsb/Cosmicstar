@@ -1,20 +1,14 @@
-# Chính sách Bảo mật / Security Policy
+# Chính sách bảo mật
 
-## Phiên bản được hỗ trợ / Supported Versions
+## Báo cáo lỗ hổng
 
-| Phiên bản / Version | Được hỗ trợ / Supported |
-| ------------------- | ----------------------- |
-| > 7.3.0             | ✔                       |
-| 2.2.8               | :white_check_mark:      |
-| < 1.0.0             | :x:                     |
+Nếu phát hiện lỗ hổng bảo mật, vui lòng không đăng chi tiết khai thác công khai trước khi dự án có cơ hội xử lý. Hãy tạo issue với tiêu đề bắt đầu bằng `Security:` và chỉ mô tả phạm vi ảnh hưởng ở mức cần thiết, hoặc liên hệ riêng với người duy trì repository nếu có kênh liên hệ phù hợp.
 
-## Báo cáo Lỗ hổng / Reporting a Vulnerability
+Không gửi token bot, khóa API, cookie, dữ liệu người dùng hoặc thông tin đăng nhập trong báo cáo. Hãy che các giá trị bí mật trong log và ảnh chụp màn hình.
 
-Nếu bạn phát hiện ra bất kỳ lỗ hổng bảo mật nào, vui lòng làm theo các bước sau:
+## Vận hành an toàn
 
-1. Tạo Issues với tiêu đề "Security Issue: [Mô tả ngắn gọn]".
-2. Cung cấp mô tả chi tiết về lỗ hổng và các bước để tái tạo nó.
-3. Chúng tôi sẽ xác nhận đã nhận được báo cáo của bạn trong vòng 48 giờ và sẽ cố gắng giải quyết vấn đề trong thời gian sớm nhất
-   có thể.
-
-Chúng tôi đánh giá cao sự giúp đỡ của bạn trong việc giữ cho dự án của chúng tôi an toàn và bảo mật.
+- Giữ token và khóa bí mật trong `.env`.
+- Reset token ngay nếu bị lộ.
+- Chỉ cấp cho bot các quyền Discord thật sự cần thiết.
+- Không mở dashboard quản trị ra Internet nếu chưa có lớp bảo vệ phù hợp.

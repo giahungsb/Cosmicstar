@@ -138,6 +138,8 @@ async function showClaimSuccess(interaction, quest) {
 		play: { name: "Pet Playtime", emoji: "🎾" },
 		gamble: { name: "Lucky Player", emoji: "🎰" },
 		battle: { name: "Battle Warrior", emoji: "⚔️" },
+		pray: { name: "Cầu May Cho Bạn", emoji: "🍀" },
+		cookie: { name: "Tặng Cookie", emoji: "🍪" },
 	};
 
 	// Handle both daily and weekly quests

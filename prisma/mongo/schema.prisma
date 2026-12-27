@@ -48,7 +48,28 @@ model ZiUser {
   loginCount         Int?
   createdAt          DateTime?
   lastBattle         DateTime?
+  starPoints         Int?
+  huntStreak         Int?
+  luckPoints         Int?
+  lastPray           DateTime?
   battleStats        Json?
+  bestDailyStreak      Int?
+  dailyMilestones      Json?
+  inventory            Json?
+  equippedTitle        String?
+  equippedFrame        String?
+  equippedColor        String?
+  starShards           Int?
+  companion            Json?
+  partnerID            String?
+  partnerSince         DateTime?
+  weeklyStats          Json?
+  bestHuntStreak       Int?
+  lastQuestReroll      DateTime?
+  claimedEvents        Json?
+  battleTeam           Json?
+  equippedWeapon       String?
+  weaponShards         Int?
   updatedAt          DateTime?
   afk                Boolean?
   afkReason          String?

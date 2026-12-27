@@ -1,5 +1,6 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { updateQuestProgress } = require("./quests.js");
 
 const cookieEmoji = "🍪"; // Biểu tượng cookie
 const zigoldEmoji = "✨"; // Biểu tượng Sao
@@ -217,6 +218,9 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 		XpADD: xpBonus,
 		CoinADD: 0, // We already handled coins above
 	});
+
+	// Quest xã hội: tặng cookie cho bạn bè.
+	await updateQuestProgress(DataBase, userId, "cookie", 1).catch(() => {});
 
 	// Choose random message
 	const messages = isSpecialCookie ? SPECIAL_COOKIE_MESSAGES : COOKIE_MESSAGES;

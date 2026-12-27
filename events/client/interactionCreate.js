@@ -7,6 +7,8 @@ const Cooldowns = useHooks.get("cooldowns");
 const Commands = useHooks.get("commands");
 const Functions = useHooks.get("functions");
 const { getPlayer } = require("ziplayer");
+const antiFarm = require("../../utils/antiFarm.js");
+const { captchaPayload } = require("../../utils/dot4Ui.js");
 
 async function checkStatus(interaction, client, lang, command) {
 	if (interaction.guild) {
@@ -207,6 +209,10 @@ module.exports.execute = async (interaction) => {
 		commandType = "command";
 	} else if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
 		command = Functions.get(interaction.customId);
+		// Cosmicstar: customId có tham số dạng "Tên:tham:số" thì định tuyến theo tên trước dấu ":"
+		if (!command && interaction.customId.includes(":")) {
+			command = Functions.get(interaction.customId.split(":")[0]);
+		}
 		commandType = "function";
 	}
 
@@ -234,6 +240,20 @@ module.exports.execute = async (interaction) => {
 			const status = await checkStatus(interaction, client, lang, command);
 			logger.debug(`Status check for ${interaction?.commandName || interaction?.customId}: ${status ? "Failed" : "Passed"}`);
 			if (status) return;
+
+			// Cosmicstar đợt 4: captcha chống farm cho lệnh/nút game khi
+			// dùng nhanh bất thường. Owner bypass; lệnh thường/nhạc/quản
+			// trị và handler captcha không bị đếm (utils/antiFarm.js).
+			const actionName = interaction.commandName || String(interaction.customId || "").split(":")[0];
+			if (antiFarm.isGameAction(actionName) && !config.OwnerID.includes(interaction.user.id)) {
+				const farmCheck = antiFarm.check(interaction.user.id);
+				if (!farmCheck.allowed) {
+					const payload = captchaPayload(farmCheck);
+					if (interaction.deferred || interaction.replied) await interaction.editReply(payload).catch(() => {});
+					else await interaction.reply({ ...payload, ephemeral: true }).catch(() => {});
+					return;
+				}
+			}
 
 			if (command?.data.category == "musix") {
 				const sts = await checkMusicstat({ interaction, command, lang });

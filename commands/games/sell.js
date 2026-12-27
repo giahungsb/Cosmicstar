@@ -1,6 +1,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
+const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
 
 const sellEmoji = "💰"; // Sell emoji
 const zigoldEmoji = "✨"; // Sao emoji
@@ -27,6 +28,7 @@ module.exports.data = {
 				{ name: "All Epic", value: "epic" },
 				{ name: "All Legendary", value: "legendary" },
 				{ name: "All Mythical (Thần thoại)", value: "mythical" },
+				{ name: "Thú mùa lễ", value: "seasonal" },
 			],
 		},
 		{
@@ -138,6 +140,7 @@ async function showSellMenu(interaction, userDB, userName) {
 		epic: { count: 0, value: 0 },
 		legendary: { count: 0, value: 0 },
 		mythical: { count: 0, value: 0 },
+		seasonal: { count: 0, value: 0 },
 	};
 
 	let totalAnimals = 0;
@@ -151,9 +154,7 @@ async function showSellMenu(interaction, userDB, userName) {
 		const rarity = parts[0];
 		const animalName = parts.slice(1).join("_");
 
-		if (!animals[rarity]) continue;
-
-		const animalData = animals[rarity].find((a) => a.name === animalName);
+		const animalData = animalForKey(huntKey)?.animal;
 		if (animalData) {
 			const count = huntData.count;
 			const value = animalData.value * count;
@@ -184,7 +185,7 @@ async function showSellMenu(interaction, userDB, userName) {
 		.setTimestamp();
 
 	// Add rarity fields
-	const rarityOrder = ["mythical", "legendary", "epic", "rare", "uncommon", "common"];
+	const rarityOrder = ["mythical", "legendary", "epic", "rare", "uncommon", "common", "seasonal"];
 	const rarityEmojis = {
 		mythical: "🌌",
 		legendary: "💎",
@@ -192,6 +193,7 @@ async function showSellMenu(interaction, userDB, userName) {
 		rare: "⚡",
 		uncommon: "🌟",
 		common: "⚪",
+		seasonal: "🎉",
 	};
 
 	for (const rarity of rarityOrder) {
@@ -257,9 +259,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 		const animalName = parts.slice(1).join("_");
 
 		if (huntRarity !== rarity) continue;
-		if (!animals[rarity]) continue;
-
-		const animalData = animals[rarity].find((a) => a.name === animalName);
+		const animalData = animalForKey(huntKey)?.animal;
 		if (!animalData) continue;
 
 		const availableCount = huntData.count;

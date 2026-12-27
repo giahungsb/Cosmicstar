@@ -7,6 +7,8 @@ const Commands = useHooks.get("Mcommands");
 const Functions = useHooks.get("functions");
 const config = useHooks.get("config");
 const { getPlayer } = require("ziplayer");
+const antiFarm = require("../../utils/antiFarm.js");
+const { captchaPayload } = require("../../utils/dot4Ui.js");
 
 module.exports = {
 	name: Events.MessageCreate,
@@ -149,6 +151,16 @@ module.exports.execute = async (message) => {
 		//check member
 		if (!message.member.permissions.has(PermissionsBitField.Flags.Administrator)) {
 			return message.reply({ content: lang.until.noPermission, ephemeral: true });
+		}
+	}
+
+	// Cosmicstar đợt 4: captcha chống farm cho lệnh game qua prefix.
+	// Owner bypass; lệnh thường/nhạc/quản trị không bị đếm.
+	if (antiFarm.isGameAction(command.data?.name) && !config.OwnerID.includes(message.author.id)) {
+		const farmCheck = antiFarm.check(message.author.id);
+		if (!farmCheck.allowed) {
+			await message.reply(captchaPayload(farmCheck)).catch(() => {});
+			return;
 		}
 	}
 

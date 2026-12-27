@@ -34,6 +34,8 @@ module.exports = {
 		Note: "Lưu ý:",
 		MessCommands: "Lệnh prefix",
 		MessCommandsDescription: "Xem danh sách các lệnh có thể sử dụng trong server",
+		GameCommands: "Săn thú & xã hội",
+		GameCommandsDescription: "Hunt, battle, đội hình, shop, kết duyên, trade và các lệnh game v3.0",
 	},
 	BotStats: {
 		Description: "Thống kê về bot",

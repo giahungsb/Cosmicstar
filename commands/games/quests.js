@@ -1,5 +1,6 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { questTypes, makeDailyQuest, canRerollToday } = require("../../utils/questsCore.js");
 
 const questEmoji = "📋"; // Biểu tượng nhiệm vụ
 const zigoldEmoji = "✨"; // Biểu tượng Sao
@@ -10,72 +11,11 @@ const targetEmoji = "🎯"; // Biểu tượng mục tiêu
 const giftEmoji = "🎁"; // Biểu tượng quà tặng
 const fireEmoji = "🔥"; // Biểu tượng lửa
 
-// Các loại nhiệm vụ và cấu hình của chúng
-const questTypes = {
-	hunt: {
-		name: "Hunt Animals",
-		description: "Hunt {target} animals",
-		emoji: "🏹",
-		baseTarget: 10,
-		baseReward: { zigold: 500, xp: 25 },
-		difficulty: {
-			easy: { multiplier: 1, label: "Easy" },
-			medium: { multiplier: 2, label: "Medium" },
-			hard: { multiplier: 3, label: "Hard" },
-		},
-	},
-	feed: {
-		name: "Feed Pets",
-		description: "Feed your pets {target} times",
-		emoji: "🍖",
-		baseTarget: 1,
-		baseReward: { zigold: 300, xp: 15 },
-		difficulty: {
-			easy: { multiplier: 1, label: "Easy" },
-			medium: { multiplier: 2, label: "Medium" },
-			hard: { multiplier: 3, label: "Hard" },
-		},
-	},
-	play: {
-		name: "Pet Playtime",
-		description: "Play with pets {target} times",
-		emoji: "🎾",
-		baseTarget: 1,
-		baseReward: { zigold: 300, xp: 15 },
-		difficulty: {
-			easy: { multiplier: 1, label: "Easy" },
-			medium: { multiplier: 2, label: "Medium" },
-			hard: { multiplier: 3, label: "Hard" },
-		},
-	},
-	gamble: {
-		name: "Lucky Player",
-		description: "Win {target} gambling games",
-		emoji: "🎰",
-		baseTarget: 3,
-		baseReward: { zigold: 800, xp: 35 },
-		difficulty: {
-			easy: { multiplier: 1, label: "Easy" },
-			medium: { multiplier: 2, label: "Medium" },
-			hard: { multiplier: 3, label: "Hard" },
-		},
-	},
-	battle: {
-		name: "Battle Warrior",
-		description: "Win {target} battles",
-		emoji: "⚔️",
-		baseTarget: 2,
-		baseReward: { zigold: 600, xp: 30 },
-		difficulty: {
-			easy: { multiplier: 1, label: "Easy" },
-			medium: { multiplier: 2, label: "Medium" },
-			hard: { multiplier: 4, label: "Hard" },
-		},
-	},
-};
+// Định nghĩa quest (gồm quest xã hội pray/cookie) nằm ở utils/questsCore.js
 
 module.exports.data = {
 	name: "quests",
+	alias: ["quest", "nhiemvu"],
 	description: "Xem và nhận quest hàng ngày để kiếm thêm phần thưởng!",
 	type: 1,
 	options: [],
@@ -153,29 +93,7 @@ async function resetDailyQuests(DataBase, userId, today) {
 	}
 
 	const difficulties = ["easy", "medium", "hard"];
-	const newQuests = selectedTypes.map((type, index) => {
-		const difficulty = difficulties[index];
-		const questConfig = questTypes[type];
-		const difficultyConfig = questConfig.difficulty[difficulty];
-
-		const target = Math.ceil(questConfig.baseTarget * difficultyConfig.multiplier);
-		const reward = {
-			zigold: Math.ceil(questConfig.baseReward.zigold * difficultyConfig.multiplier),
-			xp: Math.ceil(questConfig.baseReward.xp * difficultyConfig.multiplier),
-		};
-
-		return {
-			id: `${type}_${difficulty}_${Date.now()}`,
-			type: type,
-			difficulty: difficulty,
-			target: target,
-			progress: 0,
-			reward: reward,
-			completed: false,
-			claimed: false,
-			description: questConfig.description.replace("{target}", target),
-		};
-	});
+	const newQuests = selectedTypes.map((type, index) => makeDailyQuest(type, difficulties[index]));
 
 	// Update user with new quests
 	const updatedUser = await DataBase.ZiUser.findOneAndUpdate(
@@ -358,58 +276,63 @@ async function showQuestMenu(interaction, userDB, userName) {
 		.setDescription(description)
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setFooter({
-			text: "Daily reset 00:00 • Weekly reset Monday 00:00 • Hoàn thành để nhận phần thưởng!",
+			text: "Quest ngày đổi được 1 lần/ngày bằng nút Đổi • Hoàn thành để nhận phần thưởng!",
 			iconURL: interaction.client.user.displayAvatarURL(),
 		})
 		.setTimestamp();
 
-	// Add claim buttons for completed quests (both daily and weekly)
+	// Nút nhận thưởng quest đã hoàn thành + nút đổi quest ngày chưa xong
+	// (đổi 1 lần/ngày, chỉ hiện khi còn lượt đổi hôm nay).
 	const claimableDailyQuests = dailyQuests.filter((q) => q.completed && !q.claimed);
 	const claimableWeeklyQuests = weeklyQuests.filter((q) => q.completed && !q.claimed);
-	const allClaimableQuests = [...claimableDailyQuests, ...claimableWeeklyQuests];
+	const rerollableQuests = canRerollToday(userDB) ? dailyQuests.filter((q) => !q.completed && !q.claimed) : [];
+	const components = [];
 
-	if (allClaimableQuests.length > 0) {
-		const components = [];
-
-		// First row for daily quests
-		if (claimableDailyQuests.length > 0) {
-			const dailyRow = new ActionRowBuilder();
-			claimableDailyQuests.slice(0, 5).forEach((quest) => {
-				// Max 5 buttons per row
-				const questConfig = questTypes[quest.type];
-				const label = quest.questType === "weekly" ? `Weekly: ${quest.name}` : `Daily: ${questConfig.name}`;
-				dailyRow.addComponents(
-					new ButtonBuilder()
-						.setCustomId(`claim_quest:${interaction.user.id}:${quest.id}`)
-						.setLabel(label.slice(0, 80)) // Discord button label limit
-						.setStyle(ButtonStyle.Success)
-						.setEmoji(giftEmoji),
-				);
-			});
-			components.push(dailyRow);
-		}
-
-		// Second row for weekly quests
-		if (claimableWeeklyQuests.length > 0 && components.length < 5) {
-			const weeklyRow = new ActionRowBuilder();
-			claimableWeeklyQuests.slice(0, 5).forEach((quest) => {
-				// Max 5 buttons per row
-				const label = `Weekly: ${quest.name}`;
-				weeklyRow.addComponents(
-					new ButtonBuilder()
-						.setCustomId(`claim_quest:${interaction.user.id}:${quest.id}`)
-						.setLabel(label.slice(0, 80)) // Discord button label limit
-						.setStyle(ButtonStyle.Primary)
-						.setEmoji(fireEmoji),
-				);
-			});
-			components.push(weeklyRow);
-		}
-
-		await interaction.reply({ embeds: [embed], components: components });
-	} else {
-		await interaction.reply({ embeds: [embed] });
+	if (claimableDailyQuests.length > 0) {
+		const dailyRow = new ActionRowBuilder();
+		claimableDailyQuests.slice(0, 5).forEach((quest) => {
+			const questConfig = questTypes[quest.type];
+			dailyRow.addComponents(
+				new ButtonBuilder()
+					.setCustomId(`claim_quest:${interaction.user.id}:${quest.id}`)
+					.setLabel(`Daily: ${questConfig?.name || quest.type}`.slice(0, 80))
+					.setStyle(ButtonStyle.Success)
+					.setEmoji(giftEmoji),
+			);
+		});
+		components.push(dailyRow);
 	}
+
+	if (claimableWeeklyQuests.length > 0 && components.length < 5) {
+		const weeklyRow = new ActionRowBuilder();
+		claimableWeeklyQuests.slice(0, 5).forEach((quest) => {
+			weeklyRow.addComponents(
+				new ButtonBuilder()
+					.setCustomId(`claim_quest:${interaction.user.id}:${quest.id}`)
+					.setLabel(`Weekly: ${quest.name}`.slice(0, 80))
+					.setStyle(ButtonStyle.Primary)
+					.setEmoji(fireEmoji),
+			);
+		});
+		components.push(weeklyRow);
+	}
+
+	if (rerollableQuests.length > 0 && components.length < 5) {
+		const rerollRow = new ActionRowBuilder();
+		rerollableQuests.slice(0, 5).forEach((quest) => {
+			const questConfig = questTypes[quest.type];
+			rerollRow.addComponents(
+				new ButtonBuilder()
+					.setCustomId(`B_rerollQuest:${interaction.user.id}:${quest.id}`)
+					.setLabel(`Đổi: ${questConfig?.name || quest.type}`.slice(0, 80))
+					.setStyle(ButtonStyle.Secondary)
+					.setEmoji("🔄"),
+			);
+		});
+		components.push(rerollRow);
+	}
+
+	await interaction.reply(components.length ? { embeds: [embed], components } : { embeds: [embed] });
 }
 
 function createProgressBar(current, max) {
@@ -527,3 +450,4 @@ async function handleCommandError(interaction, error) {
 
 // Export the helper function for use in other commands
 module.exports.updateQuestProgress = updateQuestProgress;
+module.exports.questTypes = questTypes;

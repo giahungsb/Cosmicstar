@@ -1,6 +1,7 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
+const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
 
 const sellEmoji = "💰"; // Sell emoji
 const zigoldEmoji = "✨"; // Sao emoji
@@ -168,9 +169,7 @@ async function performAtomicSaleAll(DataBase, userId) {
 			const rarity = parts[0];
 			const animalName = parts.slice(1).join("_");
 
-			if (!animals[rarity]) continue;
-
-			const animalData = animals[rarity].find((a) => a.name === animalName);
+			const animalData = animalForKey(huntKey)?.animal;
 			if (animalData) {
 				const count = huntData.count;
 				const value = animalData.value * count;

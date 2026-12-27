@@ -49,6 +49,12 @@ function buildHelpMenu({ user, bot, lang }) {
 				description: lang.Help.PlayerButtonsDescription || "Xem danh sách các button có thể sử dụng trong music player",
 			},
 			{
+				emoji: "🦁",
+				label: lang.Help.GameCommands || "Săn thú & xã hội",
+				value: "game_commands",
+				description: lang.Help.GameCommandsDescription || "Hunt, battle, đội hình, shop, kết duyên, trade và các lệnh game v3.0",
+			},
+			{
 				emoji: "<:zi_voice:1253090469328453733>",
 				label: lang.Help.VoiceCommands,
 				value: "voice_commands",

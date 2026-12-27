@@ -2,9 +2,26 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
 const { updateQuestProgress } = require("./quests.js");
+const { rarityMeta, starPointsFor, xpProgress, fmt, huntFlavor, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
+const { huntCost: economyHuntCost, adjustedProbabilities } = require("../../utils/huntEconomy.js");
+const { activeEvent, rollSeasonal } = require("../../utils/seasonal.js");
+const { recordHuntProgress } = require("../../utils/weekly.js");
+
+// Cosmicstar: chuỗi săn liên hoàn — săn tiếp trong 10 phút thì chuỗi tăng,
+// mỗi bậc chuỗi +0,2% tỉ lệ shiny (tối đa +2%). Shiny không tăng giá bán
+// nên cơ chế này không bơm Sao vào kinh tế, chỉ thêm cảm giác "đang nóng tay".
+const STREAK_WINDOW_MS = 10 * 60 * 1000;
+const SHINY_BASE_CHANCE = 0.02;
+const SHINY_STREAK_BONUS = 0.002;
+const SHINY_STREAK_CAP = 10;
+
+function nextHuntStreak(userDB, now) {
+	const last = userDB?.lastHunt ? new Date(userDB.lastHunt).getTime() : 0;
+	if (last && now.getTime() - last <= STREAK_WINDOW_MS) return (userDB.huntStreak || 0) + 1;
+	return 1;
+}
 
 const HUNT_COOLDOWN = 0; // Cosmicstar: bỏ cooldown hunt theo yêu cầu (săn liên tục, vẫn tốn Sao)
-const BASE_HUNT_COST = animals.hunt_costs.base;
 const LOOTBOX_CHANCE = animals.lootbox.chance;
 
 const huntEmoji = "🏹"; // Biểu tượng săn bắn
@@ -84,8 +101,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await showInsufficientFunds(interaction, huntCost, userDB?.coin || 0);
 		}
 
-		// Săn bắn động vật
-		const huntResult = generateHuntResult(userDB);
+		// Chuỗi săn liên hoàn + săn bắn động vật
+		const huntStreak = nextHuntStreak(userDB, now);
+		const huntResult = generateHuntResult(userDB, huntStreak, now);
+		huntResult.streak = huntStreak;
+		huntResult.starPoints = starPointsFor(huntResult.rarity, huntResult.isShiny);
 
 		// Cosmicstar: hiệu ứng reveal vệt sao cho thú hiếm trở lên.
 		// Chạy TRƯỚC khi ghi DB nên trong lúc reveal, thú chưa xuất hiện trong zoo.
@@ -236,17 +256,10 @@ async function showCooldownMessage(interaction, cooldownCheck, userDB) {
 	return await interaction.editReply({ embeds: [cooldownEmbed], ephemeral: true });
 }
 
+// Giá hunt + bonus hiếm theo level lấy từ utils/huntEconomy.js (đợt 4 bịt
+// lỗ EV: bonus trần +0,4%, giảm giá tối đa 0,98 — xem bảng EV ở đó).
 function calculateHuntCost(userDB) {
-	const userLevel = userDB?.level || 1;
-	let cost = BASE_HUNT_COST;
-
-	// Apply level discounts
-	if (userLevel >= 100) cost *= animals.hunt_costs.discounts.level_100;
-	else if (userLevel >= 50) cost *= animals.hunt_costs.discounts.level_50;
-	else if (userLevel >= 25) cost *= animals.hunt_costs.discounts.level_25;
-	else if (userLevel >= 10) cost *= animals.hunt_costs.discounts.level_10;
-
-	return Math.floor(cost);
+	return economyHuntCost(userDB?.level || 1);
 }
 
 async function showInsufficientFunds(interaction, huntCost, userCoin) {
@@ -265,54 +278,49 @@ async function showInsufficientFunds(interaction, huntCost, userCoin) {
 	return await interaction.editReply({ embeds: [errorEmbed], ephemeral: true });
 }
 
-function generateHuntResult(userDB) {
+function generateHuntResult(userDB, huntStreak = 1, now = new Date()) {
 	const userLevel = userDB?.level || 1;
 	const rand = Math.random();
+	const adjustedProbabilitiesMap = adjustedProbabilities(userLevel);
 
-	// Calculate level bonus (redistributed from common to rare rarities)
-	const levelBonus = Math.min(userLevel * 0.001, 0.05); // Max 5% bonus
-
-	// Get base probabilities and apply level bonus properly
-	const baseProbabilities = animals.rarities;
-	const adjustedProbabilities = {};
-
-	// Apply level bonus by redistributing probability from common to rare rarities
-	const bonusPerRareRarity = levelBonus / 3; // Split between rare, epic, legendary
-
-	adjustedProbabilities.common = Math.max(0.05, baseProbabilities.common.chance - levelBonus); // Min 5% for common
-	adjustedProbabilities.uncommon = baseProbabilities.uncommon.chance;
-	adjustedProbabilities.rare = baseProbabilities.rare.chance + bonusPerRareRarity;
-	adjustedProbabilities.epic = baseProbabilities.epic.chance + bonusPerRareRarity;
-	adjustedProbabilities.legendary = baseProbabilities.legendary.chance + bonusPerRareRarity;
-	adjustedProbabilities.mythical = baseProbabilities.mythical.chance; // Thần thoại giữ nguyên ~0,1%
-
-	// Normalize to ensure total = 1.0
-	const totalProb = Object.values(adjustedProbabilities).reduce((sum, prob) => sum + prob, 0);
-	for (const rarity in adjustedProbabilities) {
-		adjustedProbabilities[rarity] = adjustedProbabilities[rarity] / totalProb;
-	}
-
-	// Find selected rarity using cumulative probability
 	let cumulativeChance = 0;
 	let selectedRarity = "common";
 	const rarityOrder = ["common", "uncommon", "rare", "epic", "legendary", "mythical"];
 
 	for (const rarity of rarityOrder) {
-		cumulativeChance += adjustedProbabilities[rarity];
+		cumulativeChance += adjustedProbabilitiesMap[rarity];
 		if (rand <= cumulativeChance) {
 			selectedRarity = rarity;
 			break;
 		}
 	}
 
-	// Select random animal from rarity
+	const shinyChance = SHINY_BASE_CHANCE + Math.min(huntStreak, SHINY_STREAK_CAP) * SHINY_STREAK_BONUS;
+	const isShiny = Math.random() < shinyChance;
+	const event = activeEvent(now);
+
+	// Sự kiện mùa: một phần kết quả Thường hóa thành thú mùa + lì xì nhỏ.
+	// Ngoài sự kiện event = null nên hunt không đổi gì.
+	if (selectedRarity === "common" && event) {
+		const seasonal = rollSeasonal(event);
+		if (seasonal) {
+			return {
+				rarity: "seasonal",
+				animal: seasonal.animal,
+				isShiny,
+				event,
+				seasonal: { eventId: event.id, lixi: seasonal.lixi },
+			};
+		}
+	}
+
 	const rarityAnimals = animals[selectedRarity];
 	const selectedAnimal = rarityAnimals[Math.floor(Math.random() * rarityAnimals.length)];
-
 	return {
 		rarity: selectedRarity,
 		animal: selectedAnimal,
-		isShiny: Math.random() < 0.02, // 2% chance for shiny
+		isShiny,
+		event,
 	};
 }
 
@@ -327,6 +335,7 @@ function calculateXPReward(huntResult, userDB) {
 		epic: 2.0,
 		legendary: 3.0,
 		mythical: 5.0,
+		seasonal: 1.2,
 	};
 
 	baseXP *= rarityMultipliers[huntResult.rarity];
@@ -379,12 +388,14 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 			huntFilter,
 			{
 				$inc: {
-					coin: -huntCost + (lootboxRewards.coin || 0),
+					coin: -huntCost + (lootboxRewards.coin || 0) + (huntResult.seasonal?.lixi || 0),
 					totalAnimals: 1,
 					lootboxes: lootboxRewards.lootboxes || 0,
+					starPoints: huntResult.starPoints || 0,
 				},
 				$set: {
 					lastHunt: now,
+					huntStreak: huntResult.streak || 1,
 				},
 			},
 			{
@@ -416,6 +427,13 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 				},
 			},
 		);
+
+		// Đợt 4: cộng đua tuần + kỷ lục chuỗi săn (weeklyStats/bestHuntStreak).
+		await recordHuntProgress(DataBase, userId, {
+			starPoints: huntResult.starPoints || 0,
+			streak: huntResult.streak || 1,
+			now,
+		}).catch((error) => console.error("recordHuntProgress error:", error));
 
 		// Update quest progress for hunting
 		await updateQuestProgress(DataBase, userId, "hunt", 1);
@@ -515,88 +533,93 @@ async function playRevealAnimation(interaction, huntResult) {
 
 async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCost, userData, levelUpInfo, lootboxResult, lang) {
 	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
+	const meta = rarityMeta(huntResult.rarity);
+	const animalName = huntResult.animal.displayName || huntResult.animal.name;
+	const isGrand = ["rare", "epic", "legendary", "mythical"].includes(huntResult.rarity);
+	const shinyTag = huntResult.isShiny ? " ✨**SHINY**✨" : "";
+	const flavor =
+		huntResult.rarity === "seasonal" && huntResult.event?.flavor?.length ?
+			huntResult.event.flavor[Math.floor(Math.random() * huntResult.event.flavor.length)]
+		: huntFlavor(huntResult.rarity);
 
-	// Determine embed color based on rarity
-	const rarityColor = animals.rarities[huntResult.rarity].color;
-
-	// Main embed
-	const successEmbed = new EmbedBuilder()
-		.setTitle(`${huntEmoji} ${gemEmoji} Hunt Success! ${sparkleEmoji}`)
-		.setColor(rarityColor)
-		.setDescription(`**${crownEmoji} ${userName}** đã hunt thành công!\n\n${rocketEmoji} *Cuộc săn thành công!*`)
+	const embed = new EmbedBuilder()
+		.setColor(huntResult.event && huntResult.rarity === "seasonal" ? huntResult.event.color : meta.color)
+		.setTitle(
+			isGrand ?
+				`${meta.icon} ${meta.label.toUpperCase()}! ${huntResult.animal.emoji} ${animalName}${shinyTag}`
+			:	`🏹 ${userName} săn được ${huntResult.animal.emoji} ${animalName}${shinyTag}`,
+		)
+		.setDescription(
+			`${meta.stars} **${meta.label}**${isGrand ? `\n*${flavor}*` : ` · *${flavor}*`}` +
+				(huntResult.event ? `\n${huntResult.event.banner}` : ""),
+		)
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
-	// Animal caught
-	const rarityName = animals.rarities[huntResult.rarity].label || huntResult.rarity;
-	const shinyText = huntResult.isShiny ? `${sparkleEmoji} **SHINY** ` : "";
-	const animalDisplayName = huntResult.animal.displayName || huntResult.animal.name;
-	const animalText = `${shinyText}**${rarityName}** ${huntResult.animal.emoji} **${animalDisplayName}**\n💰 **Giá trị:** \`${huntResult.animal.value.toLocaleString()}\` Sao`;
+	const streak = huntResult.streak || 1;
+	const streakText = streak >= 3 ? `\n🔥 Chuỗi săn **x${streak}**` : "";
+	embed.addFields(
+		{
+			name: "🎒 Thu hoạch",
+			value:
+				`${huntResult.animal.emoji} **${animalName}** · giá trị \`${fmt(huntResult.animal.value)}\` Sao\n` +
+				`🌟 Điểm Tinh Tú \`+${fmt(huntResult.starPoints)}\` (tổng \`${fmt(userData.starPoints)}\`)${streakText}`,
+			inline: true,
+		},
+		{
+			name: "✨ Ví Sao",
+			value:
+				`Chi phí \`-${fmt(huntCost)}\` · còn \`${fmt(userData.coin)}\` Sao\n` +
+				`⭐ XP \`+${fmt(xpReward)}\` · Cấp \`${userData.level || 1}\``,
+			inline: true,
+		},
+	);
 
-	successEmbed.addFields({
-		name: `${gemEmoji} ${sparkleEmoji} Animal Caught`,
-		value: animalText,
+	const xp = xpProgress(userData.level, userData.xp);
+	embed.addFields({
+		name: `📈 Tiến trình cấp ${userData.level || 1}`,
+		value: `${xp.bar} \`${fmt(xp.current)}/${fmt(xp.threshold)} XP\` · 🦁 Tổng thú \`${fmt(userData.totalAnimals)}\``,
 		inline: false,
 	});
 
-	// Hunt costs and rewards
-	const costText = `${zigoldEmoji} **Hunt Cost:** \`-${huntCost.toLocaleString()}\` Sao\n${starEmoji} **XP Gained:** \`+${xpReward}\` XP`;
-	successEmbed.addFields({
-		name: `📊 ${crownEmoji} Hunt Details`,
-		value: costText,
-		inline: true,
-	});
-
-	// User stats
-	const statsText = `${zigoldEmoji} **Balance:** \`${userData.coin?.toLocaleString() || 0}\` Sao\n${starEmoji} **Level:** \`${userData.level || 1}\`\n${gemEmoji} **Total Animals:** \`${userData.totalAnimals || 1}\``;
-	successEmbed.addFields({
-		name: `📊 ${crownEmoji} Your Stats`,
-		value: statsText,
-		inline: true,
-	});
-
-	// Level up notification
 	if (levelUpInfo.leveledUp) {
-		successEmbed.addFields({
-			name: `🎆 ${crownEmoji} LEVEL UP! ${sparkleEmoji} 🎆`,
-			value: `${rocketEmoji} **Level ${levelUpInfo.oldLevel}** ➜ **Level ${levelUpInfo.newLevel}** ${starEmoji}\n${zigoldEmoji} **Bonus:** \`+${levelUpInfo.levelUpReward.toLocaleString()}\` Sao!\n${gemEmoji} *Bạn đã mạnh hơn rồi!*`,
+		embed.addFields({
+			name: "🎆 LÊN CẤP!",
+			value: `Cấp **${levelUpInfo.oldLevel}** ➜ **${levelUpInfo.newLevel}** · thưởng \`+${fmt(levelUpInfo.levelUpReward)}\` Sao ✨`,
 			inline: false,
 		});
 	}
 
-	// Lootbox notification
+	if (huntResult.seasonal) {
+		embed.addFields({
+			name: `${huntResult.event?.emoji || "🎉"} Lì xì ${huntResult.event?.name || "mùa lễ"}!`,
+			value: `Thú mùa lễ mang theo lì xì \`+${fmt(huntResult.seasonal.lixi)}\` Sao ✨ — chúc bạn một mùa lễ vui vẻ!`,
+			inline: false,
+		});
+	}
+
 	if (lootboxResult.found) {
-		successEmbed.addFields({
-			name: `📦 ${sparkleEmoji} LOOTBOX FOUND! ${gemEmoji}`,
-			value: `📦 **Lootbox:** \`+1\`\n${zigoldEmoji} **Bonus Sao:** \`+${lootboxResult.zigoldReward.toLocaleString()}\`\n${starEmoji} **Bonus XP:** \`+${lootboxResult.xpReward}\`\n${rocketEmoji} *Use /lootbox to open it!*`,
+		embed.addFields({
+			name: "📦 Nhặt được hộp quà sao!",
+			value: `\`+1\` hộp · \`+${fmt(lootboxResult.zigoldReward)}\` Sao · \`+${fmt(lootboxResult.xpReward)}\` XP — mở bằng \`/lootbox\` nha!`,
 			inline: false,
 		});
 	}
 
-	// Footer with motivational message
-	const motivationalMessages = [
-		"Tiếp tục hunt để tìm animals hiếm!",
-		"Hãy thu thập tất cả các loài!",
-		"Bạn đang làm rất tốt!",
-		"Level cao = animals hiếm hơn!",
-		"Chúc bạn may mắn trong hunt tiếp theo!",
-	];
-	const randomMessage = motivationalMessages[Math.floor(Math.random() * motivationalMessages.length)];
+	embed
+		.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })
+		.setTimestamp();
 
-	successEmbed.setFooter({
-		text: `${huntEmoji} ${randomMessage} • Cosmicstar Hunt System`,
-		iconURL: interaction.client.user.displayAvatarURL(),
-	});
-
-	successEmbed.setTimestamp();
-
-	// Action buttons
 	const row = new ActionRowBuilder().addComponents(
-		new ButtonBuilder().setCustomId("B_refProfile").setLabel("View Profile").setStyle(ButtonStyle.Primary).setEmoji("👤"),
-		new ButtonBuilder().setCustomId("B_huntZoo").setLabel("Animal Collection").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),
-		new ButtonBuilder().setCustomId("B_huntAgain").setLabel("Hunt Again").setStyle(ButtonStyle.Success).setEmoji(`${huntEmoji}`),
+		new ButtonBuilder()
+			.setCustomId("B_huntAgain")
+			.setLabel(`Săn tiếp · ${fmt(huntCost)} Sao`)
+			.setStyle(ButtonStyle.Success)
+			.setEmoji("🏹"),
+		new ButtonBuilder().setCustomId("B_huntZoo").setLabel("Vườn thú").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),
+		new ButtonBuilder().setCustomId("B_refProfile").setLabel("Hồ sơ").setStyle(ButtonStyle.Secondary).setEmoji("👤"),
 	);
 
-	await interaction.editReply({ embeds: [successEmbed], components: [row] });
+	await interaction.editReply({ embeds: [embed], components: [row] });
 }
 
 async function handleCommandError(interaction, error) {

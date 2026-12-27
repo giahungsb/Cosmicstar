@@ -1,0 +1,147 @@
+// Cosmicstar v3.0: chuỗi điểm danh (daily streak) + mốc thưởng trọn đời.
+// Ý tưởng học từ cơ chế giữ chân của các bot săn thú, số liệu tự cân bằng:
+// thưởng gốc giữ nguyên 500 + level*50, chuỗi cộng tối đa +200 Sao/ngày
+// để không lạm phát (daily là tiền cho không).
+const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24h giữa hai lần nhận
+const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000; // nhận lại trong 48h thì chuỗi nối tiếp
+const BASE_DAILY_REWARD = 500;
+const LEVEL_BONUS_PER_LEVEL = 50;
+const STREAK_BONUS_PER_DAY = 10;
+const STREAK_BONUS_CAP = 200;
+const DAILY_XP = 10;
+// Đợt 3: bonus điểm danh khi đã kết duyên. Cố ý rất nhỏ (+25 Sao, chưa
+// bằng 5% thưởng gốc) để hai tài khoản phụ kết duyên farm lẫn nhau cũng
+// không đáng công — đây là quà xã hội, không phải nguồn thu.
+const PARTNER_DAILY_BONUS = 25;
+
+const MILESTONES = [
+	{ days: 7, lootboxes: 1, label: "7 ngày liên tục" },
+	{ days: 30, title: "Ngôi Sao Bền Bỉ", label: "30 ngày liên tục" },
+];
+
+// Tính chuỗi mới từ hồ sơ hiện tại. Giả định đã qua cooldown 24h.
+// - Chưa từng điểm danh: chuỗi = 1.
+// - Lần trước cách < 48h: chuỗi + 1 (người dùng cũ chưa có dailyStreak
+//   sẽ bắt đầu từ 1 vì không biết lịch sử thật).
+// - Cách >= 48h: đứt chuỗi, về 1.
+function computeStreak(userDB, now) {
+	const lastDaily = userDB?.lastDaily ? new Date(userDB.lastDaily).getTime() : 0;
+	if (!lastDaily) return 1;
+	if (now.getTime() - lastDaily < STREAK_WINDOW_MS) return (userDB.dailyStreak || 0) + 1;
+	return 1;
+}
+
+function streakBonus(streak) {
+	return Math.min(STREAK_BONUS_CAP, Math.max(0, streak) * STREAK_BONUS_PER_DAY);
+}
+
+// Mốc đạt được lần này: chuỗi chạm/vượt mốc và mốc chưa từng nhận
+// (dailyMilestones lưu mảng số ngày, vd [7, 30]).
+function milestonesHit(userDB, streak) {
+	const claimed = new Set((Array.isArray(userDB?.dailyMilestones) ? userDB.dailyMilestones : []).map(Number));
+	return MILESTONES.filter((m) => streak >= m.days && !claimed.has(m.days));
+}
+
+function nextMilestone(streak) {
+	return MILESTONES.find((m) => streak < m.days) || null;
+}
+
+// Nhận daily nguyên tử: một findOneAndUpdate có điều kiện trên lastDaily.
+// Hai lần bấm cùng lúc: lần đầu ghi lastDaily = now, lần sau không còn
+// khớp điều kiện (lastDaily <= now - 24h) nên bị chặn, không nhận đôi.
+async function claimDaily(DataBase, userId, now = new Date()) {
+	let userDB = await DataBase.ZiUser.findOne({ userID: userId });
+	if (!userDB) {
+		// Tạo hồ sơ trước (upsert theo userID, có khóa ghi) rồi mới nhận có
+		// điều kiện ở dưới. Không upsert thẳng ở bước nhận: nếu điều kiện
+		// không khớp vì vừa có người nhận xong, upsert sẽ tạo document trùng.
+		userDB = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: userId },
+			{ $setOnInsert: { userID: userId, level: 1, xp: 0, coin: 0, dailyStreak: 0, bestDailyStreak: 0 } },
+			{ new: true, upsert: true },
+		);
+	}
+	const lastDaily = userDB?.lastDaily ? new Date(userDB.lastDaily).getTime() : 0;
+	if (lastDaily && now.getTime() - lastDaily < DAILY_COOLDOWN_MS) {
+		return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - lastDaily), userDB };
+	}
+
+	const level = userDB?.level || 1;
+	const levelBonus = level * LEVEL_BONUS_PER_LEVEL;
+	const streak = computeStreak(userDB, now);
+	const bonus = streakBonus(streak);
+	const partnerBonus = userDB?.partnerID ? PARTNER_DAILY_BONUS : 0;
+	const totalReward = BASE_DAILY_REWARD + levelBonus + bonus + partnerBonus;
+	const bestDailyStreak = Math.max(userDB?.bestDailyStreak || 0, streak);
+	const hit = milestonesHit(userDB, streak);
+
+	const set = {
+		lastDaily: now,
+		dailyStreak: streak,
+		bestDailyStreak,
+	};
+	const inc = { coin: totalReward, xp: DAILY_XP };
+
+	if (hit.length) {
+		const claimed = new Set((Array.isArray(userDB?.dailyMilestones) ? userDB.dailyMilestones : []).map(Number));
+		for (const m of hit) claimed.add(m.days);
+		set.dailyMilestones = [...claimed].sort((a, b) => a - b);
+		for (const m of hit) {
+			if (m.lootboxes) inc.lootboxes = (inc.lootboxes || 0) + m.lootboxes;
+			if (m.title) {
+				const inventory = { ...(userDB?.inventory || {}) };
+				const titles = Array.isArray(inventory.titles) ? [...inventory.titles] : [];
+				if (!titles.includes(m.title)) titles.push(m.title);
+				inventory.titles = titles;
+				set.inventory = inventory;
+				if (!userDB?.equippedTitle) set.equippedTitle = m.title;
+			}
+		}
+	}
+
+	const updated = await DataBase.ZiUser.findOneAndUpdate(
+		{
+			userID: userId,
+			$or: [
+				{ lastDaily: { $exists: false } },
+				{ lastDaily: null },
+				{ lastDaily: { $lte: new Date(now.getTime() - DAILY_COOLDOWN_MS) } },
+			],
+		},
+		{ $set: set, $inc: inc },
+		{ new: true },
+	);
+	if (!updated) return { ok: false, reason: "race", userDB };
+
+	return {
+		ok: true,
+		user: updated,
+		level,
+		levelBonus,
+		baseReward: BASE_DAILY_REWARD,
+		streak,
+		streakBonus: bonus,
+		partnerBonus,
+		partnerID: userDB?.partnerID || null,
+		totalReward,
+		xp: DAILY_XP,
+		bestDailyStreak,
+		milestonesHit: hit,
+		nextMilestone: nextMilestone(streak),
+	};
+}
+
+module.exports = {
+	DAILY_COOLDOWN_MS,
+	STREAK_WINDOW_MS,
+	BASE_DAILY_REWARD,
+	STREAK_BONUS_PER_DAY,
+	STREAK_BONUS_CAP,
+	PARTNER_DAILY_BONUS,
+	MILESTONES,
+	computeStreak,
+	streakBonus,
+	milestonesHit,
+	nextMilestone,
+	claimDaily,
+};

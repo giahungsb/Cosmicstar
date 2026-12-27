@@ -1,7 +1,9 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { useHooks } = require("zihooks");
-const animals = require("../../data/animals.json");
 const { updateQuestProgress } = require("./quests");
+const { progressBar, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
+const { simulateBattle } = require("../../utils/battleTeam.js");
+const { weaponLabel } = require("../../utils/weapons.js");
 
 const BATTLE_COOLDOWN = 25 * 1000; // 25 giây
 const BATTLE_ENTRY_COST = 150; // Chi phí Sao để tham gia chiến đấu
@@ -138,8 +140,9 @@ async function initiatePvEBattle(interaction, DataBase, ZiRank) {
 		return await showInsufficientFunds(interaction, BATTLE_ENTRY_COST, userDB?.coin || 0);
 	}
 
-	// Simulate PvE battle
-	const battleResult = simulatePvEBattle(userDB);
+	// Simulate PvE battle (đợt 4: đội tự chọn nếu hợp lệ + vũ khí + đối
+	// thủ ghép xứng tầm — xem utils/battleTeam.js)
+	const battleResult = simulateBattle(userDB);
 
 	// Update user data
 	await updateUserBattle(DataBase, userId, now, battleResult, ZiRank, userDB);
@@ -283,164 +286,6 @@ async function showInsufficientFunds(interaction, battleCost, userCoin) {
 	return await interaction.reply({ embeds: [errorEmbed], flags: 64 });
 }
 
-function simulatePvEBattle(userDB) {
-	// Get user's strongest animals
-	const userTeam = buildUserTeam(userDB.huntStats);
-
-	// Generate AI opponent based on user level
-	const aiTeam = generateAIOpponent(userDB.level || 1);
-
-	// Calculate team powers
-	const userPower = calculateTeamPower(userTeam);
-	const aiPower = calculateTeamPower(aiTeam);
-
-	// Add some randomness (±20%)
-	const userRoll = userPower * (0.8 + Math.random() * 0.4);
-	const aiRoll = aiPower * (0.8 + Math.random() * 0.4);
-
-	const userWins = userRoll > aiRoll;
-	const powerRatio = userRoll / aiRoll;
-
-	// Calculate rewards based on performance
-	const baseSao = BATTLE_ENTRY_COST;
-	const baseXP = 50;
-
-	if (userWins) {
-		// Cosmicstar: thưởng thắng ~1,35–1,5 lần phí vào (bản gốc tối thiểu 2 lần = kỳ vọng lãi)
-		const winMultiplier = Math.min(powerRatio, 1.6);
-		return {
-			victory: true,
-			zigoldReward: Math.floor(baseSao * (1.1 + winMultiplier * 0.25)),
-			xpReward: Math.floor(baseXP * (1.2 + winMultiplier * 0.3)),
-			userTeam,
-			aiTeam,
-			userPower: Math.floor(userRoll),
-			aiPower: Math.floor(aiRoll),
-			battleCost: BATTLE_ENTRY_COST,
-		};
-	} else {
-		// Consolation rewards for losing
-		return {
-			victory: false,
-			zigoldReward: Math.floor(baseSao * 0.2), // hoàn 20% khi thua
-			xpReward: Math.floor(baseXP * 0.5), // 50% XP for effort
-			userTeam,
-			aiTeam,
-			userPower: Math.floor(userRoll),
-			aiPower: Math.floor(aiRoll),
-			battleCost: BATTLE_ENTRY_COST,
-		};
-	}
-}
-
-function buildUserTeam(huntStats) {
-	const team = [];
-
-	// Prioritize by rarity and power
-	const rarityOrder = ["mythical", "legendary", "epic", "rare", "uncommon", "common"];
-
-	// Convert huntStats to organized structure for processing
-	const organizedAnimals = {};
-	for (const [animalKey, animalData] of Object.entries(huntStats)) {
-		if (!animalData || !animalData.count || animalData.count <= 0) continue;
-
-		// Parse rarity and animal name from key (format: "rarity_animalname")
-		const parts = animalKey.split("_");
-		if (parts.length < 2) continue;
-
-		const rarity = parts[0];
-		const animalName = parts.slice(1).join("_"); // Handle animal names with underscores
-
-		if (!organizedAnimals[rarity]) {
-			organizedAnimals[rarity] = {};
-		}
-		organizedAnimals[rarity][animalName] = animalData.count;
-	}
-
-	// Build team using organized data
-	for (const rarity of rarityOrder) {
-		if (!organizedAnimals[rarity]) continue;
-
-		for (const [animalName, count] of Object.entries(organizedAnimals[rarity])) {
-			if (count > 0) {
-				const animalData = animals[rarity]?.find((a) => a.name === animalName);
-				if (animalData) {
-					team.push({
-						...animalData,
-						rarity,
-						count: Math.min(count, 3), // Max 3 of same animal in battle
-					});
-				}
-			}
-			if (team.length >= 5) break; // Max team size
-		}
-		if (team.length >= 5) break;
-	}
-
-	return team.slice(0, 5); // Ensure max 5 animals
-}
-
-function generateAIOpponent(userLevel) {
-	const team = [];
-	const teamSize = Math.min(3 + Math.floor(userLevel / 20), 5); // Scale with user level
-
-	// Generate AI team based on user level
-	for (let i = 0; i < teamSize; i++) {
-		const rarity = selectAIAnimalRarity(userLevel);
-		const availableAnimals = animals[rarity];
-		const selectedAnimal = availableAnimals[Math.floor(Math.random() * availableAnimals.length)];
-
-		team.push({
-			...selectedAnimal,
-			rarity,
-			count: 1,
-		});
-	}
-
-	return team;
-}
-
-function selectAIAnimalRarity(userLevel) {
-	// AI gets better animals as user level increases
-	const levelBonus = Math.min(userLevel * 0.01, 0.3); // Max 30% bonus
-
-	const adjustedChances = {
-		common: Math.max(0.4 - levelBonus, 0.1),
-		uncommon: Math.max(0.3 - levelBonus * 0.5, 0.2),
-		rare: Math.min(0.2 + levelBonus * 0.5, 0.4),
-		epic: Math.min(0.08 + levelBonus * 0.8, 0.2),
-		legendary: Math.min(0.02 + levelBonus, 0.1),
-	};
-
-	const rand = Math.random();
-	let cumulative = 0;
-
-	for (const [rarity, chance] of Object.entries(adjustedChances)) {
-		cumulative += chance;
-		if (rand <= cumulative) {
-			return rarity;
-		}
-	}
-
-	return "common";
-}
-
-function calculateTeamPower(team) {
-	return team.reduce((total, animal) => {
-		const rarityMultiplier =
-			{
-				common: 1.0,
-				uncommon: 1.5,
-				rare: 2.5,
-				epic: 4.0,
-				legendary: 7.0,
-			mythical: 12.0,
-			}[animal.rarity] || 1.0;
-
-		return total + animal.value * rarityMultiplier * animal.count;
-	}, 0);
-}
-
 async function updateUserBattle(DataBase, userId, now, battleResult, ZiRank, oldUserData) {
 	try {
 		// Update user data (có điều kiện số dư + cooldown chống spam hai lệnh song song;
@@ -490,110 +335,62 @@ async function updateUserBattle(DataBase, userId, now, battleResult, ZiRank, old
 
 async function showBattleResult(interaction, battleResult, userDB) {
 	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
+	const victory = battleResult.victory;
 
-	// Determine embed color based on result
-	const resultColor = battleResult.victory ? "#2ECC71" : "#E74C3C";
-	const resultIcon = battleResult.victory ? "🎉" : "💔";
-	const resultTitle = battleResult.victory ? "VICTORY!" : "DEFEAT";
+	const totalPower = battleResult.userPower + battleResult.aiPower || 1;
+	const powerBar = progressBar(battleResult.userPower, totalPower, 14);
+	const teamText = (team) =>
+		team
+			.slice(0, 5)
+			.map((animal) => `${animal.emoji} **${animal.displayName || animal.name}**${animal.count > 1 ? ` ×${animal.count}` : ""}`)
+			.join("\n") || "—";
 
-	// Main embed
-	const battleEmbed = new EmbedBuilder()
-		.setTitle(`${battleEmoji} ${gemEmoji} Battle Complete! ${resultIcon}`)
-		.setColor(resultColor)
-		.setDescription(
-			`**${crownEmoji} ${userName}** ${battleResult.victory ? "đã chiến thắng" : "đã thua cuộc"}!\n\n${rocketEmoji} *${resultTitle}*`,
-		)
-		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
-
-	// Battle details
-	const powerComparison = `${swordEmoji} **Your Power:** \`${battleResult.userPower.toLocaleString()}\`\n${shieldEmoji} **Enemy Power:** \`${battleResult.aiPower.toLocaleString()}\``;
-	battleEmbed.addFields({
-		name: `${sparkleEmoji} Battle Analysis`,
-		value: powerComparison,
-		inline: false,
-	});
-
-	// Rewards
-	const rewardsText = `${zigoldEmoji} **Sao:** \`${battleResult.zigoldReward > 0 ? "+" : ""}${(battleResult.zigoldReward - battleResult.battleCost).toLocaleString()}\` (Entry: -${battleResult.battleCost.toLocaleString()})\n${starEmoji} **XP Gained:** \`+${battleResult.xpReward}\``;
-	battleEmbed.addFields({
-		name: `💰 ${gemEmoji} Battle Rewards`,
-		value: rewardsText,
-		inline: true,
-	});
-
-	// Team display (your team)
-	const yourTeamText =
-		battleResult.userTeam
-			.slice(0, 3)
-			.map((animal) => `${animal.emoji} **${animal.name}** ${animal.count > 1 ? `x${animal.count}` : ""}`)
-			.join("\n") || "No team data";
-
-	battleEmbed.addFields({
-		name: `${swordEmoji} Your Team`,
-		value: yourTeamText,
-		inline: true,
-	});
-
-	// Enemy team display
-	const enemyTeamText =
-		battleResult.aiTeam
-			.slice(0, 3)
-			.map((animal) => `${animal.emoji} **${animal.name}**`)
-			.join("\n") || "No enemy data";
-
-	battleEmbed.addFields({
-		name: `${shieldEmoji} Enemy Team`,
-		value: enemyTeamText,
-		inline: true,
-	});
-
-	// Battle stats
 	const battleStats = userDB.battleStats || { wins: 0, losses: 0, total: 0 };
-	const winRate = battleStats.total > 0 ? Math.round((battleStats.wins / battleStats.total) * 100) : 0;
-	const statsText = `🏆 **Wins:** \`${battleStats.wins + (battleResult.victory ? 1 : 0)}\`\n💀 **Losses:** \`${battleStats.losses + (battleResult.victory ? 0 : 1)}\`\n📊 **Win Rate:** \`${winRate}%\``;
+	const wins = battleStats.wins + (victory ? 1 : 0);
+	const losses = battleStats.losses + (victory ? 0 : 1);
+	const winRate = wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0;
+	const netSao = battleResult.zigoldReward - battleResult.battleCost;
 
-	battleEmbed.addFields({
-		name: `📊 ${crownEmoji} Battle Stats`,
-		value: statsText,
-		inline: false,
-	});
+	const embed = new EmbedBuilder()
+		.setTitle(victory ? `⚔️ CHIẾN THẮNG! 🎉` : `⚔️ Thua rồi... 💔`)
+		.setColor(victory ? "#2ECC71" : "#E74C3C")
+		.setDescription(
+			`**${userName}** ${victory ? "và đội thú đã thắng vang dội dưới bầu trời sao!" : "và đội thú đã chiến đấu hết mình, hẹn trận sau!"}\n` +
+				`⚔️ Sức mạnh: **${fmt(battleResult.userPower)}** ${powerBar} **${fmt(battleResult.aiPower)}** 🛡️`,
+		)
+		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
+		.addFields(
+			{
+				name: `🐾 Đội của bạn (${battleResult.teamSource === "chosen" ? "tự chọn" : "tự xếp mạnh nhất"})`,
+				value: teamText(battleResult.userTeam) + (battleResult.weapon ? `\n🗡️ ${weaponLabel(battleResult.weapon)}` : ""),
+				inline: true,
+			},
+			{
+				name: "👾 Đội đối thủ (ghép xứng tầm)",
+				value: teamText(battleResult.aiTeam),
+				inline: true,
+			},
+			{
+				name: "🎁 Phần thưởng",
+				value: `✨ Sao \`${netSao >= 0 ? "+" : ""}${fmt(netSao)}\` (phí vào trận -${fmt(battleResult.battleCost)})\n⭐ XP \`+${fmt(battleResult.xpReward)}\``,
+				inline: false,
+			},
+			{
+				name: "🏆 Thành tích",
+				value: `Thắng **${fmt(wins)}** · Thua **${fmt(losses)}** · Tỉ lệ thắng **${winRate}%** ${progressBar(wins, wins + losses)}`,
+				inline: false,
+			},
+		)
+		.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })
+		.setTimestamp();
 
-	// Footer with encouragement
-	const encouragements = {
-		victory: [
-			"Excellent strategy!",
-			"Your animals fought bravely!",
-			"Victory tastes sweet!",
-			"A well-deserved win!",
-			"Champion in the making!",
-		],
-		defeat: [
-			"Better luck next time!",
-			"Learn from this battle!",
-			"Train harder for victory!",
-			"Every defeat makes you stronger!",
-			"Comeback time!",
-		],
-	};
-
-	const messages = encouragements[battleResult.victory ? "victory" : "defeat"];
-	const randomMessage = messages[Math.floor(Math.random() * messages.length)];
-
-	battleEmbed.setFooter({
-		text: `${battleEmoji} ${randomMessage} • Cosmicstar Battle System`,
-		iconURL: interaction.client.user.displayAvatarURL(),
-	});
-
-	battleEmbed.setTimestamp();
-
-	// Action buttons
 	const row = new ActionRowBuilder().addComponents(
-		new ButtonBuilder().setCustomId("B_battleAgain").setLabel("Battle Again").setStyle(ButtonStyle.Success).setEmoji(battleEmoji),
-		new ButtonBuilder().setCustomId("B_viewTeam").setLabel("View Team").setStyle(ButtonStyle.Secondary).setEmoji("👥"),
-		new ButtonBuilder().setCustomId("B_huntMore").setLabel("Hunt More").setStyle(ButtonStyle.Primary).setEmoji("🏹"),
+		new ButtonBuilder().setCustomId("B_battleAgain").setLabel("Đánh tiếp").setStyle(ButtonStyle.Success).setEmoji("⚔️"),
+		new ButtonBuilder().setCustomId("B_viewTeam").setLabel("Vườn thú").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),
+		new ButtonBuilder().setCustomId("B_huntMore").setLabel("Đi săn").setStyle(ButtonStyle.Primary).setEmoji("🏹"),
 	);
 
-	await interaction.reply({ embeds: [battleEmbed], components: [row] });
+	await interaction.reply({ embeds: [embed], components: [row] });
 }
 
 async function showPvPChallenge(interaction, opponent, challengerData, opponentData) {

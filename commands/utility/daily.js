@@ -1,116 +1,104 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { claimDaily, DAILY_COOLDOWN_MS, STREAK_BONUS_CAP } = require("../../utils/dailyStreak.js");
+const { latestActiveAnnouncement, hasGift } = require("../../utils/announcements.js");
+const { progressBar, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
+const { waitText } = require("../../utils/todayChecklist.js");
 
-const zigoldEmoji = "✨"; // Sao emoji
-const DAILY_COOLDOWN = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
-const BASE_DAILY_REWARD = 500;
-
+// Cosmicstar v3.0: điểm danh hằng ngày + chuỗi ngày liên tục.
+// Thưởng gốc 500 + level*50, chuỗi cộng +10 Sao/ngày (trần +200),
+// mốc 7 ngày tặng 1 hộp quà, mốc 30 ngày tặng danh hiệu (1 lần trọn đời).
 module.exports.data = {
 	name: "daily",
-	description: "Nhận phần thưởng Sao hàng ngày",
+	alias: ["diemdanh"],
+	description: "Điểm danh nhận Sao hằng ngày, giữ chuỗi để nhận thêm thưởng",
 	type: 1,
 	options: [],
-	integration_types: [0],
-	contexts: [0, 1],
+	integration_types: [0, 1],
+	contexts: [0, 1, 2],
+	dm_permission: true,
+	nsfw: false,
+	cooldown: 0,
 };
 
-/**
- * @param { object } command - object command
- * @param { import("discord.js").CommandInteraction } command.interaction - interaction
- * @param { import("../../lang/vi.js") } command.lang - language
- */
-module.exports.execute = async ({ interaction, lang }) => {
-	const ZiRank = useHooks.get("functions").get("ZiRank");
+async function announcementField(DataBase, userDB) {
+	try {
+		const ann = await latestActiveAnnouncement(DataBase, userDB);
+		if (!ann) return null;
+		const giftHint = hasGift(ann) ? "\n🎁 Có quà kèm theo — gõ `cs homnay` để nhận nha!" : "";
+		return { name: `📣 Thông báo mới: ${ann.title}`, value: `${ann.message}${giftHint}`.slice(0, 1024), inline: false };
+	} catch {
+		return null;
+	}
+}
+
+module.exports.execute = async ({ interaction }) => {
 	const DataBase = useHooks.get("db");
-
-	if (!DataBase) {
-		const errorEmbed = new EmbedBuilder()
-			.setTitle("❌ Lỗi Database")
-			.setColor("#FF0000")
-			.setDescription("Không thể kết nối đến database. Vui lòng thử lại sau!");
-		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+	if (!DataBase?.ZiUser) {
+		return interaction.reply({ content: "Hệ thống đang khởi tạo, đợi vài giây rồi thử lại nha!", ephemeral: true });
 	}
 
-	const userDB = await DataBase.ZiUser.findOne({ userID: interaction.user.id });
-	const now = new Date();
-	const lastDaily = userDB?.lastDaily ? new Date(userDB.lastDaily) : null;
-
-	// Check if user can claim daily reward
-	if (lastDaily && now.getTime() - lastDaily.getTime() < DAILY_COOLDOWN) {
-		const timeLeft = DAILY_COOLDOWN - (now.getTime() - lastDaily.getTime());
-		const hoursLeft = Math.floor(timeLeft / (1000 * 60 * 60));
-		const minutesLeft = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
-
-		const errorEmbed = new EmbedBuilder()
-			.setTitle("⏰ Daily Reward - Cooldown")
-			.setColor("#FFA500")
-			.setDescription(`Bạn đã nhận phần thưởng daily hôm nay rồi!`)
-			.addFields({
-				name: "⏳ Thời gian còn lại",
-				value: `${hoursLeft} giờ ${minutesLeft} phút`,
-				inline: true,
-			})
-			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
-
-		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
-	}
-
-	// Calculate reward based on user level
-	const userLevel = userDB?.level || 1;
-	const levelBonus = userLevel * 50;
-	const totalReward = BASE_DAILY_REWARD + levelBonus;
 	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
+	const now = new Date();
+	const result = await claimDaily(DataBase, interaction.user.id, now);
 
-	// Atomically claim daily reward with condition check
-	const dailyResult = await DataBase.ZiUser.findOneAndUpdate(
-		{
-			userID: interaction.user.id,
-			$or: [{ lastDaily: { $exists: false } }, { lastDaily: { $lte: new Date(now.getTime() - DAILY_COOLDOWN) } }],
-		},
-		{
-			$set: { lastDaily: now },
-			$inc: { coin: totalReward, xp: 10 },
-		},
-		{ new: true, upsert: true },
-	);
-
-	if (!dailyResult) {
-		// This means someone already claimed or there was a race condition
-		const errorEmbed = new EmbedBuilder()
-			.setTitle("❌ Daily Already Claimed")
+	if (!result.ok) {
+		const waitMs = result.waitMs ?? DAILY_COOLDOWN_MS;
+		const streak = result.userDB?.dailyStreak || 0;
+		const embed = new EmbedBuilder()
+			.setTitle("⏰ Đã điểm danh rồi")
 			.setColor("#FFA500")
-			.setDescription("Bạn đã nhận phần thưởng daily hoặc thời gian cooldown chưa hết!");
-		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+			.setDescription(
+				`**${userName}** đã nhận Sao điểm danh rồi nè.\nQuay lại sau **${waitText(waitMs)}** nữa nha!` +
+					(streak ? `\n\n🔥 Chuỗi hiện tại: **${fmt(streak)} ngày** — nhớ quay lại trong 48 giờ để giữ chuỗi.` : ""),
+			)
+			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
+			.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })
+			.setTimestamp();
+		const field = await announcementField(DataBase, result.userDB);
+		if (field) embed.addFields(field);
+		return interaction.reply({ embeds: [embed], ephemeral: true });
 	}
 
-	const newBalance = dailyResult.coin;
+	const milestoneLines = result.milestonesHit.map((m) =>
+		m.lootboxes ?
+			`🎉 Mốc ${m.label}: tặng **${m.lootboxes} hộp quà**! Gõ \`cs lootbox\` để mở.`
+		:	`🏆 Mốc ${m.label}: nhận danh hiệu **"${m.title}"**${result.user.equippedTitle === m.title ? " (đã đeo cho bạn luôn rồi)" : ""}!`,
+	);
+	const next = result.nextMilestone;
+	const progressLine = next ?
+		`${progressBar(result.streak, next.days)} ${result.streak}/${next.days} ngày tới mốc ${next.label}`
+	:	"🏆 Đã chạm mốc chuỗi cao nhất — giữ chuỗi để nhận tối đa thưởng chuỗi mỗi ngày!";
 
-	const successEmbed = new EmbedBuilder()
-		.setTitle(`${zigoldEmoji} Daily Reward Claimed!`)
-		.setColor("#00FF00")
-		.setDescription(`**${userName}** đã nhận được phần thưởng daily!`)
+	const embed = new EmbedBuilder()
+		.setTitle("✨ Điểm danh thành công!")
+		.setColor("#FFD166")
+		.setDescription(
+			`**${userName}** đã nhận Sao điểm danh hôm nay.` + (milestoneLines.length ? `\n\n${milestoneLines.join("\n")}` : ""),
+		)
 		.addFields(
 			{
 				name: "💰 Sao nhận được",
-				value: `${totalReward.toLocaleString()}`,
+				value:
+					`**+${fmt(result.totalReward)} Sao**\n` +
+					`• Gốc: ${fmt(result.baseReward)} + cấp độ ${fmt(result.levelBonus)}\n` +
+					`• Chuỗi ${fmt(result.streak)} ngày: +${fmt(result.streakBonus)}${result.streakBonus >= STREAK_BONUS_CAP ? " (đã chạm trần)" : ""}` +
+					(result.partnerBonus ? `\n• 💞 Kết duyên: +${fmt(result.partnerBonus)} Sao` : ""),
 				inline: true,
 			},
+			{ name: "⭐ XP", value: `+${fmt(result.xp)} XP`, inline: true },
+			{ name: "🏦 Số dư mới", value: `${fmt(result.user.coin)} Sao`, inline: true },
 			{
-				name: "✨ XP nhận được",
-				value: "10",
-				inline: true,
-			},
-			{
-				name: "🏦 Số dư mới",
-				value: `${newBalance.toLocaleString()} Sao`,
-				inline: true,
+				name: `🔥 Chuỗi điểm danh: ${fmt(result.streak)} ngày (kỷ lục ${fmt(result.bestDailyStreak)})`,
+				value: progressLine,
+				inline: false,
 			},
 		)
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
-		.setFooter({
-			text: `Quay lại vào ngày mai để nhận thêm phần thưởng! Level bonus: +${levelBonus}`,
-			iconURL: interaction.client.user.displayAvatarURL(),
-		});
+		.setFooter({ text: `${BRAND_FOOTER} • Gõ cs homnay xem việc hôm nay`, iconURL: interaction.client.user.displayAvatarURL() })
+		.setTimestamp();
 
-	await interaction.reply({ embeds: [successEmbed] });
+	const field = await announcementField(DataBase, result.user);
+	if (field) embed.addFields(field);
+	return interaction.reply({ embeds: [embed] });
 };

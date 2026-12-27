@@ -1,4 +1,5 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
+const { xpProgress, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 const { useHooks } = require("zihooks");
 
 const zigoldEmoji = "✨"; // Sao emoji
@@ -32,6 +33,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 	let coin = 0;
 	let level = 1;
 	let xp = 1;
+	let starPoints = 0;
+	let luckPoints = 0;
+	let huntStreak = 0;
+	let totalAnimals = 0;
 
 	try {
 		if (DataBase) {
@@ -40,6 +45,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 				coin = userDB.coin || 0;
 				level = userDB.level || 1;
 				xp = userDB.xp || 1;
+				starPoints = userDB.starPoints || 0;
+				luckPoints = userDB.luckPoints || 0;
+				huntStreak = userDB.huntStreak || 0;
+				totalAnimals = userDB.totalAnimals || 0;
 			}
 		} else {
 			const errorEmbed = new EmbedBuilder()
@@ -61,38 +70,34 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const displayName = targetUser.id === interaction.user.id ? "bạn" : targetUserName;
 	const possessive = targetUser.id === interaction.user.id ? "của bạn" : `của ${targetUserName}`;
 
+	const xpInfo = xpProgress(level, xp);
 	const embed = new EmbedBuilder()
-		.setTitle(`${zigoldEmoji} Sao Balance`)
+		.setTitle("✨ Ví Sao")
 		.setColor("#FFD700")
-		.setDescription(`**${displayName}** hiện tại có **${coin.toLocaleString()} Sao**!`)
+		.setDescription(
+			`**${displayName}** đang có **${fmt(coin)} Sao** ✨\n` +
+				`📈 Cấp **${level}** ${xpInfo.bar} \`${fmt(xpInfo.current)}/${fmt(xpInfo.threshold)} XP\``,
+		)
 		.addFields(
-			{
-				name: "💰 Sao",
-				value: `${coin.toLocaleString()}`,
-				inline: true,
-			},
-			{
-				name: "📈 Level",
-				value: `${level}`,
-				inline: true,
-			},
-			{
-				name: "✨ XP",
-				value: `${xp}`,
-				inline: true,
-			},
+			{ name: "🌟 Điểm Tinh Tú", value: `**${fmt(starPoints)}**`, inline: true },
+			{ name: "🍀 May mắn", value: `**${fmt(luckPoints)}**`, inline: true },
+			{ name: "🦁 Tổng thú", value: `**${fmt(totalAnimals)}**`, inline: true },
 		)
 		.setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
-		.setFooter({
-			text: `Kiếm thêm Sao bằng cách chơi các trò chơi và tương tác với bot!`,
-			iconURL: interaction.client.user.displayAvatarURL(),
-		});
+		.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })
+		.setTimestamp();
 
+	if (huntStreak >= 3) {
+		embed.addFields({ name: "🔥 Chuỗi săn", value: `Đang nóng tay **x${huntStreak}** — săn tiếp kẻo nguội!`, inline: false });
+	}
 	if (coin === 0) {
-		embed.setDescription(
-			`**${displayName}** chưa có Sao nào! Hãy bắt đầu chơi các trò chơi để kiếm Sao đầu tiên ${possessive}!`,
-		);
+		embed.setDescription(`**${displayName}** chưa có Sao nào! Gõ \`/daily\` nhận Sao đầu tiên ${possessive} đi nè ✨`);
 	}
 
-	await interaction.reply({ embeds: [embed] });
+	const row = new ActionRowBuilder().addComponents(
+		new ButtonBuilder().setCustomId("B_startHunt").setLabel("Đi săn").setStyle(ButtonStyle.Success).setEmoji("🏹"),
+		new ButtonBuilder().setCustomId("B_huntZoo").setLabel("Vườn thú").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),
+	);
+
+	await interaction.reply({ embeds: [embed], components: [row] });
 };

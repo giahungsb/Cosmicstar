@@ -1,6 +1,7 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const lootboxUtil = require("../../utils/lootboxUtil.js");
+const { grantWeaponDrops, weaponLabel } = require("../../utils/weapons.js");
 
 const blank = "⬜"; // Biểu tượng khoảng trống
 const normalBox = "📦"; // Biểu tượng lootbox thường
@@ -132,12 +133,12 @@ async function openBox(interaction, DataBase, ZiRank) {
 	const reward = lootboxUtil.generateRandomReward(1);
 	const firstReward = reward.rewards[0];
 
-	// Apply rewards to user
-	await applyRewards(DataBase, ZiRank, userId, reward, interaction.user);
+	// Apply rewards to user (kèm quay vũ khí/mảnh đợt 4)
+	const weaponDrop = await applyRewards(DataBase, ZiRank, userId, reward, interaction.user, 1);
 
 	// Create animated messages
 	const text1 = `${blank} **| ${userName}** mở một lootbox\n${boxShake} **|** và tìm thấy...`;
-	const text2 = `${firstReward.emoji} **| ${userName}** mở một lootbox\n${boxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Sao`;
+	const text2 = `${firstReward.emoji} **| ${userName}** mở một lootbox\n${boxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Sao${weaponDropText(weaponDrop)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -198,8 +199,8 @@ async function openMultiple(interaction, count, DataBase, ZiRank) {
 	// Generate multiple rewards
 	const reward = lootboxUtil.generateRandomReward(count);
 
-	// Apply rewards to user
-	await applyRewards(DataBase, ZiRank, userId, reward, interaction.user);
+	// Apply rewards to user (kèm quay vũ khí/mảnh đợt 4)
+	const weaponDrop = await applyRewards(DataBase, ZiRank, userId, reward, interaction.user, count);
 
 	// Create reward text
 	let rewardText = "";
@@ -211,7 +212,7 @@ async function openMultiple(interaction, count, DataBase, ZiRank) {
 	}
 
 	const text1 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxShake} **|** và tìm thấy...`;
-	const text2 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxOpen} **|** và tìm thấy: ${rewardText}\n\n💰 **Tổng Sao:** +${totalSao.toLocaleString()} ${zigoldEmoji}`;
+	const text2 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxOpen} **|** và tìm thấy: ${rewardText}\n\n💰 **Tổng Sao:** +${totalSao.toLocaleString()} ${zigoldEmoji}${weaponDropText(weaponDrop)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -281,12 +282,12 @@ async function openFabledBox(interaction, DataBase, ZiRank) {
 	const reward = lootboxUtil.generateFabledReward(1);
 	const firstReward = reward.rewards[0];
 
-	// Apply rewards to user
-	await applyRewards(DataBase, ZiRank, userId, reward, interaction.user);
+	// Apply rewards to user (kèm quay vũ khí/mảnh đợt 4)
+	const weaponDrop = await applyRewards(DataBase, ZiRank, userId, reward, interaction.user, 1);
 
 	// Create animated messages for fabled box
 	const text1 = `${blank} **| ${userName}** mở một Fabled lootbox\n${fboxShake} **|** và tìm thấy...`;
-	const text2 = `${firstReward.emoji} **| ${userName}** mở một Fabled lootbox\n${fboxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Sao\n✨ **XP:** +${firstReward.xpReward || 0}`;
+	const text2 = `${firstReward.emoji} **| ${userName}** mở một Fabled lootbox\n${fboxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Sao\n✨ **XP:** +${firstReward.xpReward || 0}${weaponDropText(weaponDrop)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -298,7 +299,18 @@ async function openFabledBox(interaction, DataBase, ZiRank) {
 	}, 3000);
 }
 
-async function applyRewards(DataBase, ZiRank, userId, reward, user) {
+// Dòng hiển thị vũ khí/mảnh mở được từ hộp (đợt 4).
+function weaponDropText(drop) {
+	if (!drop) return "";
+	const lines = [];
+	for (const weapon of drop.weapons || []) lines.push(`🗡️ Mở được vũ khí ${weaponLabel(weapon)} — đeo ở \`cs doihinh\`!`);
+	for (const weapon of drop.duplicates || []) lines.push(`🗡️ Trùng ${weapon.name} nên quy thành +3 mảnh vũ khí.`);
+	if (drop.shards > 0 && !(drop.duplicates || []).length) lines.push(`🧩 Nhận +${drop.shards} mảnh vũ khí (đủ 10 mảnh đổi vũ khí ở \`cs doihinh\`).`);
+	else if (drop.shards > 0) lines.push(`🧩 Tổng mảnh nhận thêm: +${drop.shards}.`);
+	return lines.length ? `\n${lines.join("\n")}` : "";
+}
+
+async function applyRewards(DataBase, ZiRank, userId, reward, user, boxCount = 1) {
 	// Calculate total Sao and XP rewards
 	let totalSao = 0;
 	let totalXP = 0;
@@ -319,6 +331,9 @@ async function applyRewards(DataBase, ZiRank, userId, reward, user) {
 			CoinADD: 0, // We already handled coins above
 		});
 	}
+
+	// Đợt 4: mỗi hộp đã trừ ở trên quay vũ khí/mảnh đúng một lần tại đây.
+	return grantWeaponDrops(DataBase, userId, boxCount);
 }
 
 async function handleCommandError(interaction, error) {

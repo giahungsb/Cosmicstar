@@ -1,6 +1,7 @@
 const { EmbedBuilder, Routes } = require("discord.js");
 const ZiIcons = require("../../utility/icon.js");
 const { useHooks } = require("zihooks");
+const { gameHelpText } = require("../../utils/gameHelp.js");
 
 module.exports.data = {
 	name: "S_Help",
@@ -32,6 +33,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 		.setTimestamp();
 
 	switch (selection) {
+		case "game_commands": {
+			// Cosmicstar v3.0: lệnh săn thú & xã hội kèm alias prefix cs.
+			embed.setDescription(gameHelpText().slice(0, 4095));
+			break;
+		}
 		case "guild_commands": {
 			const { guildCommands } = await this.commands(interaction);
 
@@ -84,7 +90,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				if (!cmd) continue;
 				let row = `\`${config.prefix}${cmd.name}`;
 
-				if (cmd.alas) for (const alas of cmd.alas) row += ` | ${alas}`;
+				if (cmd.alias) for (const alias of cmd.alias) row += ` | ${config.prefix}${alias}`;
 
 				row += `\`: ${cmd.description}\n`;
 				lines.push(row);

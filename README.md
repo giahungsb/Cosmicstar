@@ -157,7 +157,7 @@ Easy to edit
 ### 2. Clone & Install
 
 ```bash
-git clone https://github.com/ZiProject/Ziji-bot-discord.git .
+git clone https://github.com/giahungsb/Cosmicstar.git .
 npm install --force
 ```
 

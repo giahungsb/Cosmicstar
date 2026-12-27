@@ -17,6 +17,7 @@ model ZiUser {
   xp                 Int?
   level              Int?
   coin               Int?
+  starterGranted     Boolean?
   lang               String?
   volume             Int?
   color              String?

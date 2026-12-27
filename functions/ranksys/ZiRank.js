@@ -1,6 +1,7 @@
 const { useHooks } = require("zihooks");
 const config = useHooks.get("config");
 const path = require("path");
+const { ensureStarterGrant } = require("../../utils/starterGrant.js");
 
 function getLang(lang) {
 	const defaultLang = config?.DefaultLang || "en";
@@ -42,6 +43,17 @@ function enqueueForUser(userId, task) {
 async function applyRank({ user, XpADD, CoinADD }) {
 	const DataBase = useHooks.get("db");
 	if (!DataBase || !user) return null;
+
+	// Cosmicstar v3.0.1: quà khởi đầu 1000 Sao xử lý tại đây vì mọi lệnh
+	// đều qua ZiRank. Trước đây ZiRank upsert hồ sơ coin 0 trước khi hunt
+	// kịp tạo hồ sơ 1000 Sao, khiến người mới hunt bị báo không đủ Sao.
+	// ensureStarterGrant tặng/bù đúng một lần (cờ starterGranted), tài
+	// khoản cũ đã chơi thật chỉ bị đánh dấu, không được tặng.
+	try {
+		await ensureStarterGrant(DataBase, user.id);
+	} catch (error) {
+		console.error("ZiRank starter grant error:", error);
+	}
 
 	for (let attempt = 0; attempt < 5; attempt++) {
 		const existing = await DataBase.ZiUser.findOne({ userID: user.id });

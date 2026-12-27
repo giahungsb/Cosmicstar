@@ -1,225 +1,52 @@
-# ✨ Cosmicstar
+# Cosmicstar ✨
 
-Bot Discord săn thú kiểu OwO + nhạc + quản lý server, prefix **`cs `** (ví dụ `cs hunt`, `cs zoo`) và slash command (`/hunt`, `/zoo`, `/daily`, `/battle`, `/sell`, `/sao`).
+Cosmicstar là bot Discord đa năng bằng JavaScript, gồm săn thú, kinh tế Sao, mini-game, phát nhạc, quản lý server và nhiều tiện ích cho cộng đồng.
 
-- Tiền tệ: **Sao** ✨ (người mới 1000 Sao, daily 500 + bonus level, hunt 200 Sao, không cooldown hunt)
-- 6 bậc hiếm: Thường 49,9% · Khá hiếm 30% · Hiếm 15% · Sử thi 4% · Huyền thoại 0,9% · **Thần thoại 0,1%** (Orion Thợ Săn 🌌, Sao Băng Biết Nói ✨)
-- Hiệu ứng reveal vệt sao khi săn được thú Hiếm trở lên; dàn thú Việt Nam ở bậc Thường (chuột đồng, thỏ, ếch, chim sẻ, vịt, gà, trâu, cua đồng...)
-- Đầy đủ: battle, sell, feed, giveanimal, lootbox, quests, cookie, mini-game (coinflip/dice/slots/wheel/blackjack/2048/snake...), nhạc, moderation, tiện ích.
+## Tính năng chính
 
-**Cài đặt:** xem [HUONG-DAN-CAI-DAT.md](HUONG-DAN-CAI-DAT.md). **Thay đổi so với bản gốc:** xem [THAY-DOI.md](THAY-DOI.md).
+- **Săn thú:** `cs hunt`, `cs zoo`, bán/tặng/cho thú ăn/chơi với thú, battle và nhiệm vụ.
+- **Kinh tế Sao:** nhận thưởng hằng ngày, xem số dư, chuyển Sao, bảng xếp hạng và hồ sơ người chơi.
+- **Mini-game:** coinflip, slots, dice, wheel, blackjack, 2048, rắn săn mồi, cờ caro, nối từ và nhiều trò khác.
+- **Âm nhạc:** phát nhạc trong kênh thoại, hàng đợi, âm lượng, bộ lọc, lời bài hát và TTS.
+- **Quản lý server:** ban/kick/timeout, purge, role, ticket, welcome, autoresponder, giveaway và kênh thoại tạm thời.
+- **Tiện ích:** ping, avatar, userinfo, dịch, thời tiết, ghi chú, AFK, confession và phản hồi.
 
-> **Attribution:** Cosmicstar dựa trên **Ziji Bot (Zibot)** © 2024 Ziji, phát hành theo giấy phép MIT (xem file [LICENSE](LICENSE)). Các gói lõi `zihooks`, `@zibot/db`, `@zibot/ziencryptor`, `@ziji/loader`, `ziplayer` được giữ nguyên tên và code để bot hoạt động; chỉ đổi thương hiệu phần hiển thị và sửa lỗi/cân bằng kinh tế.
+Prefix mặc định là `cs `, ví dụ `cs hunt`. Bot cũng hỗ trợ slash command như `/help`, `/daily`, `/battle` và `/play` tùy tính năng.
 
-> **Lưu ý thang tiền:** bản này giữ thang số gốc của Zibot (hunt 200 Sao) thay vì thang nhỏ của Cosmicstar v5 (hunt 5 Sao), để tránh vỡ cân bằng của hàng chục tính năng. Nếu muốn đổi thang, phải chia đồng loạt mọi hằng số kinh tế (giá thú, battle, feed, quest, cược...) — xem mục kinh tế trong THAY-DOI.md.
+## Chạy bot
 
----
+Xem hướng dẫn đầy đủ tại [HUONG-DAN-CAI-DAT.md](HUONG-DAN-CAI-DAT.md).
 
-<div align="center">
-  <img src="https://raw.githubusercontent.com/zijipia/zijipia/main/Assets/ZijiAvt.gif" width="80" alt="Ziji Bot"/>
-
-  <h1>Cosmicstar V10</h1>
-  <p>A feature-rich Discord bot built with <a href="https://discord.js.org/">discord.js</a> and <a href="https://player.ziji.best">ziplayer</a></p>
-
-  <a href="https://discord.com/oauth2/authorize?client_id=THAY-BANG-CLIENT-ID-CUA-BAN">
-    <img src="https://img.shields.io/badge/Add%20to%20Discord-7289DA?style=for-the-badge&logo=discord&logoColor=white" alt="Add Ziji Bot"/>
-  </a>
-  <a href="https://discord.gg/wbhBExpMNj">
-    <img src="https://img.shields.io/discord/1007597270704869387?style=for-the-badge&color=7289DA&logo=discord&logoColor=white&label=Support" alt="Support Server"/>
-  </a>
-  <a href="./LICENSE">
-    <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="MIT License"/>
-  </a>
-</div>
-
----
-
-## ✨ Features
-
-<img align="right" width="147"  style="background: transparent;" height="38" alt="Ziplayer" src="https://github.com/user-attachments/assets/8f768b49-d276-48a6-a5c5-ef7f6f03f882" />
-
-### 🎵 Music Player
-
-Full-featured music playback with an interactive player UI v2, queue management, search, and more. Multi bot support on one
-player/per voice channel. Image search track support
-
-The web music player can switch between the existing Discord voice playback and direct browser playback using ZiPlayer's
-authenticated Opus web-audio stream.
-
-The authenticated stream API supports per-user playback at `POST /api/stream/play`, live state updates at `GET /api/stream/state`
-(Server-Sent Events), and playback controls at `POST /api/stream/control`. Browser clients can also receive the active Opus stream
-over `/ws/stream` after authenticating with their user JWT.
-
-📺 YouTube Review: Check out Cosmicstar V10 in action — explore the music player, web interface, and Discord integration.
-<p align="center">
-  <a href="https://www.youtube.com/watch?v=858Eq25HpXg">
-    <img src="https://img.youtube.com/vi/858Eq25HpXg/maxresdefault.jpg" alt="Cosmicstar V10 — Music Player Showcase on YouTube" width="800"/>
-  </a>
-  <br/>
-  <strong>▶️ Watch the Cosmicstar V10 Music Player Showcase</strong>
-</p>
-
-<table><tr>
-<td width="50%">	
-Player
-</td>
-<td width="50%">	
-Search
-</td>
-</tr>
-<tr>
-<td width="50%"><img width="985" height="916" alt="image" src="https://github.com/user-attachments/assets/60611cbb-08e1-4cf9-9fab-00805384d6e3" />
-</td>
-<td width="50%">	
-	<img width="1130" height="697" alt="Search" src="https://github.com/user-attachments/assets/1eb6ff2c-3303-43c8-a637-f0855f25062a" />
-<img width="927" height="318" alt="image" src="https://github.com/user-attachments/assets/4dc8d4a9-d4db-4982-8fdd-a45ca4f56d8c" />
-
-</td>
-</tr>
-</table>
-
-### 🎤 Voice Commands
-
-- Control music via voice: play, pause, skip, volume, and more
-- Multi-language recognition: **Vietnamese** & **English**
-- Built-in **AI assistant** — talk to the AI directly in voice channels
-
-### 📝 Lyrics
-
-Powered by [Lrclib](https://lrclib.net) — supports both **synced** (real-time) and **plain** lyrics.
-
-### 🎮 Mini-Games
-
-2048 · Blackjack · Coinflip · Slots · Snake · Battle · Tic-Tac-Toe · Wheel · and more
-
-### 🛡️ Moderation
-
-Ban · Kick · Timeout · Purge · Auto-Responder · Giveaways · Ticket system · Welcomer · GuildCommand · join-to-create · youtube
-
-<img width="930" height="280" alt="welcome" src="https://github.com/user-attachments/assets/2b3b4c4c-0c73-4e24-a831-7f004452686e" />
-
-Welcome and goodbye GIFs are generated through [Image Studio](https://image-studio-green.vercel.app/animation). To use a custom
-animation, export its JSON payload from the editor and upload it with the `animation` or `byeanimation` option in
-`/welcomer setup`. Payloads can use `{userAVTurl}`, `{userName}`, and `{guildName}` placeholders.
-
-<table>
-<tr>
-<td width="50%">
-Image create
-</td>
-<td width="50%">
-Easy to edit
-</td>
-</tr>
-<tr>
-<td width="50%">
-<img width="950" height="260" alt="image" src="https://github.com/user-attachments/assets/93f6e112-c9a6-4388-9487-d2f7e54ab7fc" />
-<img width="950" height="260" alt="image" src="https://github.com/user-attachments/assets/0154a8a5-641a-42f3-b22f-dcc7b33284e4" />
-<img width="950" height="260" alt="image" src="https://github.com/user-attachments/assets/001e58cf-5c2a-48bf-b570-ddf82eee09da" />
-<img width="1000" height="500" alt="image" src="https://github.com/user-attachments/assets/fdf82c9a-3566-41d8-a07f-553e41563ff5" />
-
-</td>
-<td width="50%">
-<img width="1039" height="813" alt="image" src="https://github.com/user-attachments/assets/82994e0c-d6d0-4e49-8ae3-d20fe2bf0fa5" />
-<img width="1000" height="500" alt="image" src="https://github.com/user-attachments/assets/bf6f5480-3178-4220-8e6b-088deacdcfee" />
-
-</td>
-</tr>
-</table>
-
-### 🌐 Web Interface
-
-| Web Control                                                                                                                         | Web Music Player                                                                                                                    |
-| ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [Ziji-bot-web](https://github.com/zijipia/Cosmicstar-Web)                                                                                | [Preview](https://bot.ziji.best/#/)                                                                                                 |
-| <img width="1310" height="945" alt="image" src="https://github.com/user-attachments/assets/fb28bae0-c0a6-497c-8be8-732cb6881448" /> | <img width="1837" height="931" alt="image" src="https://github.com/user-attachments/assets/5840b123-6de2-48d0-91fa-e3ddbc720cf5" /> |
-
----
-
-## 🚀 Installation
-
-### 1. Create a Discord Application
-
-1. Go to [discord.dev](https://discord.com/developers/applications) and create a new application.
-2. Navigate to **Installation** → enable all **Installation Contexts**:
-   - Default Install Settings:
-     - User Install → enable **applications.commands**
-     - Guild Install → enable **applications.commands** and **bot**, Permissions optional
-   - link add bot at **Install Link** → https://discord.com/oauth2/authorize?client_id=THAY-BANG-CLIENT-ID-CUA-BAN
-
-3. Navigate to **Bot** → enable all **Privileged Gateway Intents**:
-   - Presence Intent
-   - Server Members Intent
-   - Message Content Intent
-
-4. Reset your bot token and save it for the next step.
-
-### 2. Clone & Install
+Tóm tắt nhanh:
 
 ```bash
-git clone https://github.com/giahungsb/Cosmicstar.git .
-npm install --force
+git clone https://github.com/giahungsb/Cosmicstar.git
+cd Cosmicstar
+npm install
 ```
 
-### 3. Start the Config Editor
+Sau đó:
 
-Run the standalone local configuration editor:
+1. Tạo ứng dụng bot trên [Discord Developer Portal](https://discord.com/developers/applications).
+2. Bật **Server Members Intent** và **Message Content Intent**.
+3. Sao chép `.env.example` thành `.env`, điền `TOKEN` của bot.
+4. Sao chép `config.js.example` thành `config.js`, điền `OwnerID` và các liên kết của bạn.
+5. Mời bot vào server.
+6. Chạy:
 
 ```bash
-node . --config
+npm start
 ```
 
-Open [http://localhost:2003/config](http://localhost:2003/config) (or replace `2003` with your `SERVER_PORT`). This mode does not
-start normal bot services or log in automatically. In the **Environment (.env)** editor, enter your `TOKEN`, then choose **Save &
-test login**. The page reports login success or the Discord error; after success, the client is logged in and the page can use
-Discord data for user, guild, and channel lookups. Use **Save .env** to save environment settings without logging in.
+Không chia sẻ file `.env`, token bot hoặc các khóa bí mật cho người khác.
 
-The editor also lets you change and save `config.js`. Saved `.env` values are read on the next process start, so restart the bot
-after changing other environment settings
+## Yêu cầu
 
-For regular bot runs, the configuration page is also available at [http://localhost:2003/config](http://localhost:2003/config) (or
-the port set by `SERVER_PORT`). It is restricted to localhost.
+- Node.js 20 trở lên, khuyến nghị Node.js 22 LTS.
+- npm đi kèm Node.js.
+- Kết nối Internet khi cài thư viện và khi bot hoạt động.
+- MongoDB là tùy chọn; nếu để trống `MONGO`, bot dùng SQLite.
 
-<table>
-<tr>
-<td width="50%">
-	<img width="1081" height="938" alt="image" src="https://github.com/user-attachments/assets/3cb54693-e654-4843-bdd3-510aca40087c" />
-</td>
-<td width="50%">	
-	<img width="1065" height="760" alt="image" src="https://github.com/user-attachments/assets/40442067-79b4-4875-8edf-bee807e4884c" />
-	<img width="1048" height="432" alt="image" src="https://github.com/user-attachments/assets/093b6bac-b57c-46b5-8818-56d12e42a18f" />
-</td>
-</tr>
-</table>
+## Giấy phép
 
-### 4. Start the Bot
-
-```bash
-node .          # standard
-npm run start   # via npm
-npm run dev     # development
-```
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting a pull request.
-
-<a href="https://github.com/ZiProject/Ziji-bot-discord/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=ZiProject/Ziji-bot-discord" />
-</a>
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License** — see [LICENSE](./LICENSE) for details.
-
----
-
-## 📬 Contact
-
-- 🐙 GitHub: [ZiProject/Ziji-bot-discord](https://github.com/ZiProject/Ziji-bot-discord)
-- 💬 Support Server: [discord.gg/wbhBExpMNj](https://discord.gg/wbhBExpMNj)
-- 🎮 Bot Playground: [discord.gg/32GkbyXtbA](https://discord.gg/32GkbyXtbA) _(get the bot icon here)_
+Dự án được phát hành theo giấy phép trong file [LICENSE](LICENSE). Các thư mục trong `packages/` có file giấy phép riêng đi kèm.

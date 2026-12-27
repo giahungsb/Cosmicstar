@@ -41,6 +41,7 @@ async function loadUser(DataBase, userId) {
 			volume: 100,
 			color: "Random",
 			coin: 1000,
+			starterGranted: true,
 			totalAnimals: 0,
 			huntStats: {},
 		});

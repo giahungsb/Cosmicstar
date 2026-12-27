@@ -1,155 +1,55 @@
-const { EmbedBuilder, Routes } = require("discord.js");
+const { Routes } = require("discord.js");
 const ZiIcons = require("../../utility/icon.js");
 const { useHooks } = require("zihooks");
-const { gameHelpText } = require("../../utils/gameHelp.js");
+const {
+	USER_ONLY_MESSAGE,
+	buildCategoryPages,
+	buildHelpView,
+	isOwner,
+} = require("../../utils/helpPages.js");
 
 module.exports.data = {
 	name: "S_Help",
 	type: "SelectMenu",
 };
 
-/**
- * @param { object } selectmenu - object selectmenu
- * @param { import ("discord.js").StringSelectMenuInteraction } selectmenu.interaction - selectmenu interaction
- * @param { import('../../lang/vi.js') } selectmenu.lang - language
- */
-
+// Cosmicstar v3.0.2: chọn danh mục -> hiện trang 1 kèm nút lật trang
+// (trước đây chỉ cập nhật embed, không gắn nút nên không lật trang được).
+// customId dạng "S_Help:<ownerId>" để chỉ người gọi /help điều khiển được;
+// customId cũ "S_Help" (embed trước bản sửa) vẫn nhận, chủ embed là
+// người đang bấm.
 module.exports.execute = async ({ interaction, lang }) => {
 	const config = useHooks.get("config");
+	const ownerId = String(interaction.customId || "").split(":")[1];
+	if (ownerId && !isOwner(ownerId, interaction.user.id)) {
+		return await interaction.reply({ content: USER_ONLY_MESSAGE, ephemeral: true });
+	}
 
 	const selection = interaction.values?.at(0);
-	const embed = new EmbedBuilder()
-		.setAuthor({
-			name: `${interaction.client.user.username} Help:`,
-			iconURL: interaction.client.user.displayAvatarURL({ size: 1024 }),
-		})
-		.setDescription(lang.Help.Placeholder)
-		.setColor(lang?.color || "Random")
-		.setImage(config?.botConfig?.Banner || null)
-		.setFooter({
-			text: `${lang.until.requestBy} ${interaction.user?.username}`,
-			iconURL: interaction.user.displayAvatarURL({ size: 1024 }),
-		})
-		.setTimestamp();
+	const deps = await loadDeps(interaction, lang);
+	const pages = buildCategoryPages(selection, { lang, config, deps });
+	const view = buildHelpView({ interaction, lang, config, selection, page: 1, pages });
+	await interaction.update({ embeds: view.embeds, components: view.components });
+};
 
-	switch (selection) {
-		case "game_commands": {
-			// Cosmicstar v3.0: lệnh săn thú & xã hội kèm alias prefix cs.
-			embed.setDescription(gameHelpText().slice(0, 4095));
-			break;
-		}
-		case "guild_commands": {
-			const { guildCommands } = await this.commands(interaction);
+async function loadDeps(interaction, lang) {
+	const { guildCommands, contextCommands, mCommandsf } = await module.exports.commands(interaction);
+	return {
+		guildCommands,
+		contextCommands,
+		mCommandsf,
+		playerButtons: module.exports.playerButtons(lang),
+		voiceCommands: module.exports.voiceCommands(lang),
+	};
+}
+module.exports.loadDeps = loadDeps;
 
-			const lines = [];
-			lines.push(`# ${lang.Help.GuildCommands}:\n\n`);
-
-			for (const cmd of guildCommands) {
-				if (cmd.options?.at(0)?.type === 1) {
-					for (const option of cmd.options) {
-						if (option.type === 1) {
-							lines.push(`</${cmd.name} ${option.name}:${cmd.id}>: ${option.description}\n`);
-						}
-					}
-				} else {
-					lines.push(`</${cmd.name}:${cmd.id}>: ${cmd.description}\n`);
-				}
-			}
-
-			const pages = paginateLines(lines);
-			let page = 0;
-
-			const field = interaction.message?.embeds?.[0]?.fields?.[0]?.value;
-			if (field?.includes("Page:")) {
-				page = Number(field.split("Page:")[1].split("/")[0]) || 1;
-			}
-
-			page++;
-			if (page > pages.length) page = 1;
-
-			embed.setDescription(pages[page - 1]);
-
-			if (pages.length > 1) {
-				embed.addFields({
-					name: "📄 Trang",
-					value: `Page: ${page}/${pages.length}/uid=${interaction.user.id}`,
-				});
-			}
-			break;
-		}
-		case "msg_commands": {
-			const { mCommandsf } = await this.commands(interaction);
-
-			const lines = [];
-			lines.push(`# ${lang.Help.MessCommands}:\n\n`);
-
-			for (const [, cmds] of mCommandsf) {
-				if (!("run" in cmds)) continue;
-
-				const cmd = cmds.data;
-				if (!cmd) continue;
-				let row = `\`${config.prefix}${cmd.name}`;
-
-				if (cmd.alias) for (const alias of cmd.alias) row += ` | ${config.prefix}${alias}`;
-
-				row += `\`: ${cmd.description}\n`;
-				lines.push(row);
-
-				if (cmd.Moptions) {
-					for (const option of cmd.Moptions) {
-						lines.push(`    ‣ \`${config.Moptions || "--"}${option.name}\`: ${option.description}\n`);
-					}
-				}
-			}
-
-			const pages = paginateLines(lines);
-			let page = 0;
-
-			const field = interaction.message?.embeds?.[0]?.fields?.[0]?.value;
-			if (field?.includes("Page:")) {
-				page = Number(field.split("Page:")[1].split("/")[0]) || 1;
-			}
-
-			page++;
-			if (page > pages.length) page = 1;
-
-			embed.setDescription(pages[page - 1]);
-
-			if (pages.length > 1) {
-				embed.addFields({
-					name: "📄 Trang",
-					value: `Page: ${page}/${pages.length}/uid=${interaction.user.id}`,
-				});
-			}
-			break;
-		}
-
-		case "context_commands":
-			const { contextCommands } = await this.commands(interaction);
-			embed.setDescription(`# ${lang.Help.ContextCommands}:\n\n` + contextCommands.map((cmd) => `### ${cmd.name}`).join("\n\n"));
-			break;
-		case "player_buttons":
-			const playerButtons = this.playerButtons(lang);
-			embed.setDescription(
-				`# ${lang.Help.PlayerButtons}:\n\n` +
-					playerButtons.map((btn) => `** ${btn.icon} ${btn.name}**\n` + `* ${btn.description}`).join("\n\n"),
-			);
-			break;
-		case "voice_commands":
-			const voiceCommands = this.voiceCommands(lang);
-			embed.setDescription(
-				`# ${lang.Help.VoiceCommands}:\n\n` +
-					voiceCommands
-						.map((cmd) => `- **${cmd.name}**\n` + ` - ${cmd.description}\n` + ` - **Ví dụ:** \`${cmd.example}\``)
-						.join("\n\n") +
-					`\n\n## ❗ ${lang.Help.Attention}\n` +
-					`- ${lang?.voiceCommands?.Note}\n\n` +
-					`## 💡 ${lang.Help.Note}\n` +
-					`- ${lang?.voiceCommands?.LanguageNote}`,
-			);
-			break;
-	}
-	await interaction.update({ embeds: [embed] });
+module.exports.commands = async (interaction) => {
+	const commands = await interaction.client.rest.get(Routes.applicationCommands(interaction.client.user.id));
+	const guildCommands = commands.filter((cmd) => cmd.type === 1 || cmd.type === 2);
+	const contextCommands = commands.filter((cmd) => cmd.type === 3);
+	const mCommandsf = useHooks.get("commands");
+	return { guildCommands, contextCommands, mCommandsf };
 };
 
 module.exports.playerButtons = (lang) => [
@@ -247,28 +147,3 @@ module.exports.voiceCommands = (lang) => [
 	},
 ];
 
-module.exports.commands = async (interaction) => {
-	const commands = await interaction.client.rest.get(Routes.applicationCommands(interaction.client.user.id));
-	const guildCommands = commands.filter((cmd) => cmd.type === 1 || cmd.type === 2);
-	const contextCommands = commands.filter((cmd) => cmd.type === 3);
-	const mCommandsf = useHooks.get("commands");
-	return { guildCommands, contextCommands, mCommandsf };
-};
-
-const EMBED_LIMIT = 4095;
-
-function paginateLines(lines, limit = EMBED_LIMIT) {
-	const pages = [];
-	let current = "";
-
-	for (const line of lines) {
-		if ((current + line).length > limit) {
-			pages.push(current);
-			current = "";
-		}
-		current += line;
-	}
-
-	if (current.length) pages.push(current);
-	return pages;
-}

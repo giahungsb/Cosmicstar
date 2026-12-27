@@ -39,7 +39,7 @@
 		"@zibot/db": "file:packages/zibot-db",
 		"@zibot/ziencryptor": "file:packages/zibot-ziencryptor",
 		"@ziji/loader": "0.0.2",
-		"@ziplayer/extension": "1.0.1-dev.1",
+		"@ziplayer/extension": "1.0.1",
 		"@ziplayer/infinity": "0.0.3",
 		"@ziplayer/plugin": "1.0.5",
 		"axios": "^1.13.5",

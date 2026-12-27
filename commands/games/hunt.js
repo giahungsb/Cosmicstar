@@ -6,6 +6,7 @@ const { rarityMeta, starPointsFor, xpProgress, fmt, huntFlavor, BRAND_FOOTER } =
 const { huntCost: economyHuntCost, adjustedProbabilities } = require("../../utils/huntEconomy.js");
 const { activeEvent, rollSeasonal } = require("../../utils/seasonal.js");
 const { recordHuntProgress } = require("../../utils/weekly.js");
+const { ensureStarterGrant } = require("../../utils/starterGrant.js");
 
 // Cosmicstar: chuỗi săn liên hoàn — săn tiếp trong 10 phút thì chuỗi tăng,
 // mỗi bậc chuỗi +0,2% tỉ lệ shiny (tối đa +2%). Shiny không tăng giá bán
@@ -76,22 +77,12 @@ module.exports.execute = async ({ interaction, lang }) => {
 			userLang = lang;
 		}
 
-		let userDB = await DataBase.ZiUser.findOne({ userID: userId });
-
-		// Cosmicstar: người mới chưa có hồ sơ thì tạo ngay với 1000 Sao,
-		// để lần hunt đầu tiên không bị báo "không đủ Sao" oan.
-		if (!userDB) {
-			userDB = await DataBase.ZiUser.create({
-				userID: userId,
-				level: 1,
-				xp: 1,
-				volume: 100,
-				color: "Random",
-				coin: 1000,
-				totalAnimals: 0,
-				huntStats: {},
-			});
-		}
+		// Cosmicstar v3.0.1: quà khởi đầu 1000 Sao qua ensureStarterGrant.
+		// ZiRank ở trên có thể đã tạo hồ sơ coin 0, nên không thể dựa vào
+		// `if (!userDB)` như trước; ensureStarterGrant tặng/bù đúng một lần
+		// (cờ starterGranted), kể cả tài khoản kẹt 0 Sao của bản v3.0.
+		const starter = await ensureStarterGrant(DataBase, userId);
+		let userDB = starter.userDB || (await DataBase.ZiUser.findOne({ userID: userId }));
 
 		// Tính toán chi phí săn bắn với giảm giá theo cấp độ
 		const huntCost = calculateHuntCost(userDB);
@@ -374,6 +365,7 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 				volume: 100,
 				color: "Random",
 				coin: 1000,
+				starterGranted: true,
 				totalAnimals: 0,
 				huntStats: {},
 			});

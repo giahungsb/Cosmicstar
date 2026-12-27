@@ -1,9 +1,8 @@
-const { EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
-const ZiIcons = require("../../utility/icon");
+const { EmbedBuilder } = require("discord.js");
 const config = require("zihooks").useHooks.get("config");
+const { buildSelectMenuRow, buildSupportRow } = require("../../utils/helpPages.js");
 
 function buildHelpMenu({ user, bot, lang }) {
-	// This function can be expanded to build dynamic help menus if needed
 	const embed = new EmbedBuilder()
 		.setAuthor({
 			name: `${bot.user.username} Help:`,
@@ -18,69 +17,16 @@ function buildHelpMenu({ user, bot, lang }) {
 		})
 		.setTimestamp();
 
-	const selectMenu = new StringSelectMenuBuilder()
-		.setCustomId("S_Help")
-		.setPlaceholder(lang.Help.Placeholder)
-		.setMinValues(1)
-		.setMaxValues(1)
-		.addOptions([
-			{
-				emoji: "<:section:1254203682686373938>",
-				label: lang.Help.GuildCommands,
-				value: "guild_commands",
-				description: lang.Help.GuildCommandsDescription || "Xem danh sách các lệnh có thể sử dụng trong server",
-			},
-			{
-				emoji: "<:section:1254203682686373938>",
-				label: lang.Help.MessCommands,
-				value: "msg_commands",
-				description: lang.Help.MessCommandsDescription || "Xem danh sách các lệnh có thể sử dụng trong server",
-			},
-			{
-				emoji: "<:zi_user:1253090627923611709>",
-				label: lang.Help.ContextCommands,
-				value: "context_commands",
-				description: lang.Help.ContextCommandsDescription || "Xem danh sách các lệnh có thể sử dụng trong context menu",
-			},
-			{
-				emoji: "<:zi_music:1253090631668994132>",
-				label: lang.Help.PlayerButtons,
-				value: "player_buttons",
-				description: lang.Help.PlayerButtonsDescription || "Xem danh sách các button có thể sử dụng trong music player",
-			},
-			{
-				emoji: "🦁",
-				label: lang.Help.GameCommands || "Săn thú & xã hội",
-				value: "game_commands",
-				description: lang.Help.GameCommandsDescription || "Hunt, battle, đội hình, shop, kết duyên, trade và các lệnh game v3.0",
-			},
-			{
-				emoji: "<:zi_voice:1253090469328453733>",
-				label: lang.Help.VoiceCommands,
-				value: "voice_commands",
-				description: lang.Help.VoiceCommandsDescription || "Xem danh sách các lệnh có thể sử dụng bằng giọng nói",
-			},
-		]);
-
-	const row = new ActionRowBuilder().addComponents(selectMenu);
-
-	const row2 = new ActionRowBuilder().addComponents(
-		new ButtonBuilder()
-			.setLabel("Support Server")
-			.setStyle(ButtonStyle.Link)
-			.setEmoji(ZiIcons.fillter)
-			.setURL(config.botConfig?.SupportServer || "https://discord.gg/THAY-BANG-LINK-SERVER-CUA-BAN"),
-		new ButtonBuilder()
-			.setLabel("Invite Bot")
-			.setStyle(ButtonStyle.Link)
-			.setEmoji(ZiIcons.fillter)
-			.setURL(config.botConfig?.InviteBot || `https://discord.com/oauth2/authorize?client_id=${interaction.client.user.id}`),
-	);
-	return (code = {
+	// Cosmicstar v3.0.2: customId menu kèm ownerId để chỉ người gọi
+	// /help điều khiển được embed; nút lật trang gắn khi chọn danh mục.
+	return {
 		embeds: [embed],
-		components: [row, row2],
+		components: [
+			buildSelectMenuRow({ lang, ownerId: user.id }),
+			buildSupportRow({ config, botUserId: bot.user.id }),
+		],
 		fetchReply: true,
-	});
+	};
 }
 
 module.exports.data = {
@@ -112,6 +58,7 @@ module.exports.execute = async ({ interaction, lang }) => {
  * @param { import ("discord.js").Message } command.message - interaction
  * @param { import('../../lang/vi.js') } lang
  */
+
 module.exports.run = async ({ message, lang }) => {
 	const menu = buildHelpMenu({ user: message.author, bot: message.client, lang });
 	await message.reply(menu);

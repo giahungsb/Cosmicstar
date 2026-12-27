@@ -25,6 +25,7 @@ const MODEL_CONFIGS = {
 			"xp",
 			"level",
 			"coin",
+			"starterGranted",
 			"lang",
 			"volume",
 			"color",
@@ -108,6 +109,7 @@ const MODEL_CONFIGS = {
 		defaults: {
 			level: 1,
 			coin: 0,
+			starterGranted: false,
 			volume: 100,
 			color: "Random",
 			dailyStreak: 0,
@@ -283,6 +285,7 @@ const SQLITE_SCHEMA_SQL = [
 		"xp" INTEGER,
 		"level" INTEGER,
 		"coin" INTEGER,
+		"starterGranted" BOOLEAN,
 		"lang" TEXT,
 		"volume" INTEGER,
 		"color" TEXT,
@@ -461,6 +464,7 @@ const SQLITE_ADDITIONAL_COLUMNS = {
 		["battleTeam", "TEXT"],
 		["equippedWeapon", "TEXT"],
 		["weaponShards", "INTEGER"],
+		["starterGranted", "BOOLEAN"],
 	],
 	ziguilds: [
 		["noitu", "TEXT"],

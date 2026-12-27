@@ -3,6 +3,7 @@
 // Quest xã hội (pray/cookie) kéo người chơi tương tác với nhau; tiến trình
 // được cộng ở pray.js / cookie.js qua updateQuestProgress của quests.js.
 const { isSameVnDay, startOfVnDay } = require("./vnTime.js");
+const { withLocks, userLockKey } = require("./keyedMutex.js");
 
 const questTypes = {
 	hunt: {
@@ -122,7 +123,15 @@ function canRerollToday(userDB, now = new Date()) {
 // (nếu còn lựa chọn), giữ nguyên độ khó để thưởng tương đương.
 // Ghi có điều kiện trên lastQuestReroll: bấm hai lần cùng lúc, lần sau
 // không khớp điều kiện nên không đổi được lần hai.
+// Mutex theo user dùng chung với updateQuestProgress/reset/claim
+// (commands/games/quests.js, functions/button/claim_quest.js): mọi thao
+// tác đọc-sửa-ghi mảng dailyQuests/weeklyQuests xếp hàng, không ghi đè
+// mảng cũ làm mất tiến trình hoặc hồi sinh quest đã claim.
 async function rerollDailyQuest(DataBase, userId, questId, now = new Date(), rng = Math.random) {
+	return withLocks([userLockKey(userId)], () => rerollDailyQuestLocked(DataBase, userId, questId, now, rng));
+}
+
+async function rerollDailyQuestLocked(DataBase, userId, questId, now = new Date(), rng = Math.random) {
 	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
 	const quests = Array.isArray(userDB?.dailyQuests) ? userDB.dailyQuests : [];
 	const index = quests.findIndex((q) => q.id === questId);

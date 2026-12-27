@@ -17,7 +17,8 @@ module.exports.data = {
  */
 
 module.exports.execute = async ({ interaction, lang, player }) => {
-	if (!player?.connection) return interaction.editReply({ content: lang.music.NoPlaying, ephemeral: true });
+	await interaction.deferReply({ ephemeral: true });
+	if (!player?.connection) return interaction.editReply({ content: lang.music.NoPlaying });
 
 	await player?.filter.clearAll();
 	return interaction.editReply({ content: lang.music.filterCleared }).catch((e) => {});

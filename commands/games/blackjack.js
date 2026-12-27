@@ -1,6 +1,12 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ComponentType } = require("discord.js");
 const { useHooks } = require("zihooks");
 
+// Mỗi người chỉ mở một ván blackjack tại một thời điểm (kể cả khi bị
+// mời làm opponent). Trước đây mở nhiều ván song song rồi bỏ ván xấu,
+// chỉ chốt ván thắng: timeout không trừ tiền nên EV dương vô hạn.
+const openBlackjackUsers = new Set();
+const BLACKJACK_TIMEOUT_LOSE = 100; // trừ như thua thường
+
 module.exports.data = {
 	name: "blackjack",
 	description: "Chơi trò chơi blackjack",
@@ -46,6 +52,15 @@ module.exports.execute = async ({ interaction, lang }) => {
 		return interaction.reply({ content: "Bạn không thể thách đấu người này.", ephemeral: true });
 	const players = [interaction.user];
 	if (opponent) players.push(opponent);
+
+	if (players.some((p) => openBlackjackUsers.has(p.id))) {
+		return interaction.reply({
+			content: "🃏 Đang có một ván Blackjack chưa xong — chốt ván đó trước rồi mở ván mới nha!",
+			ephemeral: true,
+		});
+	}
+	players.forEach((p) => openBlackjackUsers.add(p.id));
+	const releaseGame = () => players.forEach((p) => openBlackjackUsers.delete(p.id));
 
 	const createDeck = () => {
 		const suits = ["♠️", "♥️", "♦️", "♣️"];
@@ -147,16 +162,24 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const replyPayload = { embeds: [embed], components: [buttons] };
 
 	if (opponent) replyPayload.content = `${opponent}, bạn được mời chơi Blackjack!`;
-	await interaction.reply(replyPayload);
-	const message = await interaction.fetchReply();
-
-	const collector = message.createMessageComponentCollector({
-		componentType: ComponentType.Button,
-		time: 60000,
-	});
+	let collector;
+	try {
+		await interaction.reply(replyPayload);
+		const message = await interaction.fetchReply();
+		collector = message.createMessageComponentCollector({
+			componentType: ComponentType.Button,
+			time: 60000,
+		});
+	} catch (error) {
+		releaseGame();
+		throw error;
+	}
+	let settled = false;
 
 	const endGame = async (fields) => {
+		settled = true;
 		buttons.components.forEach((btn) => btn.setDisabled(true));
+		collector.stop("finished");
 
 		embed = new EmbedBuilder()
 			.setTitle("Blackjack")
@@ -164,7 +187,6 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setDescription(renderDescription(true))
 			.addFields(fields);
 		await interaction.editReply({ embeds: [embed], components: [buttons] });
-		collector.stop("finished");
 	};
 	const nextPlayer = async () => {
 		currentPlayerIndex++;
@@ -178,6 +200,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 	};
 
 	const dealerTurn = async () => {
+		if (settled) return;
+		settled = true;
 		while (!dealerState.blackjack && !dealerState.natural21 && handValue(dealerHand) < 17) dealerHand.push(deck.pop());
 		const dealerTotal = handValue(dealerHand);
 		const results = players.map((p) => {
@@ -227,7 +251,9 @@ module.exports.execute = async ({ interaction, lang }) => {
 	};
 
 	collector.on("collect", async (i) => {
+		if (settled) return;
 		const player = players[currentPlayerIndex];
+		if (!player) return;
 		if (i.user.id !== player.id) {
 			return i.reply({ content: `Chỉ ${player} mới có thể sử dụng các nút này.`, ephemeral: true });
 		}
@@ -250,10 +276,27 @@ module.exports.execute = async ({ interaction, lang }) => {
 	});
 
 	collector.on("end", async (_, reason) => {
-		if (reason === "time") {
-			buttons.components.forEach((btn) => btn.setDisabled(true));
-			const finalEmbed = EmbedBuilder.from(embed).setFooter({ text: "Trò chơi đã hết thời gian!" });
-			await interaction.editReply({ embeds: [finalEmbed], components: [buttons] });
+		try {
+			if (reason === "time" && !settled) {
+				// Hết giờ tính thua cho người đang tới lượt (chưa chốt bài):
+				// trừ như thua thường, không còn đường bỏ ván xấu miễn phí.
+				// Người đã dừng bài trước đó không bị trừ oan vì đối thủ
+				// câu giờ.
+				settled = true;
+				const staller = players[currentPlayerIndex];
+				buttons.components.forEach((btn) => btn.setDisabled(true));
+				if (staller) {
+					await ZiRank.execute({ user: staller, XpADD: 0, CoinADD: -BLACKJACK_TIMEOUT_LOSE });
+				}
+				const finalEmbed = EmbedBuilder.from(embed).setFooter({
+					text: staller ?
+						`Hết thời gian! ${staller.username} chưa chốt bài nên tính thua -${BLACKJACK_TIMEOUT_LOSE} Sao.`
+					:	"Trò chơi đã hết thời gian!",
+				});
+				await interaction.editReply({ embeds: [finalEmbed], components: [buttons] });
+			}
+		} finally {
+			releaseGame();
 		}
 	});
 
@@ -261,3 +304,5 @@ module.exports.execute = async ({ interaction, lang }) => {
 		await dealerTurn();
 	}
 };
+
+module.exports._openBlackjackUsers = openBlackjackUsers;

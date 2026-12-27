@@ -156,7 +156,9 @@ async function showSellMenu(interaction, userDB, userName) {
 
 		const animalData = animalForKey(huntKey)?.animal;
 		if (animalData) {
-			const count = huntData.count;
+			// Chỉ thú thường bán được; shiny giữ lại trong vườn.
+			const shinyCount = Math.min(huntData.count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+			const count = huntData.count - shinyCount;
 			const value = animalData.value * count;
 
 			rarityStats[rarity].count += count;
@@ -250,6 +252,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 	let totalSaoEarned = 0;
 	let totalAnimalsSold = 0;
 	let soldStats = {};
+	let shinyByKey = {};
 
 	for (const [huntKey, huntData] of Object.entries(huntStats)) {
 		if (!huntData || !huntData.count || huntData.count <= 0) continue;
@@ -262,7 +265,10 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 		const animalData = animalForKey(huntKey)?.animal;
 		if (!animalData) continue;
 
-		const availableCount = huntData.count;
+		// Chỉ lấy thú thường: shinyCount kẹp <= count khi đọc (dữ liệu cũ
+		// có thể lệch), phần bán được = count - shinyCount.
+		const shinyCount = Math.min(huntData.count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+		const availableCount = huntData.count - shinyCount;
 		const sellCount = amount ? Math.min(amount - totalAnimalsSold, availableCount) : availableCount;
 
 		if (sellCount <= 0) continue;
@@ -280,6 +286,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 		});
 
 		soldStats[huntKey] = sellCount;
+		shinyByKey[huntKey] = shinyCount;
 
 		if (amount && totalAnimalsSold >= amount) break;
 	}
@@ -303,10 +310,12 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 	}
 
 	// Cosmicstar: điều kiện số lượng còn đủ cho từng loài, chống bán trùng/nhân đôi
-	// tiền khi hai lệnh sell (hoặc sell + give) chạy song song.
+	// tiền khi hai lệnh sell (hoặc sell + give) chạy song song. Ngưỡng gồm
+	// cả shiny (sellCount + shinyCount): thú thường bị rút ở nơi khác sau
+	// bước đọc sẽ làm count tụt dưới ngưỡng -> chặn, không ăn vào shiny.
 	const saleFilter = { userID: userId };
 	for (const [huntKey, sellCount] of Object.entries(soldStats)) {
-		saleFilter[`huntStats.${huntKey}.count`] = { $gte: sellCount };
+		saleFilter[`huntStats.${huntKey}.count`] = { $gte: sellCount + (shinyByKey[huntKey] || 0) };
 	}
 	const saleResult = await DataBase.ZiUser.findOneAndUpdate(
 		saleFilter,

@@ -29,7 +29,7 @@ module.exports.execute = async ({ interaction, lang, player }) => {
 		.split(",")
 		.map((filter) => filter.trim())
 		.filter((filter) => filter !== "");
-	if (appliedFilters.includes("OFF")) {
+	if (appliedFilters.includes("off")) {
 		await player.filter.clearAll();
 		return interaction.editReply({ content: lang.music.filterApplied }).catch((e) => {});
 	}

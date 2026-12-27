@@ -94,7 +94,12 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 
 	if (commandtype === "next") {
-		if (player.connection) {
+		if (player?.connection) {
+			const lockOwnerId = player.userdata?.requestedBy?.id ?? player.userdata?.requestedBy;
+			if (player.userdata?.LockStatus && lockOwnerId !== interaction.user?.id) {
+				await interaction.reply({ content: lang.until?.noPermission || "❌ | Player đang bị khóa bởi người khác.", ephemeral: true });
+				return;
+			}
 			const res = await player.search(query, interaction.user);
 			const track = res.tracks?.[0];
 

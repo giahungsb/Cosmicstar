@@ -1,17 +1,17 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { getPlayer } = require("ziplayer");
 
-function isNumber(str) {
-	return /^[0-9]+$/.test(str);
-}
-
-function removeDuplicates(array) {
+// Chuẩn hóa về số nguyên ("01", " 1 ", "+1" đều là 1) rồi mới khử trùng.
+function normalizeIndices(array) {
 	const seen = new Set();
-	return array.filter((item) => {
-		if (!isNumber(item) || seen.has(item)) return false;
-		seen.add(item);
-		return true;
-	});
+	const result = [];
+	for (const item of array) {
+		const value = Number(String(item).trim());
+		if (!Number.isInteger(value) || value < 1 || seen.has(value)) continue;
+		seen.add(value);
+		result.push(value);
+	}
+	return result;
 }
 
 module.exports.data = {
@@ -30,29 +30,35 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const voiceChannel = interaction.member?.voice?.channel;
 	const player = getPlayer(`${interaction.guild.id}::${voiceChannel?.id}`);
 	const input = fields.getTextInputValue("del-input");
-	const trackIndices = removeDuplicates(input.split(/[\s,;.+-]+/));
+	const trackIndices = normalizeIndices(input.split(/[\s,;.]+/));
 
+	const tracks = player?.queue?.tracks ?? [];
+	const validIndices = trackIndices.map((index) => index - 1).filter((index) => index >= 0 && index < tracks.length);
 	if (
-		!trackIndices.length ||
+		!validIndices.length ||
 		!player ||
 		player.isEmpty ||
-		(player.userdata.LockStatus && player.userdata.requestedBy?.id !== interaction.user?.id)
+		(player.userdata?.LockStatus && (player.userdata.requestedBy?.id ?? player.userdata.requestedBy) !== interaction.user?.id)
 	) {
 		await interaction.reply({
-			content: "❌ | Không thể xóa bài hát:\n" + `${trackIndices.join("\n")}`,
+			content:
+				"❌ | Không thể xóa bài hát nào: số thứ tự không hợp lệ, ngoài hàng đợi, hoặc player đang bị khóa bởi người khác.",
 			ephemeral: true,
 		});
 		return;
 	}
 	await interaction.deferReply();
 	let tracldel = [];
-	const validIndices = trackIndices.map((index) => Math.abs(Number(index)) - 1).filter((index) => index >= 0);
 	validIndices
 		.sort((a, b) => b - a)
 		.forEach((index) => {
-			tracldel.push(player.queue.tracks?.[index]?.title);
+			const title = player.queue.tracks?.[index]?.title;
+			if (title) tracldel.push(title);
 			player.queue.remove(index);
 		});
+	if (!tracldel.length) {
+		return interaction.editReply({ content: "❌ | Không có bài hát nào được xóa." });
+	}
 	await interaction.editReply({
 		content: "",
 		embeds: [

@@ -54,9 +54,12 @@ function createV2Message(content) {
  * @returns
  */
 
-module.exports.execute = async ({ interaction, player, Nextpage = true }) => {
-	if (!player.queue?.tracks?.length) return interaction.reply(createV2Message("There is no queue in this player"));
-	await interaction.deferReply();
+module.exports.execute = async ({ interaction, player, Nextpage = true, pageDelta }) => {
+	if (!player?.queue?.tracks?.length) {
+		const empty = createV2Message("There is no queue in this player");
+		return interaction.deferred || interaction.replied ? interaction.editReply(empty) : interaction.reply(empty);
+	}
+	if (!interaction.deferred && !interaction.replied) await interaction.deferReply();
 
 	const queueMessage = hasQueueControls(interaction.message?.components);
 	const queueTracks = [...player.queue.tracks];
@@ -72,11 +75,16 @@ module.exports.execute = async ({ interaction, player, Nextpage = true }) => {
 	const totalPage = Math.ceil(queueTracks.length / 20);
 	let page = getQueuePage(interaction.message?.components);
 	if (queueMessage) {
-		page =
-			Nextpage ? (page % totalPage) + 1
-			: page - 1 < 1 ? totalPage
-			: page - 1;
+		if (typeof pageDelta === "number") {
+			page = ((((page - 1 + pageDelta) % totalPage) + totalPage) % totalPage) + 1;
+		} else {
+			page =
+				Nextpage ? (page % totalPage) + 1
+				: page - 1 < 1 ? totalPage
+				: page - 1;
+		}
 	}
+	page = Math.min(Math.max(page, 1), totalPage);
 
 	const firstTrackIndex = (page - 1) * 20;
 	const currentTrack = queueTracks.slice(firstTrackIndex, firstTrackIndex + 20);

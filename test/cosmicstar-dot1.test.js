@@ -47,14 +47,28 @@ function matches(doc, filter) {
 }
 
 function applyUpdate(doc, update, isInsert) {
+	// Hỗ trợ dotted path (vd "inventory.titles") như startup/prismaDB.js
+	// getPath/setPath — mốc title daily dùng $addToSet dotted từ v3.3.0.
+	const getPath = (path) => path.split(".").reduce((cur, part) => (cur == null ? undefined : cur[part]), doc);
+	const setPath = (path, value) => {
+		const parts = path.split(".");
+		let cur = doc;
+		for (let i = 0; i < parts.length - 1; i++) {
+			if (!cur[parts[i]] || typeof cur[parts[i]] !== "object") cur[parts[i]] = {};
+			cur = cur[parts[i]];
+		}
+		cur[parts[parts.length - 1]] = value;
+	};
 	for (const [op, fields] of Object.entries(update)) {
 		if (op === "$setOnInsert" && !isInsert) continue;
 		for (const [field, value] of Object.entries(fields)) {
-			if (op === "$set" || op === "$setOnInsert") doc[field] = clone(value instanceof Date ? value.toISOString() : value);
-			else if (op === "$inc") doc[field] = (doc[field] || 0) + value;
+			if (op === "$set" || op === "$setOnInsert") setPath(field, clone(value instanceof Date ? value.toISOString() : value));
+			else if (op === "$inc") setPath(field, (getPath(field) || 0) + value);
 			else if (op === "$addToSet") {
-				if (!Array.isArray(doc[field])) doc[field] = [];
-				if (!doc[field].some((x) => String(x) === String(value))) doc[field].push(value);
+				const current = getPath(field);
+				const array = Array.isArray(current) ? current : [];
+				if (!array.some((x) => String(x) === String(value))) array.push(value);
+				setPath(field, array);
 			}
 		}
 	}
@@ -120,7 +134,7 @@ test("chuỗi điểm danh: tăng khi nhận lại trong 48h, thưởng +10/ngà
 	assert.equal(computeStreak({ dailyStreak: 3, lastDaily: new Date(NOW - 25 * HOUR) }, NOW), 4);
 	assert.equal(computeStreak({ dailyStreak: 3, lastDaily: new Date(NOW - 47 * HOUR) }, NOW), 4);
 
-	const db = makeDB([{ userID: "u1", level: 2, coin: 0, dailyStreak: 3, bestDailyStreak: 3, lastDaily: new Date(NOW - 25 * HOUR).toISOString() }]);
+	const db = makeDB([{ userID: "u1", level: 2, coin: 0, starterGranted: true, dailyStreak: 3, bestDailyStreak: 3, lastDaily: new Date(NOW - 25 * HOUR).toISOString() }]);
 	const res = await claimDaily(db, "u1", NOW);
 	assert.equal(res.ok, true);
 	assert.equal(res.streak, 4);
@@ -131,7 +145,7 @@ test("chuỗi điểm danh: tăng khi nhận lại trong 48h, thưởng +10/ngà
 });
 
 test("chuỗi điểm danh: đứt khi cách >= 48h, cooldown 24h chặn nhận sớm", async () => {
-	const db = makeDB([{ userID: "u1", level: 1, coin: 0, dailyStreak: 9, bestDailyStreak: 9, lastDaily: new Date(NOW - 49 * HOUR).toISOString() }]);
+	const db = makeDB([{ userID: "u1", level: 1, coin: 0, starterGranted: true, dailyStreak: 9, bestDailyStreak: 9, lastDaily: new Date(NOW - 49 * HOUR).toISOString() }]);
 	const res = await claimDaily(db, "u1", NOW);
 	assert.equal(res.ok, true);
 	assert.equal(res.streak, 1);
@@ -179,7 +193,7 @@ test("người chơi mới điểm danh lần đầu: chuỗi 1, không tạo tr
 	assert.equal(db._users.length, 1);
 	assert.equal([a, b].filter((r) => r.ok).length, 1);
 	assert.equal(db._users[0].dailyStreak, 1);
-	assert.equal(db._users[0].coin, 500 + 50 + 10);
+	assert.equal(db._users[0].coin, 1000 + 500 + 50 + 10); // gồm quà khởi đầu 1000 Sao (v3.0.1)
 });
 
 test("homnay: trạng thái checklist đúng theo hồ sơ", () => {

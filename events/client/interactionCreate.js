@@ -12,10 +12,18 @@ const { isUiComponent, cooldownDisplayName, checkAndSetCooldown } = require("../
 const { captchaPayload } = require("../../utils/dot4Ui.js");
 
 async function checkStatus(interaction, client, lang, command) {
+	// Cosmicstar v3.3.0: OwnerID bypass mọi kiểm tra (quyền kênh, ban,
+	// cooldown) — phải xét TRƯỚC ban, nếu không chủ bot lỡ bị đưa vào
+	// danh sách cấm là tự khóa mình ngoài bot.
+	if (config?.OwnerID?.includes(interaction.user.id)) return false;
+
 	if (interaction.guild) {
-		const hasPermission = interaction.channel
-			.permissionsFor(client.user)
-			.has([PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ViewChannel]);
+		// channel/permissionsFor có thể null (kênh chưa cache, thread lạ):
+		// không kiểm chứng được thì không chặn oan, handler tự lỗi sẽ
+		// được dispatcher bắt ở vòng try ngoài.
+		const permissions = interaction.channel?.permissionsFor?.(client.user);
+		const hasPermission =
+			!permissions || permissions.has([PermissionsBitField.Flags.SendMessages, PermissionsBitField.Flags.ViewChannel]);
 
 		if (!hasPermission) {
 			const response = { content: lang.until.NOPermission, ephemeral: true };
@@ -26,16 +34,25 @@ async function checkStatus(interaction, client, lang, command) {
 	}
 
 	const configPath = path.join(__dirname, "../../jsons/developer.json");
-	if (!fs.existsSync(configPath)) fs.writeFileSync(configPath, JSON.stringify({ bannedUsers: [] }, null, 4));
-	const devConfig = JSON.parse(fs.readFileSync(configPath, "utf8"));
-	if (devConfig.bannedUsers.includes(interaction.user.id)) {
+	let bannedUsers = [];
+	try {
+		if (!fs.existsSync(configPath)) {
+			fs.mkdirSync(path.dirname(configPath), { recursive: true });
+			fs.writeFileSync(configPath, JSON.stringify({ bannedUsers: [] }, null, 4));
+		}
+		const devConfig = JSON.parse(fs.readFileSync(configPath, "utf8"));
+		if (Array.isArray(devConfig.bannedUsers)) bannedUsers = devConfig.bannedUsers;
+	} catch {
+		// File ban hỏng/thiếu quyền ghi: coi như không ai bị cấm thay vì
+		// làm sập mọi lệnh.
+	}
+	if (bannedUsers.includes(interaction.user.id)) {
 		const response = { content: lang.until.banned, flags: MessageFlags.Ephemeral };
 		if (interaction.deferred || interaction.replied) await interaction.editReply(response).catch(() => {});
 		else await interaction.reply(response).catch(() => {});
 		return true;
 	}
 
-	if (config.OwnerID.includes(interaction.user.id)) return false;
 	if (interaction.isModalSubmit()) return false;
 	// Cosmicstar v3.2.1: nút bấm/menu chọn là điều hướng giao diện
 	// (lật trang help, lọc zoo, hàng đợi nhạc...) — không áp cooldown
@@ -89,7 +106,7 @@ async function checkMusicstat({ interaction, command, lang }) {
 	}
 
 	if (command.data?.ckeckVoice) {
-		const userVoiceChannel = interaction.member.voice.channel;
+		const userVoiceChannel = interaction.member?.voice?.channel;
 		if (!userVoiceChannel) {
 			const response = { content: lang.music.NOvoiceMe, ephemeral: true };
 			if (interaction.deferred || interaction.replied) await interaction.editReply(response).catch(() => {});
@@ -194,7 +211,7 @@ async function bindMessenger(interaction, ackOptions) {
 	return messenger;
 }
 
-module.exports.execute = async (interaction) => {
+async function handleInteraction(interaction) {
 	const { client, user } = interaction;
 	if (!client.isReady()) return;
 
@@ -203,7 +220,12 @@ module.exports.execute = async (interaction) => {
 	let cmdops = null;
 	const logger = useHooks.get("logger");
 
-	if (interaction.isChatInputCommand() || interaction.isAutocomplete() || interaction.isMessageContextMenuCommand()) {
+	if (
+		interaction.isChatInputCommand() ||
+		interaction.isAutocomplete() ||
+		interaction.isMessageContextMenuCommand() ||
+		interaction.isUserContextMenuCommand?.()
+	) {
 		command = Commands.get(interaction.commandName);
 		if (!command && interaction.guildId)
 			command = useHooks.get("guildCommands")?.get(`${interaction.guildId}:${interaction.commandName.toLowerCase()}`);
@@ -218,35 +240,41 @@ module.exports.execute = async (interaction) => {
 	}
 
 	if (!command) {
-		logger.debug(`No ${commandType} matching ${interaction.commandName || interaction.customId} was found.`);
+		logger?.debug?.(`No ${commandType} matching ${interaction.commandName || interaction.customId} was found.`);
 		return;
 	}
 
-	const shouldDefer = interaction.isChatInputCommand() || interaction.isMessageContextMenuCommand();
+	const shouldDefer =
+		interaction.isChatInputCommand() || interaction.isMessageContextMenuCommand() || interaction.isUserContextMenuCommand?.();
 	if (shouldDefer && !interaction.deferred && !interaction.replied) {
 		await bindMessenger(interaction, await getAckOptions(command, interaction));
 	}
 
 	const langfunc = Functions.get("ZiRank");
-	const lang = await langfunc.execute({ user, XpADD: interaction.isAutocomplete() ? 0 : 1, member: interaction.member }); // member: role thưởng cấp (v3.1)
+	// Cosmicstar v3.3.0: chỉ lệnh thật (slash/context) mới cộng 1 XP.
+	// Nút bấm/menu/modal là điều hướng giao diện — cộng XP ở đây thì
+	// bấm qua lại nút help/zoo là farm cấp vô hạn. Autocomplete giữ 0.
+	const isCommandInteraction =
+		interaction.isChatInputCommand() || interaction.isMessageContextMenuCommand() || interaction.isUserContextMenuCommand?.();
+	const lang = await langfunc.execute({ user, XpADD: isCommandInteraction ? 1 : 0, member: interaction.member }); // member: role thưởng cấp (v3.1)
 
 	try {
 		if (interaction.isAutocomplete()) {
 			await command?.autocomplete({ interaction, lang });
 		} else {
-			logger.debug(
+			logger?.debug?.(
 				`Interaction received: ${interaction?.commandName || interaction?.customId} >> User: ${interaction?.user?.username} >> Guild: ${interaction?.guild?.name} (${interaction?.guildId})`,
 			);
 
 			const status = await checkStatus(interaction, client, lang, command);
-			logger.debug(`Status check for ${interaction?.commandName || interaction?.customId}: ${status ? "Failed" : "Passed"}`);
+			logger?.debug?.(`Status check for ${interaction?.commandName || interaction?.customId}: ${status ? "Failed" : "Passed"}`);
 			if (status) return;
 
 			// Cosmicstar đợt 4: captcha chống farm cho lệnh/nút game khi
 			// dùng nhanh bất thường. Owner bypass; lệnh thường/nhạc/quản
 			// trị và handler captcha không bị đếm (utils/antiFarm.js).
 			const actionName = interaction.commandName || String(interaction.customId || "").split(":")[0];
-			if (antiFarm.isGameAction(actionName) && !config.OwnerID.includes(interaction.user.id)) {
+			if (antiFarm.isGameAction(actionName) && !config?.OwnerID?.includes(interaction.user.id)) {
 				const farmCheck = antiFarm.check(interaction.user.id);
 				if (!farmCheck.allowed) {
 					const payload = captchaPayload(farmCheck);
@@ -258,7 +286,7 @@ module.exports.execute = async (interaction) => {
 
 			if (command?.data.category == "musix") {
 				const sts = await checkMusicstat({ interaction, command, lang });
-				logger.debug(
+				logger?.debug?.(
 					`Music status check for ${interaction?.commandName || interaction?.customId}: ${sts.status ? "Passed" : "Failed"}`,
 				);
 				if (!sts.status) return;
@@ -267,12 +295,32 @@ module.exports.execute = async (interaction) => {
 			await command.execute({ interaction, lang, ...cmdops });
 		}
 	} catch (error) {
-		client.errorLog(`**${error.message}**`);
-		client.errorLog(error.stack);
+		client.errorLog?.(`**${error.message}**`);
+		client.errorLog?.(error.stack);
 		console.error(error);
 		const response = { content: "There was an error while executing this command!", ephemeral: true };
 		if (interaction.isAutocomplete()) return;
 		if (interaction.replied || interaction.deferred) await interaction.editReply(response).catch(() => {});
 		else await interaction.reply(response).catch(() => {});
+	}
+}
+
+// Cosmicstar v3.3.0: bọc try TOÀN THÂN dispatcher. Trước đây
+// bindMessenger/ZiRank nằm ngoài try: lỗi ở đó (defer fail, DB sập)
+// làm interaction treo "đang suy nghĩ" vô hạn và lỗi bị nuốt mất.
+module.exports.execute = async (interaction) => {
+	try {
+		await handleInteraction(interaction);
+	} catch (error) {
+		console.error("interactionCreate dispatcher error:", error);
+		interaction?.client?.errorLog?.(`**${error?.message || error}**`);
+		if (interaction?.isAutocomplete?.()) return;
+		const response = { content: "There was an error while executing this command!", ephemeral: true };
+		try {
+			if (interaction.replied || interaction.deferred) await interaction.editReply(response).catch(() => {});
+			else await interaction.reply(response).catch(() => {});
+		} catch {
+			// Interaction đã hết hạn/không trả lời được nữa thì thôi.
+		}
 	}
 };

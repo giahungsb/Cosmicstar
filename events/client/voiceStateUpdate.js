@@ -29,7 +29,14 @@ module.exports = {
 		const jtcFunc = await useHooks.get("functions").get("joinToCreate");
 
 		if (jtc && jtcFunc?.execute) {
-			jtcFunc.execute(oldState, newState, guildSetting);
+			// Await + catch: trước đây promise trôi tự do, lỗi trong
+			// joinToCreate thành unhandled rejection và thứ tự chạy
+			// so với voice-log/playerQueue không xác định.
+			await Promise.resolve()
+				.then(() => jtcFunc.execute(oldState, newState, guildSetting))
+				.catch((error) => {
+					useHooks.get("logger")?.error?.("joinToCreate error:", error);
+				});
 		}
 
 		await Promise.allSettled([Voicelogmode(oldState, newState, guildSetting), playerQueue(oldState)]);
@@ -45,12 +52,12 @@ async function Voicelogmode(oldState, newState, guildSetting) {
 
 	if (newState.channelId) {
 		// User joined a voice channel
-		const randomWelcomeMsg = welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)];
+		const randomWelcomeMsg = WELCOME_MESSAGES[Math.floor(Math.random() * WELCOME_MESSAGES.length)];
 		const message = randomWelcomeMsg.replace("{user}", userTag).replace("{channel}", channelName);
-		logChannel.send(`${message}\n-# Toggle voice log by using /voice log`);
+		logChannel.send(`${message}\n-# Toggle voice log by using /voice log`).catch(() => {});
 	} else if (oldState.channelId) {
 		// User left a voice channel
-		const randomLeaveMsg = leaveMessages[Math.floor(Math.random() * leaveMessages.length)];
+		const randomLeaveMsg = LEAVE_MESSAGES[Math.floor(Math.random() * LEAVE_MESSAGES.length)];
 		const message = randomLeaveMsg.replace("{user}", userTag).replace("{channel}", channelName);
 		logChannel.send(`${message}\n-# Toggle voice log by using /voice log`).catch(() => {});
 	}

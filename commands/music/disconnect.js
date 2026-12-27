@@ -2,6 +2,9 @@ module.exports.data = {
 	name: "disconnect",
 	description: "Tắt nhạc và rời khỏi kênh thoại",
 	category: "musix",
+	lock: true,
+	ckeckVoice: true,
+	alias: ["leave"],
 	type: 1, // slash commad
 	options: [],
 	integration_types: [0],
@@ -17,12 +20,13 @@ module.exports.data = {
 
 module.exports.execute = async ({ interaction, lang, player }) => {
 	await interaction.deferReply({ withResponse: true });
-	if (!player.connection) {
+	if (!player?.connection) {
 		await interaction?.guild?.members?.me?.voice?.disconnect();
 		await interaction.editReply(lang.music.Disconnect);
 		return;
 	}
-	if (player.userdata.LockStatus && player.userdata.requestedBy?.id !== interaction.user?.id) return;
+	if (player.userdata?.LockStatus && (player.userdata.requestedBy?.id ?? player.userdata.requestedBy) !== interaction.user?.id)
+		return interaction.editReply(lang.until?.noPermission || "❌ | Player đang bị khóa bởi người khác.");
 	await player.userdata?.mess?.edit({ components: [] }).catch((e) => {});
 	player.destroy();
 	await interaction.editReply(lang.music.DisconnectDes);

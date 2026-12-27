@@ -42,8 +42,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 			flags: MessageFlags.Ephemeral,
 		});
 	}
-	const currentConfession = confession.confessions.find((cfs) => cfs.reviewMessageId == interaction.message.id);
-	if (!confession || currentConfession.status != "pending")
+	const currentConfession = (confession.confessions ?? []).find((cfs) => cfs.reviewMessageId == interaction.message.id);
+	if (!currentConfession || currentConfession.status != "pending")
 		return interaction.reply({
 			content: "Confession đã được kiểm duyệt hoặc từ chối trước đó hoặc đã bị xóa",
 			flags: MessageFlags.Ephemeral,

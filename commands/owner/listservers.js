@@ -9,6 +9,7 @@ module.exports.data = {
 	integration_types: [0],
 	contexts: [0],
 	owner: true,
+	ephemeral: true,
 };
 
 /**

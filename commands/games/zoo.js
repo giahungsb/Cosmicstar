@@ -95,9 +95,11 @@ async function renderZoo(interaction, targetUser, filterRarity, page, isUpdate) 
 		return reply({ embeds: [embed], components });
 	}
 
-	// Tiến trình sưu tập: số loài đã có / tổng số loài
+	// Tiến trình sưu tập: số loài thường đã có / tổng số loài thường
+	// (38). Thú mùa lễ hiện ở nhóm riêng bên dưới, không tính vào tử số
+	// — trước đây owned gồm cả seasonal nên hiện vượt mẫu số (vd 41/38).
 	const totalSpecies = RARITY_ORDER.reduce((sum, rarity) => sum + animals[rarity].length, 0);
-	const ownedSpecies = owned.size;
+	const ownedSpecies = [...owned.keys()].filter((key) => !key.startsWith("seasonal_")).length;
 
 	// Dựng các nhóm theo bậc hiếm (hiếm trước), mỗi nhóm là một field.
 	// Bậc Thường/Khá hiếm hiện ô ❔ cho loài chưa có để thấy còn thiếu con nào;

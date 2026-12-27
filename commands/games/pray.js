@@ -57,7 +57,7 @@ module.exports.execute = async ({ interaction }) => {
 	const lastPray = giverDB.lastPray ? new Date(giverDB.lastPray).getTime() : 0;
 	const waitMs = PRAY_COOLDOWN_MS - (now.getTime() - lastPray);
 	if (waitMs > 0) {
-		const totalSeconds = Math.ceil(waitMs / 1000);
+		const totalSeconds = Math.max(1, Math.floor(waitMs / 1000));
 		const minutes = Math.floor(totalSeconds / 60);
 		const seconds = totalSeconds % 60;
 		return interaction.reply({
@@ -76,7 +76,23 @@ module.exports.execute = async ({ interaction }) => {
 		{ new: true },
 	);
 	if (!claimed) {
-		return interaction.reply({ content: "🍀 Vừa cầu xong mà, đợi ngôi sao nghỉ chút đã!", ephemeral: true });
+		// Cosmicstar v3.2.2: như daily — update có điều kiện có thể
+		// trượt do backend lưu ngày dạng chuỗi. Đọc lại: còn cooldown
+		// thật thì báo thời gian còn lại cụ thể; đủ điều kiện thì ghi
+		// thẳng mốc cầu may rồi đi tiếp, không chặn oan.
+		const fresh = await DataBase.ZiUser.findOne({ userID: giver.id });
+		const freshLast = fresh?.lastPray ? new Date(fresh.lastPray).getTime() : 0;
+		const freshWaitMs = PRAY_COOLDOWN_MS - (now.getTime() - freshLast);
+		if (freshLast && freshWaitMs > 0) {
+			const totalSeconds = Math.max(1, Math.floor(freshWaitMs / 1000));
+			const minutes = Math.floor(totalSeconds / 60);
+			const seconds = totalSeconds % 60;
+			return interaction.reply({
+				content: `🍀 Vừa cầu xong mà, đợi ngôi sao nghỉ chút đã! Cầu tiếp sau **${minutes} phút ${seconds} giây** nữa nha!`,
+				ephemeral: true,
+			});
+		}
+		await DataBase.ZiUser.updateOne({ userID: giver.id }, { $set: { lastPray: now } });
 	}
 
 	// Cộng điểm may mắn cho người nhận (tạo hồ sơ nếu chưa có)

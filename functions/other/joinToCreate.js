@@ -93,7 +93,7 @@ module.exports.execute = async (oldState, newState, guildSetting) => {
 			.setTitle("Quản lý phòng")
 			.setDescription(`Xin chào **${newState.member.user.username}**! Hãy sử dụng các nút để điều khiển phòng thoại nhé`)
 			.setColor("Random")
-			.setImage(useHooks.get("config").botConfig?.Banner)
+			.setImage(useHooks.get("config")?.botConfig?.Banner)
 			.setFooter({ text: "Nhấn các nút bên dưới để sử dụng giao diện" })
 			.setTimestamp();
 
@@ -105,7 +105,7 @@ module.exports.execute = async (oldState, newState, guildSetting) => {
 			new ButtonBuilder().setCustomId("B_TempVoice_Rename").setLabel("✏️ Đổi tên").setStyle(ButtonStyle.Success),
 		);
 
-		message = await newState.channel.send({
+		message = await channel.send({
 			content: "",
 			embeds: [managerEmbed],
 			components: [row1],

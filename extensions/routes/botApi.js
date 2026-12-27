@@ -435,13 +435,34 @@ module.exports.execute = (client) => {
 	router.post("/user/settings", authenticate, async (c) => {
 		try {
 			const db = useHooks.get("db");
-			const { lang, volume, color, genshinAutoClaim } = c.get("body");
+			const { lang, volume, color, genshinAutoClaim } = c.get("body") || {};
+			// Cosmicstar v3.3.0: validate kiểu cơ bản trước khi ghi DB.
+			// lang lạ/đường dẫn sẽ làm ZiRank require file ngoài lang/;
+			// volume/color sai kiểu làm hỏng player/embed về sau.
 			const updateData = {};
-			if (lang !== undefined) updateData.lang = lang;
-			if (volume !== undefined) updateData.volume = volume;
-			if (color !== undefined) updateData.color = color;
-			if (genshinAutoClaim !== undefined) updateData.genshinAutoClaim = genshinAutoClaim;
-			await db.ZiUser.findOneAndUpdate({ userID: c.get("user").id }, { $set: updateData });
+			if (lang !== undefined) {
+				if (!["vi", "en", "ja"].includes(lang)) return c.json({ error: "Invalid lang" }, 400);
+				updateData.lang = lang;
+			}
+			if (volume !== undefined) {
+				if (typeof volume !== "number" || !Number.isFinite(volume) || volume < 0 || volume > 200) {
+					return c.json({ error: "Invalid volume" }, 400);
+				}
+				updateData.volume = volume;
+			}
+			if (color !== undefined) {
+				if (typeof color !== "string" || !/^(#[0-9a-fA-F]{6}|[A-Za-z]{1,32})$/.test(color)) {
+					return c.json({ error: "Invalid color" }, 400);
+				}
+				updateData.color = color;
+			}
+			if (genshinAutoClaim !== undefined) {
+				if (typeof genshinAutoClaim !== "boolean") return c.json({ error: "Invalid genshinAutoClaim" }, 400);
+				updateData.genshinAutoClaim = genshinAutoClaim;
+			}
+			if (Object.keys(updateData).length > 0) {
+				await db.ZiUser.findOneAndUpdate({ userID: c.get("user").id }, { $set: updateData });
+			}
 			return c.json({ success: true });
 		} catch (error) {
 			return c.json({ error: error.message }, 500);

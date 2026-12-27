@@ -639,20 +639,37 @@ const normalizeIdFilter = (filter = {}) => {
 
 const hasOperator = (value) => isPlainObject(value) && Object.keys(value).some((key) => key.startsWith("$"));
 
+// Cosmicstar v3.2.2: ngày lưu trong DB có thể là Date (Prisma) hoặc
+// chuỗi ISO (SQLite DATETIME/LocalDB JSON). So sánh trực tiếp chuỗi với
+// Date luôn sai (NaN) khiến update có điều kiện kiểu
+// { lastDaily: { $lte: new Date(...) } } trượt oan — daily/pray rơi vào
+// nhánh "race" dù chưa nhận thưởng. Ép cả hai về timestamp khi một bên
+// là Date hoặc chuỗi ngày ISO.
+const toComparable = (value) => {
+	if (value instanceof Date) return value.getTime();
+	if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
+		const time = new Date(value).getTime();
+		if (!Number.isNaN(time)) return time;
+	}
+	return value;
+};
+
 const matchesOperator = (actual, operator, expected) => {
 	if (Array.isArray(actual) && operator !== "$ne") {
 		return actual.some((item) => matchesOperator(item, operator, expected));
 	}
 
+	const left = toComparable(actual);
+	const right = toComparable(expected);
 	switch (operator) {
 		case "$gte":
-			return actual >= expected;
+			return left >= right;
 		case "$gt":
-			return actual > expected;
+			return left > right;
 		case "$lte":
-			return actual <= expected;
+			return left <= right;
 		case "$lt":
-			return actual < expected;
+			return left < right;
 		case "$ne":
 			return Array.isArray(actual) ? !actual.some((item) => deepEqual(item, expected)) : !deepEqual(actual, expected);
 		case "$in":
@@ -726,6 +743,9 @@ const toPrismaFieldWhere = (field, value, config) => {
 	}
 
 	const operatorWhere = {};
+	// $ne/$exists tách thành clause riêng: gộp chung một object thì khóa
+	// `not` của hai toán tử ghi đè nhau.
+	const extraClauses = [];
 	for (const [operator, operatorValue] of Object.entries(value)) {
 		switch (operator) {
 			case "$gte":
@@ -741,14 +761,25 @@ const toPrismaFieldWhere = (field, value, config) => {
 				operatorWhere.lt = operatorValue;
 				break;
 			case "$ne":
-				operatorWhere.not = operatorValue;
+				// Cosmicstar v3.3.0: SQL `field != value` loại luôn row
+				// NULL, trong khi matchesFilter coi NULL là "khác value"
+				// (vd starterGranted {$ne:true} phải khớp hồ sơ cũ NULL
+				// để tặng quà khởi đầu). Prefilter phải là tập cha của
+				// kết quả thật nên thêm nhánh OR field IS NULL; lớp
+				// matchesFilter phía sau vẫn lọc lại chính xác.
+				// $ne:null thì ngược lại: chỉ row NOT NULL mới khớp.
+				extraClauses.push(
+					operatorValue === null ?
+						{ [field]: { not: null } }
+					:	{ OR: [{ [field]: { not: operatorValue } }, { [field]: null }] },
+				);
 				break;
 			case "$in":
 				if (!Array.isArray(operatorValue)) return null;
 				operatorWhere.in = operatorValue;
 				break;
 			case "$exists":
-				operatorWhere[operatorValue ? "not" : "equals"] = null;
+				extraClauses.push(operatorValue ? { [field]: { not: null } } : { [field]: null });
 				break;
 			case "$regex":
 				if (typeof operatorValue === "string") {
@@ -767,7 +798,9 @@ const toPrismaFieldWhere = (field, value, config) => {
 		}
 	}
 
-	return Object.keys(operatorWhere).length ? { [field]: operatorWhere } : null;
+	const clauses = [...(Object.keys(operatorWhere).length ? [{ [field]: operatorWhere }] : []), ...extraClauses];
+	if (clauses.length === 0) return null;
+	return clauses.length === 1 ? clauses[0] : { AND: clauses };
 };
 
 const getPrismaWhere = (filter = {}, config) => {
@@ -971,7 +1004,13 @@ const createDocument = (data, model) => {
 	Object.defineProperty(document, "save", {
 		enumerable: false,
 		value: async () => {
-			const saved = await model._saveDocument(document);
+			// Cosmicstar v3.3.0: save() phải qua khóa ghi của model như
+			// updateOne/findOneAndUpdate, nếu không hai đường ghi song
+			// song ghi đè nhau. saveDocument() là bản có khóa;
+			// _saveDocument() là bản nội bộ KHÔNG khóa dành cho các hàm
+			// *Locked đã giữ khóa rồi (gọi bản có khóa ở đó sẽ deadlock).
+			const save = typeof model.saveDocument === "function" ? model.saveDocument : model._saveDocument;
+			const saved = await save.call(model, document);
 			Object.assign(document, saved);
 			return document;
 		},
@@ -983,11 +1022,21 @@ const hydrateRow = (row, config, provider, model) => {
 	if (!row) return null;
 
 	const jsonFields = new Set(config.jsonFields || []);
+	const dateFields = new Set(config.dateFields || []);
 	const defaults = config.defaults || {};
 	const document = {};
 
 	for (const [field, value] of Object.entries(row)) {
-		document[field] = provider === "sqlite" && jsonFields.has(field) ? parseJsonField(value, defaults[field]) : clone(value);
+		if (provider === "sqlite" && jsonFields.has(field)) {
+			document[field] = parseJsonField(value, defaults[field]);
+		} else if (dateFields.has(field) && value && !(value instanceof Date)) {
+			// Cosmicstar v3.2.2: SQLite DATETIME có thể trả chuỗi; chuẩn
+			// hóa về Date để mọi so sánh điều kiện ($lte/$lt) đúng.
+			const date = new Date(value);
+			document[field] = Number.isNaN(date.getTime()) ? clone(value) : date;
+		} else {
+			document[field] = clone(value);
+		}
 	}
 
 	return createDocument(addDefaults(document, config), model);
@@ -1133,9 +1182,17 @@ const createPrismaModel = (prisma, provider, config, modelName = config.delegate
 		}
 
 		async save() {
-			const saved = await PrismaModel._saveDocument(this);
+			const saved = await PrismaModel.saveDocument(this);
 			Object.assign(this, saved);
 			return this;
+		}
+
+		// Bản save CÓ khóa ghi cho caller bên ngoài (document.save(),
+		// instance.save()). Các hàm *Locked bên trong dùng thẳng
+		// _saveDocument() vì chúng đã giữ khóa — xếp hàng thêm lần nữa
+		// sẽ tự chờ chính mình (deadlock).
+		static saveDocument(document, options = {}) {
+			return withWriteLock(() => PrismaModel._saveDocument(document, options));
 		}
 
 		static _hydrate(row) {
@@ -1565,5 +1622,7 @@ module.exports = {
 		normalizeMongoUrl,
 		redactMongoUrl,
 		getPrismaWhere,
+		matchesFilter,
+		createPrismaModel,
 	},
 };

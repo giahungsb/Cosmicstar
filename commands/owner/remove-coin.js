@@ -39,6 +39,7 @@ module.exports.data = {
 	],
 	integration_types: [0],
 	contexts: [0],
+	ephemeral: true,
 };
 
 module.exports.execute = async ({ interaction, lang }) => {

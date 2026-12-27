@@ -139,8 +139,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 					$set: {
 						enabled: true,
 						channelId: channel.id,
-						reviewSystem: `${reviewChannel !== null ? true : false}`,
-						reviewChannelId: `${reviewChannel !== null ? reviewChannel.id : null}`,
+						reviewSystem: reviewChannel !== null,
+						reviewChannelId: reviewChannel ? reviewChannel.id : null,
 					},
 				},
 				{ upsert: true },
@@ -169,8 +169,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 				});
 			}
 
-			// Review system enabled
-			if (confession.reviewSystem) {
+			// Review system enabled (dữ liệu cũ có thể lưu chuỗi "true"/"false")
+			if (confession.reviewSystem === true || confession.reviewSystem === "true") {
 				const rchannel = await interaction.guild.channels.fetch(confession.reviewChannelId).catch(() => null);
 				if (!rchannel) {
 					return interaction.editReply({ content: "Không thể tìm thấy kênh kiểm duyệt!", ephemeral: true });
@@ -307,6 +307,85 @@ module.exports.execute = async ({ interaction, lang }) => {
 				flags: MessageFlags.Ephemeral,
 			});
 			break;
+		case "info": {
+			await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+			if (!database)
+				return interaction.editReply({
+					content: lang?.until?.noDB || "Database hiện không được bật, xin vui lòng liên hệ dev bot",
+				});
+			const confession = await database.ZiConfess.findOne({ guildId: interaction.guildId });
+			if (!confession)
+				return interaction.editReply({
+					embeds: [errorEmbed.execute("Confession chưa được setup trong server của bạn!")],
+				});
+			const id = interaction.options.getInteger("id");
+			const found = (confession.confessions ?? []).find((cfs) => Number(cfs.id) === id);
+			if (!found)
+				return interaction.editReply({
+					embeds: [errorEmbed.execute(`Không tìm thấy confession #${id} trong server này.`)],
+				});
+			const statusText =
+				found.status === "approved" ? "Đã đăng"
+				: found.status === "rejected" ? "Đã từ chối"
+				: found.status === "pending" ? "Đang chờ kiểm duyệt"
+				: found.status || "Không rõ";
+			const infoEmbed = new EmbedBuilder()
+				.setTitle(`Confession #${found.id}`)
+				.setDescription(found.content || "Không có nội dung")
+				.setColor("Random")
+				.addFields(
+					{ name: "Trạng thái", value: statusText, inline: true },
+					{
+						name: "Loại",
+						value: found.type === "public" ? `Công khai (${found.author?.username || "Không rõ"})` : "Ẩn danh",
+						inline: true,
+					},
+				)
+				.setTimestamp();
+			if (found.messageId && confession.channelId)
+				infoEmbed.addFields({
+					name: "Bài đăng",
+					value: `[Xem tại đây](https://discord.com/channels/${interaction.guildId}/${confession.channelId}/${found.messageId})`,
+				});
+			await interaction.editReply({ embeds: [infoEmbed] });
+			break;
+		}
+		case "enable-review": {
+			await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+			if (!user.permissions.has(PermissionsBitField.Flags.ManageGuild))
+				return interaction.editReply({ embeds: [errorEmbed.execute(lang.until.notHavePremission)] });
+			if (!database)
+				return interaction.editReply({
+					content: lang?.until?.noDB || "Database hiện không được bật, xin vui lòng liên hệ dev bot",
+				});
+			const existing = await database.ZiConfess.findOne({ guildId: interaction.guildId });
+			if (!existing)
+				return interaction.editReply({
+					embeds: [errorEmbed.execute("Bạn cần setup confession trước! Sử dụng `/confession setup` trước.")],
+				});
+			const option = interaction.options.getBoolean("option");
+			const reviewChannel = interaction.options.getChannel("channel");
+			const existingReviewChannelId =
+				existing.reviewChannelId && existing.reviewChannelId !== "null" ? existing.reviewChannelId : null;
+			const reviewChannelId = reviewChannel ? reviewChannel.id : existingReviewChannelId;
+			if (option && !reviewChannelId)
+				return interaction.editReply({
+					embeds: [
+						errorEmbed.execute("Bật kiểm duyệt cần chọn kênh kiểm duyệt (option `channel`) vì server chưa có kênh kiểm duyệt nào."),
+					],
+				});
+			await database.ZiConfess.updateOne(
+				{ guildId: interaction.guildId },
+				{ $set: { reviewSystem: option === true, reviewChannelId } },
+			);
+			await interaction.editReply({
+				content:
+					option ?
+						`✅ Đã bật kiểm duyệt confession, bài chờ duyệt sẽ gửi vào <#${reviewChannelId}>.`
+					: "✅ Đã tắt kiểm duyệt confession, bài sẽ đăng trực tiếp.",
+			});
+			break;
+		}
 		default:
 			await interaction.reply({ content: "Lệnh không hợp lệ hoặc chưa được cài đặt!", flags: MessageFlags.Ephemeral });
 	}

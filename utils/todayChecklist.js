@@ -1,13 +1,15 @@
 // Cosmicstar v3.0: checklist "Hôm nay làm gì?" — gom mọi việc hằng ngày
 // vào một chỗ. Hàm thuần: nhận hồ sơ + quà sự kiện chưa nhận, trả trạng thái.
 const { isSameVnDay } = require("./vnTime.js");
-const { DAILY_COOLDOWN_MS } = require("./dailyStreak.js");
+const { DAILY_COOLDOWN_MS, STREAK_WINDOW_MS } = require("./dailyStreak.js");
 
 const COOKIE_COOLDOWN_MS = 5 * 60 * 1000;
 const PRAY_COOLDOWN_MS = 5 * 60 * 1000;
 
 function waitText(waitMs) {
-	const totalSeconds = Math.max(1, Math.ceil(waitMs / 1000));
+	// Làm tròn xuống: vừa điểm danh xong còn 23:59:59 thì hiện
+	// "23 giờ 59 phút", không làm tròn lên thành tròn "24 giờ 0 phút".
+	const totalSeconds = Math.max(1, Math.floor(waitMs / 1000));
 	const minutes = Math.floor(totalSeconds / 60);
 	const seconds = totalSeconds % 60;
 	if (minutes >= 60) return `${Math.floor(minutes / 60)} giờ ${minutes % 60} phút`;
@@ -96,11 +98,15 @@ function buildChecklist(userDB, unclaimedAnnouncements = [], now = new Date()) {
 			:	`${gifts.length} quà chưa nhận: ${gifts.map((a) => a.title).join(", ")}`,
 	});
 
+	// Chuỗi chỉ còn sống trong cửa sổ 48h kể từ lần điểm danh cuối
+	// (khớp computeStreak ở dailyStreak.js): nghỉ quá 48h thì chuỗi đã
+	// đứt, hiện 0/chưa bắt đầu thay vì số cũ trong DB.
+	const streakAlive = lastDaily > 0 && now.getTime() - lastDaily < STREAK_WINDOW_MS;
 	return {
 		items,
 		doneCount: items.filter((i) => i.done).length,
 		total: items.length,
-		streak: user.dailyStreak || 0,
+		streak: streakAlive ? user.dailyStreak || 0 : 0,
 		bestStreak: user.bestDailyStreak || 0,
 	};
 }

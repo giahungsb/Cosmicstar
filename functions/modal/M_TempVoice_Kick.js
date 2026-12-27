@@ -20,44 +20,41 @@ module.exports.execute = async ({ interaction, lang }) => {
 			console.error("No interaction available")
 		);
 	}
+	await interaction.deferReply({ ephemeral: true });
 	const { guild, customId, fields } = interaction;
 	// Lấy thông tin từ modal
 	const kickUserId = fields.getTextInputValue("kickUserId");
 	const config = await useHooks.get("db").ZiGuild.findOne({ guildId: interaction.guild.id });
-	if (!config?.joinToCreate.enabled) return interaction.editReply("❌ | Chức năng này chưa được bật ở máy chủ này");
+	if (!config?.joinToCreate?.enabled) return interaction.editReply("❌ | Chức năng này chưa được bật ở máy chủ này");
 
 	// Kiểm tra xem người dùng có tồn tại và đang ở trong kênh thoại
 	const targetMember = guild.members.cache.get(kickUserId);
-	const tempChannel = await config.joinToCreate.tempChannels.find((tc) => tc.channelId === interaction.channel.id);
-	if (!tempChannel) return;
+	const tempChannel = (config.joinToCreate.tempChannels ?? []).find((tc) => tc.channelId === interaction.channel.id);
+	if (!tempChannel) return interaction.editReply({ content: "❌ | Kênh này không phải kênh thoại tạm." });
 	const channel = interaction.guild.channels.cache.get(tempChannel.channelId);
 
 	if (!targetMember) {
-		return interaction.reply({
+		return interaction.editReply({
 			content: "Người dùng không tồn tại trong server.",
-			ephemeral: true,
 		});
 	}
 
 	if (!channel || !channel.members.has(kickUserId)) {
-		return interaction.reply({
+		return interaction.editReply({
 			content: "Người dùng không ở trong kênh thoại của bạn.",
-			ephemeral: true,
 		});
 	}
 
 	try {
 		// Đuổi người dùng
 		await targetMember.voice.setChannel(null);
-		await interaction.reply({
+		await interaction.editReply({
 			content: `Đã đuổi **${targetMember.user.tag}** ra khỏi kênh thoại.`,
-			ephemeral: true,
 		});
 	} catch (error) {
 		console.error(error);
-		await interaction.reply({
+		await interaction.editReply({
 			content: "Đã xảy ra lỗi khi đuổi người dùng.",
-			ephemeral: true,
 		});
 	}
 };

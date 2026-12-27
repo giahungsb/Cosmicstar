@@ -100,6 +100,7 @@ async function claimDaily(DataBase, userId, now = new Date()) {
 		bestDailyStreak,
 	};
 	const inc = { coin: totalReward, xp: DAILY_XP };
+	const addToSet = {};
 
 	if (hit.length) {
 		const claimed = new Set((Array.isArray(userDB?.dailyMilestones) ? userDB.dailyMilestones : []).map(Number));
@@ -108,15 +109,16 @@ async function claimDaily(DataBase, userId, now = new Date()) {
 		for (const m of hit) {
 			if (m.lootboxes) inc.lootboxes = (inc.lootboxes || 0) + m.lootboxes;
 			if (m.title) {
-				const inventory = { ...(userDB?.inventory || {}) };
-				const titles = Array.isArray(inventory.titles) ? [...inventory.titles] : [];
-				if (!titles.includes(m.title)) titles.push(m.title);
-				inventory.titles = titles;
-				set.inventory = inventory;
+				// $addToSet trên inventory.titles (lớp DB hỗ trợ dotted
+				// path, như shopCore) thay vì $set toàn bộ inventory từ
+				// bản đọc cũ — tránh ghi đè món vừa mua/nhận song song.
+				addToSet["inventory.titles"] = m.title;
 				if (!userDB?.equippedTitle) set.equippedTitle = m.title;
 			}
 		}
 	}
+	const dailyUpdate = { $set: set, $inc: inc };
+	if (Object.keys(addToSet).length) dailyUpdate.$addToSet = addToSet;
 
 	const updated = await DataBase.ZiUser.findOneAndUpdate(
 		{
@@ -127,10 +129,42 @@ async function claimDaily(DataBase, userId, now = new Date()) {
 				{ lastDaily: { $lte: new Date(now.getTime() - DAILY_COOLDOWN_MS) } },
 			],
 		},
-		{ $set: set, $inc: inc },
+		dailyUpdate,
 		{ new: true },
 	);
-	if (!updated) return { ok: false, reason: "race", userDB };
+	if (!updated) {
+		// Cosmicstar v3.2.2: update có điều kiện trượt có thể do backend
+		// lưu ngày dạng chuỗi (LocalDB JSON) khiến matcher so sánh sai,
+		// không phải do vừa có người nhận xong. Đọc lại hồ sơ: nếu thật
+		// sự chưa tới hạn thì báo thời gian chờ thật; nếu vẫn đủ điều
+		// kiện nhận thì ghi thẳng theo userID (một tiến trình bot, khóa
+		// ghi của lớp DB vẫn xếp hàng) để không chặn oan người chơi.
+		const fresh = await DataBase.ZiUser.findOne({ userID: userId });
+		const freshLast = fresh?.lastDaily ? new Date(fresh.lastDaily).getTime() : 0;
+		if (freshLast && now.getTime() - freshLast < DAILY_COOLDOWN_MS) {
+			return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - freshLast), userDB: fresh };
+		}
+		if (!fresh) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB };
+		await DataBase.ZiUser.updateOne({ userID: userId }, dailyUpdate);
+		const retried = await DataBase.ZiUser.findOne({ userID: userId });
+		if (!retried) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: fresh };
+		return {
+			ok: true,
+			user: retried,
+			level,
+			levelBonus,
+			baseReward: BASE_DAILY_REWARD,
+			streak,
+			streakBonus: bonus,
+			partnerBonus,
+			partnerID: userDB?.partnerID || null,
+			totalReward,
+			xp: DAILY_XP,
+			bestDailyStreak,
+			milestonesHit: hit,
+			nextMilestone: nextMilestone(streak),
+		};
+	}
 
 	return {
 		ok: true,

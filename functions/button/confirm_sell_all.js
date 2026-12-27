@@ -95,7 +95,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setTitle(`${sellEmoji} MASSIVE SALE COMPLETE! ${sparkleEmoji}`)
 			.setColor("#4CAF50")
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
-			.setDescription(`**🎉 CONGRATULATIONS!** You just sold your entire collection!\n\n**This was a HUGE sale!** ${gemEmoji}`)
+			.setDescription(`**🎉 CONGRATULATIONS!** You sold all your non-shiny animals (shiny ✨ stay in your zoo)!\n\n**This was a HUGE sale!** ${gemEmoji}`)
 			.addFields(
 				{
 					name: `${sellEmoji} Total Sale`,
@@ -171,7 +171,11 @@ async function performAtomicSaleAll(DataBase, userId) {
 
 			const animalData = animalForKey(huntKey)?.animal;
 			if (animalData) {
-				const count = huntData.count;
+				// Chỉ bán thú thường; shiny ở lại vườn. shinyCount kẹp
+				// <= count khi đọc phòng dữ liệu cũ lệch.
+				const shinyCount = Math.min(huntData.count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+				const count = huntData.count - shinyCount;
+				if (count <= 0) continue;
 				const value = animalData.value * count;
 
 				totalAnimals += count;
@@ -179,6 +183,7 @@ async function performAtomicSaleAll(DataBase, userId) {
 				animalEntries.push({
 					huntKey,
 					count,
+					shinyCount,
 					value,
 				});
 			}
@@ -208,9 +213,11 @@ async function performAtomicSaleAll(DataBase, userId) {
 			userID: userId,
 		};
 
-		// Add conditions to verify animal counts are still as expected
+		// Add conditions to verify animal counts are still as expected.
+		// Ngưỡng gồm shiny (count + shinyCount) để không ăn vào shiny nếu
+		// thú thường vừa bị rút ở nơi khác.
 		for (const entry of animalEntries) {
-			inventoryConditions[`huntStats.${entry.huntKey}.count`] = { $gte: entry.count };
+			inventoryConditions[`huntStats.${entry.huntKey}.count`] = { $gte: entry.count + entry.shinyCount };
 		}
 
 		// Perform atomic update - only proceed if inventory state matches expectations

@@ -197,6 +197,14 @@ class StartupManager {
 	}
 
 	async loadModules(directory, collection) {
+		// Cosmicstar v3.3.0: chỉ module lệnh (thư mục commands / collection
+		// "commands") mới được đăng ký vào Mcommands (prefix). Trước đây
+		// loadModules đăng ký MỌI module — functions/extensions cũng thành
+		// "lệnh prefix" gọi được bằng cs <tên>, vd cs ZiRank, cs autoUpdate.
+		const path = require("node:path");
+		const isCommandModules =
+			path.basename(String(directory).replace(/[\\/]+$/, "")) === "commands" ||
+			(collection && collection === useHooks.get("commands"));
 		const loader = new Loader({
 			recursive: true,
 			watch: process.env.NODE_ENV === "development",
@@ -212,7 +220,7 @@ class StartupManager {
 				if (disabled) return;
 
 				if (collection) collection.set(module.data.name, module);
-				const messageCommands = useHooks.get("Mcommands");
+				const messageCommands = isCommandModules ? useHooks.get("Mcommands") : null;
 				const aliases = Array.isArray(module.data?.alias) ? module.data.alias : [];
 
 				if (messageCommands) {

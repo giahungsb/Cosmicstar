@@ -3,6 +3,9 @@ const { useHooks } = require("zihooks");
 module.exports.data = {
 	name: "S_player_Track",
 	type: "SelectMenu",
+	category: "musix",
+	lock: true,
+	ckeckVoice: true,
 };
 
 /**

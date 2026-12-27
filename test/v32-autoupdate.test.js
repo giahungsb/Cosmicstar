@@ -110,7 +110,8 @@ test("parseConfig: mặc định bật, repo lạ bị đưa về chính thức,
 	assert.equal(core.parseConfig({}).repo, "giahungsb/Cosmicstar");
 	assert.equal(core.parseConfig({ AUTO_UPDATE: "false" }).enabled, false);
 	assert.equal(core.parseConfig({ AUTO_UPDATE_REPO: "https://evil.example/x" }).repo, "giahungsb/Cosmicstar");
-	assert.equal(core.parseConfig({ AUTO_UPDATE_INTERVAL_MINUTES: "1" }).intervalMinutes, 45);
+	// v3.3.0: interval được clamp vào [5, 1440] thay vì rơi về mặc định.
+	assert.equal(core.parseConfig({ AUTO_UPDATE_INTERVAL_MINUTES: "1" }).intervalMinutes, 5);
 	assert.equal(core.parseConfig({ AUTO_UPDATE_INTERVAL_MINUTES: "30" }).intervalMinutes, 30);
 });
 

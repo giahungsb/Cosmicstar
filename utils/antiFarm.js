@@ -38,12 +38,18 @@ const GAME_COMMANDS = new Set([
 	"2048",
 	"snake",
 	"tic-tac-toe",
-	"fasttype",
+	"fast-type",
 	"quests",
 	"doithu",
 	"xoso",
 	"trade",
 	"pray",
+	"daily",
+	"shop",
+	"nganhang",
+	"homnay",
+	"ketduyen",
+	"thucung",
 ]);
 
 // Nút/menu game tính như một lệnh game (bấm săn tiếp là đường farm chính).
@@ -66,6 +72,13 @@ const GAME_COMPONENTS = new Set([
 	"S_team_pick",
 	"S_weapon_pick",
 	"B_shard_exchange",
+	"B_huntMore",
+	"B_today_daily",
+	"B_today_claim",
+	"B_trade",
+	"S_shop_buy",
+	"B_companion",
+	"B_marry",
 ]);
 
 // Handler captcha không bao giờ bị chặn/đếm.

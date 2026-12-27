@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { withLocks, userLockKey } = require("../../utils/keyedMutex.js");
 
 const questEmoji = "📋"; // Quest emoji
 const zigoldEmoji = "✨"; // Sao emoji
@@ -85,7 +86,16 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 };
 
+// Cùng mutex theo user với updateQuestProgress/reset/reroll: nếu claim
+// chạy chen giữa lúc update đang giữ mảng cũ, update ghi đè claimed
+// về false và quest nhận thưởng lặp được.
 async function claimQuestReward(DataBase, userId, questId, reward, isWeeklyQuest = false, ZiRank = null, user = null) {
+	return withLocks([userLockKey(userId)], () =>
+		claimQuestRewardLocked(DataBase, userId, questId, reward, isWeeklyQuest, ZiRank, user),
+	);
+}
+
+async function claimQuestRewardLocked(DataBase, userId, questId, reward, isWeeklyQuest = false, ZiRank = null, user = null) {
 	try {
 		// Determine which quest array to update
 		const questField = isWeeklyQuest ? "weeklyQuests" : "dailyQuests";
@@ -245,3 +255,5 @@ async function handleButtonError(interaction, error) {
 		console.error("Failed to update interaction after error:", updateError);
 	}
 }
+
+module.exports.claimQuestReward = claimQuestReward;

@@ -4,6 +4,7 @@ const { useHooks } = require("zihooks");
 module.exports.data = {
 	name: "B_queue_prev",
 	type: "button",
+	category: "musix",
 };
 
 /**
@@ -13,7 +14,7 @@ module.exports.data = {
  * @returns
  */
 
-module.exports.execute = async ({ interaction, lang }) => {
+module.exports.execute = async ({ interaction, lang, player: injectedPlayer }) => {
 	// Check if useHooks is available
 	if (!useHooks) {
 		console.error("useHooks is not available");
@@ -23,10 +24,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 		);
 	}
 	const voiceChannel = interaction.member?.voice?.channel;
-	const player = getPlayer(`${interaction.guild.id}::${voiceChannel?.id}`);
-	if (!player) return interaction.followUp({ content: lang.music.NoPlaying, ephemeral: true });
+	const player = injectedPlayer ?? getPlayer(`${interaction.guild.id}::${voiceChannel?.id}`);
+	if (!player) return interaction.reply({ content: lang.music.NoPlaying, ephemeral: true });
 
 	const QueueTrack = useHooks.get("functions").get("Queue");
-	QueueTrack.execute({ interaction, player, Nextpage: false });
+	await QueueTrack.execute({ interaction, player, pageDelta: -1 });
 	return;
 };

@@ -18,6 +18,9 @@ module.exports.data = {
 	contexts: [0, 1, 2],
 	dm_permission: true,
 	nsfw: false,
+	// v3.3.0: dispatcher defer ephemeral ngay từ đầu, thông báo
+	// điểm danh (số dư Sao...) không hiện công khai trong kênh.
+	ephemeral: true,
 	cooldown: 0,
 };
 

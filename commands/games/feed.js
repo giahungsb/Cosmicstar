@@ -96,8 +96,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await showNoAnimalsError(interaction);
 		}
 
-		// Check if user has any animals
-		if (!userDB.huntStats || Object.keys(userDB.huntStats).length === 0) {
+		// Phải còn ít nhất một loài count > 0 mới nhận thưởng: huntStats
+		// còn khóa nhưng count đã về 0 (bán/tặng hết) không tính.
+		const hasAnimal = Object.values(userDB.huntStats || {}).some((data) => data && data.count > 0);
+		if (!hasAnimal) {
 			return await showNoAnimalsError(interaction);
 		}
 
@@ -127,14 +129,19 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Get random animal from collection for feeding animation
 		const randomAnimal = getRandomOwnedAnimal(userDB.huntStats);
 
-		// Update database (có điều kiện số dư + cooldown để hai lệnh song song không trừ tiền hai lần)
-		const feedFilter = { userID: userId, coin: { $gte: food.cost } };
-		if (lastFeed) {
-			feedFilter.$or = [
+		// Update database (có điều kiện số dư + cooldown để hai lệnh song song không trừ tiền hai lần).
+		// Điều kiện cooldown LUÔN gắn, kể cả khi chưa từng feed (lastFeed
+		// null/thiếu): trước đây bỏ qua khi lastFeed trống nên hai lệnh
+		// đầu tiên chạy song song đều qua được.
+		const feedFilter = {
+			userID: userId,
+			coin: { $gte: food.cost },
+			$or: [
 				{ "petCare.lastFeed": { $lte: new Date(currentTime.getTime() - FEED_COOLDOWN) } },
+				{ "petCare.lastFeed": null },
 				{ "petCare.lastFeed": { $exists: false } },
-			];
-		}
+			],
+		};
 		const feedResult = await DataBase.ZiUser.findOneAndUpdate(
 			feedFilter,
 			{

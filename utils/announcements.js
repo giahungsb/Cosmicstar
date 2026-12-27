@@ -65,10 +65,11 @@ async function claimAnnouncementGift(DataBase, userId, announcementId) {
 
 	// Đảm bảo hồ sơ tồn tại trước (upsert theo userID) để bước nhận có
 	// điều kiện bên dưới không cần upsert — tránh tạo document trùng khi
-	// điều kiện không khớp vì đã nhận rồi.
+	// điều kiện không khớp vì đã nhận rồi. coin 1000 khi tạo mới là quà
+	// khởi đầu nên kèm starterGranted chống tặng đôi.
 	await DataBase.ZiUser.findOneAndUpdate(
 		{ userID: userId },
-		{ $setOnInsert: { userID: userId, level: 1, xp: 1, coin: 1000, claimedEvents: [] } },
+		{ $setOnInsert: { userID: userId, level: 1, xp: 1, coin: 1000, starterGranted: true, claimedEvents: [] } },
 		{ new: true, upsert: true },
 	);
 

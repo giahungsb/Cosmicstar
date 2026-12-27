@@ -4,6 +4,8 @@ module.exports.data = {
 	name: "volume",
 	description: "Chỉnh sửa âm lượng nhạc",
 	category: "musix",
+	lock: true,
+	ckeckVoice: true,
 	type: 1, // slash commad
 	options: [
 		{

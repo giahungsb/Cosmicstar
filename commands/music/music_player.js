@@ -5,6 +5,8 @@ module.exports.data = {
 	name: "player",
 	description: "Gọi Player",
 	category: "musix",
+	lock: true,
+	ckeckVoice: true,
 	type: 1, // slash commad
 	options: [],
 	integration_types: [0],

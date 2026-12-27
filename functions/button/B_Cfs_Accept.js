@@ -44,7 +44,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		});
 	}
 
-	const currentConfession = confessionData.confessions.find((cfs) => cfs.reviewMessageId === interaction.message.id);
+	const currentConfession = (confessionData.confessions ?? []).find((cfs) => cfs.reviewMessageId === interaction.message.id);
 
 	if (!currentConfession || currentConfession.status !== "pending") {
 		return interaction.reply({
@@ -63,7 +63,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 
 	const embed = new EmbedBuilder()
-		.setTitle(`Confession #${confessionData.currentId}`)
+		.setTitle(`Confession #${currentConfession.id}`)
 		.setDescription(currentConfession.content || "Không có nội dung")
 		.setColor("Random")
 		.setFooter({
@@ -77,7 +77,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 	const sentMessage = await cfsChannel.send({ embeds: [embed] });
 	const thread = await sentMessage.startThread({
-		name: `Thảo luận Confession #${confession.currentId}`,
+		name: `Thảo luận Confession #${currentConfession.id}`,
 		autoArchiveDuration: 10080,
 	});
 	// Cập nhật lại DB

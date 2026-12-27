@@ -128,7 +128,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			)
 			.setColor(rarityColors[rarity])
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
-			.setDescription(`**Great sale!** You sold all your ${rarity} animals for an excellent price!`)
+			.setDescription(`**Great sale!** You sold all your non-shiny ${rarity} animals (shiny ✨ stay in your zoo)!`)
 			.addFields(
 				{
 					name: `${sellEmoji} Sale Summary`,
@@ -227,7 +227,11 @@ async function performAtomicSaleRarity(DataBase, userId, rarity) {
 			if (huntRarity !== rarity) continue;
 			const animalData = animalForKey(huntKey)?.animal;
 			if (animalData) {
-				const count = huntData.count;
+				// Chỉ bán thú thường; shiny ở lại vườn. shinyCount kẹp
+				// <= count khi đọc phòng dữ liệu cũ lệch.
+				const shinyCount = Math.min(huntData.count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+				const count = huntData.count - shinyCount;
+				if (count <= 0) continue;
 				const value = animalData.value * count;
 
 				totalAnimals += count;
@@ -235,6 +239,7 @@ async function performAtomicSaleRarity(DataBase, userId, rarity) {
 				animalEntries.push({
 					huntKey,
 					count,
+					shinyCount,
 					value,
 				});
 				animalsSold.push({
@@ -271,9 +276,11 @@ async function performAtomicSaleRarity(DataBase, userId, rarity) {
 			$or: [{ lastSaleTransaction: { $exists: false } }, { lastSaleTransaction: { $ne: transactionId } }],
 		};
 
-		// Add conditions to verify animal counts are still as expected
+		// Add conditions to verify animal counts are still as expected.
+		// Ngưỡng gồm shiny (count + shinyCount) để không ăn vào shiny nếu
+		// thú thường vừa bị rút ở nơi khác.
 		for (const entry of animalEntries) {
-			inventoryConditions[`huntStats.${entry.huntKey}.count`] = { $gte: entry.count };
+			inventoryConditions[`huntStats.${entry.huntKey}.count`] = { $gte: entry.count + entry.shinyCount };
 		}
 
 		// Perform atomic update - only proceed if inventory state matches expectations

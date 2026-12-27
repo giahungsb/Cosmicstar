@@ -24,8 +24,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 	await interaction.deferReply({ ephemeral: true });
 	const config = await useHooks.get("db").ZiGuild.findOne({ guildId: interaction.guild.id });
-	if (!config?.joinToCreate.enabled) return interaction.editReply("❌ | Chức năng này chưa được bật ở máy chủ này");
-	const tempChannel = await config.joinToCreate.tempChannels.find((tc) => tc.channelId === interaction.channel.id);
+	if (!config?.joinToCreate?.enabled) return interaction.editReply("❌ | Chức năng này chưa được bật ở máy chủ này");
+	const tempChannel = (config.joinToCreate.tempChannels ?? []).find((tc) => tc.channelId === interaction.channel.id);
 	if (!tempChannel) return;
 	const channel = interaction.guild.channels.cache.get(tempChannel.channelId);
 	if (!channel) return;

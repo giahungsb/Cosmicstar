@@ -2,6 +2,8 @@ module.exports.data = {
 	name: "B_player_autoPlay",
 	type: "button",
 	category: "musix",
+	lock: true,
+	ckeckVoice: true,
 };
 
 /**
@@ -15,7 +17,10 @@ module.exports.data = {
 module.exports.execute = async ({ interaction, lang, player }) => {
 	await interaction.deferUpdate().catch(() => {});
 	if (!player?.connection) return interaction.followUp({ content: lang.music.NoPlaying, ephemeral: true });
-	player.autoPlay(!player.autoPlay());
-	if (!player.isPlaying) player.skip();
+	const enabling = !player.autoPlay();
+	player.autoPlay(enabling);
+	// Chỉ skip để kích autoplay khi vừa bật và đang idle (không phát, không pause);
+	// tắt autoplay hoặc đang pause thì không được skip bài hiện tại.
+	if (enabling && !player.isPlaying && !player.isPaused) player.skip();
 	return;
 };

@@ -4,15 +4,33 @@ const path = require("path");
 const { ensureStarterGrant } = require("../../utils/starterGrant.js");
 const { applyLevelRolesForMember } = require("../../utils/levelRoles.js");
 
+// Cosmicstar v3.3.0: whitelist ngôn ngữ — lang trong DB/API không được
+// dùng thẳng làm đường dẫn require (vd "../../package" hay lang lạ làm
+// sập/đọc file ngoài thư mục lang/). Ngoài danh sách thì về mặc định.
+const SUPPORTED_LANGS = ["vi", "en", "ja"];
+
 function getLang(lang) {
-	const defaultLang = config?.DefaultLang || "en";
-	const selectedLang = lang || defaultLang;
+	const defaultLang = SUPPORTED_LANGS.includes(config?.DefaultLang) ? config.DefaultLang : "en";
+	const selectedLang = SUPPORTED_LANGS.includes(lang) ? lang : defaultLang;
 
 	try {
 		return require(path.join(__dirname, "..", "..", "lang", selectedLang));
 	} catch {
 		return require(path.join(__dirname, "..", "..", "lang", defaultLang));
 	}
+}
+
+// XpADD chỉ nhận số hữu hạn không âm; CoinADD nhận cả âm (mini-game
+// thua trừ 100 Sao — applyRank đã clamp không âm số dư). NaN/Infinity/
+// chuỗi lạ thành 0 để một caller lỗi không làm hỏng xp/coin.
+function sanitizeAdd(value) {
+	const amount = Number(value);
+	return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
+function sanitizeCoinAdd(value) {
+	const amount = Number(value);
+	return Number.isFinite(amount) ? amount : 0;
 }
 
 module.exports.data = {
@@ -23,8 +41,8 @@ module.exports.data = {
 // Serialize ZiRank per user inside this process: XP/level are computed from a
 // read, so two concurrent calls (e.g. mini-game payout + level-up) must not
 // both compute from the same stale row. Coin itself is applied as a $inc
-// delta (never a $set of a stale balance), clamped so it cannot go negative:
-// a negative CoinADD larger than the balance only deducts what is there.
+// delta (never a $set of a stale balance). XpADD/CoinADD are sanitized to
+// finite non-negative amounts in execute() before reaching applyRank.
 const userQueues = new Map();
 
 function enqueueForUser(userId, task) {
@@ -115,9 +133,13 @@ async function applyRank({ user, XpADD, CoinADD, member }) {
 // đã cấu hình bằng /levelrole.
 module.exports.execute = async ({ user, XpADD = 1, CoinADD = 0, member }) => {
 	if (!useHooks) return;
+	const safeXpADD = sanitizeAdd(XpADD);
+	const safeCoinADD = sanitizeCoinAdd(CoinADD);
 	try {
 		if (user) {
-			const result = await enqueueForUser(user.id, () => applyRank({ user, XpADD, CoinADD, member }));
+			const result = await enqueueForUser(user.id, () =>
+				applyRank({ user, XpADD: safeXpADD, CoinADD: safeCoinADD, member }),
+			);
 			if (result?.userData) {
 				// Clone nông để _rank/color của người này không ghi đè
 				// lên object lang dùng chung trong require cache.

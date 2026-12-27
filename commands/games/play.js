@@ -112,8 +112,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await showNoAnimalsError(interaction);
 		}
 
-		// Check if user has any animals
-		if (!userDB.huntStats || Object.keys(userDB.huntStats).length === 0) {
+		// Phải còn ít nhất một loài count > 0 mới nhận thưởng: huntStats
+		// còn khóa nhưng count đã về 0 (bán/tặng hết) không tính.
+		const hasAnimal = Object.values(userDB.huntStats || {}).some((data) => data && data.count > 0);
+		if (!hasAnimal) {
 			return await showNoAnimalsError(interaction);
 		}
 
@@ -145,9 +147,18 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Calculate new happiness (max 100)
 		const newHappiness = Math.min(100, currentHappiness + finalHappiness);
 
-		// Update database
-		await DataBase.ZiUser.updateOne(
-			{ userID: userId },
+		// Ghi cooldown + thưởng bằng findOneAndUpdate có điều kiện
+		// lastPlay: hai lệnh song song, lần sau không còn khớp điều kiện
+		// (lastPlay vừa được ghi = now) nên không nhận thưởng đôi.
+		const playResult = await DataBase.ZiUser.findOneAndUpdate(
+			{
+				userID: userId,
+				$or: [
+					{ "petCare.lastPlay": { $lte: new Date(currentTime.getTime() - PLAY_COOLDOWN) } },
+					{ "petCare.lastPlay": null },
+					{ "petCare.lastPlay": { $exists: false } },
+				],
+			},
 			{
 				$set: {
 					"petCare.lastPlay": currentTime,
@@ -158,7 +169,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 					coin: finalSao,
 				},
 			},
+			{ new: true },
 		);
+		if (!playResult) {
+			return await showPlayCooldown(interaction, 1);
+		}
 
 		// Update quest progress for playing
 		await updateQuestProgress(DataBase, userId, "play", 1);

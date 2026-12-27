@@ -25,12 +25,11 @@ module.exports.execute = async ({ interaction, lang, player }) => {
 			console.error("No interaction available")
 		);
 	}
-	await interaction.deferUpdate().catch(() => {});
-	if (!player?.connection) return interaction.followUp({ content: lang.music.NoPlaying, ephemeral: true });
+	if (!player?.connection) return interaction.reply({ content: lang.music.NoPlaying, ephemeral: true });
 
 	player.shuffle();
 
 	const QueueTrack = useHooks.get("functions").get("Queue");
-	QueueTrack.execute({ interaction, player, Nextpage: true });
+	await QueueTrack.execute({ interaction, player, pageDelta: 0 });
 	return;
 };

@@ -92,8 +92,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await showTransactionError(interaction, "Animal không còn tồn tại trong collection!");
 		}
 
-		if (animalLocation.count < amount) {
-			return await showTransactionError(interaction, "Không đủ số lượng animal để tặng!");
+		// Chỉ tặng thú thường; shiny ở lại vườn người tặng.
+		if (animalLocation.count - animalLocation.shinyCount < amount) {
+			return await showTransactionError(
+				interaction,
+				animalLocation.shinyCount > 0 ?
+					"Không đủ thú thường để tặng (thú shiny ✨ không tặng được)!"
+				:	"Không đủ số lượng animal để tặng!",
+			);
 		}
 
 		// Perform atomic transaction
@@ -106,6 +112,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			amount,
 			currentTime,
 			dailyGives,
+			animalLocation.shinyCount,
 		);
 
 		if (!result.success) {
@@ -156,13 +163,25 @@ function findAnimalInCollection(huntStats, animalName) {
 				...animalInfo,
 				rarity: rarity,
 				count: data.count,
+				// Kẹp shinyCount <= count khi đọc phòng dữ liệu cũ lệch.
+				shinyCount: Math.min(data.count, Math.max(0, Math.floor(data.shinyCount || 0))),
 			};
 		}
 	}
 	return null;
 }
 
-async function performAtomicGive(DataBase, giverId, receiverId, rarity, animalName, amount, currentTime, currentDailyGives) {
+async function performAtomicGive(
+	DataBase,
+	giverId,
+	receiverId,
+	rarity,
+	animalName,
+	amount,
+	currentTime,
+	currentDailyGives,
+	shinyCount = 0,
+) {
 	// Cosmicstar: khóa phẳng "rarity_animalname"; không dùng Mongo session
 	// (bản chạy SQLite không có transaction kiểu đó). Trừ người tặng bằng
 	// update có điều kiện số lượng, cộng người nhận sau; nếu cộng thất bại
@@ -180,15 +199,18 @@ async function performAtomicGive(DataBase, giverId, receiverId, rarity, animalNa
 				volume: 100,
 				color: "Random",
 				coin: 1000,
+				starterGranted: true,
 				totalAnimals: 0,
 				huntStats: {},
 			});
 		}
 
+		// Ngưỡng gồm shiny (amount + shinyCount): thú thường bị rút ở nơi
+		// khác sau bước kiểm tra sẽ chặn giao dịch thay vì ăn vào shiny.
 		const giverUpdate = await DataBase.ZiUser.findOneAndUpdate(
 			{
 				userID: giverId,
-				[`huntStats.${huntKey}.count`]: { $gte: amount },
+				[`huntStats.${huntKey}.count`]: { $gte: amount + shinyCount },
 			},
 			{
 				$inc: {

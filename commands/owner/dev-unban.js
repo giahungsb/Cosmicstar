@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { ApplicationCommandOptionType } = require("discord.js");
-const config = require("zihooks").useHooks.get("config");
+const { useHooks } = require("zihooks");
 module.exports.data = {
 	name: "dev-unban",
 	description: "Cấm người dùng sử dụng bot",
@@ -17,6 +17,7 @@ module.exports.data = {
 	integration_types: [0],
 	contexts: [0],
 	owner: true,
+	ephemeral: true,
 };
 
 /**
@@ -26,16 +27,17 @@ module.exports.data = {
  */
 
 module.exports.execute = async ({ interaction, lang }) => {
-	const config = useHooks.get("config");
+	const config = useHooks.get("config") || {};
 
 	const userId = interaction.options.getString("userid");
-	if (!config.OwnerID.length || !config.OwnerID.includes(interaction.user.id))
+	if (!config.OwnerID?.length || !config.OwnerID.includes(interaction.user.id))
 		return interaction.reply({ content: lang.until.noPermission, ephemeral: true });
 	const configPath = path.join(__dirname, "../../jsons/developer.json");
 	if (!fs.existsSync(configPath)) {
 		fs.writeFileSync(configPath, JSON.stringify({ bannedUsers: [] }, null, 4));
 	}
 	let devConfig = JSON.parse(fs.readFileSync(configPath, "utf8"));
+	if (!Array.isArray(devConfig.bannedUsers)) devConfig.bannedUsers = [];
 
 	// Kiểm tra nếu user chưa bị cấm
 	if (!devConfig.bannedUsers.includes(userId)) {
@@ -43,7 +45,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 
 	// Xóa ID khỏi danh sách cấm
-	devConfig.bannedUsers = config.bannedUsers.filter((id) => id !== userId);
+	devConfig.bannedUsers = devConfig.bannedUsers.filter((id) => id !== userId);
 	fs.writeFileSync(configPath, JSON.stringify(devConfig, null, 4));
 
 	return interaction.reply({ content: `Đã gỡ cấm người dùng có ID ${userId}.`, ephemeral: true });

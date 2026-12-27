@@ -22,11 +22,13 @@ module.exports.execute = async ({ interaction, lang }) => {
 		);
 	}
 	const config = await useHooks.get("db").ZiGuild.findOne({ guildId: interaction.guild.id });
-	if (!config?.joinToCreate.enabled) return interaction.editReply("❌ | Chức năng này chưa được bật ở máy chủ này");
-	const tempChannel = await config.joinToCreate.tempChannels.find((tc) => tc.channelId === interaction.channel.id);
-	if (!tempChannel) return;
+	if (!config?.joinToCreate?.enabled)
+		return interaction.reply({ content: "❌ | Chức năng này chưa được bật ở máy chủ này", ephemeral: true });
+	const tempChannel = (config.joinToCreate.tempChannels ?? []).find((tc) => tc.channelId === interaction.channel.id);
+	if (!tempChannel)
+		return interaction.reply({ content: "❌ | Kênh này không phải kênh thoại tạm.", ephemeral: true });
 	const channel = interaction.guild.channels.cache.get(tempChannel.channelId);
-	if (!channel) return;
+	if (!channel) return interaction.reply({ content: "❌ | Không tìm thấy kênh thoại tạm.", ephemeral: true });
 	if (interaction.user.id !== tempChannel.ownerId) {
 		return interaction.reply({
 			content: "Bạn không có quyền điều khiển kênh này!",

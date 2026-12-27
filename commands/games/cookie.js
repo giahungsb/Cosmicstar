@@ -151,11 +151,35 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 	const zigoldBonus = isSpecialCookie ? COOKIE_ZIGOLD_REWARD * 3 : COOKIE_ZIGOLD_REWARD;
 	const xpBonus = isSpecialCookie ? COOKIE_XP_REWARD * 2 : COOKIE_XP_REWARD;
 
-	// Atomic cooldown check and update giver's stats
+	// Đảm bảo hồ sơ người tặng tồn tại TRƯỚC (upsert theo userID thuần).
+	// Không upsert ở bước claim cooldown bên dưới: khi đang cooldown,
+	// điều kiện lastCookie không khớp nên upsert sẽ tạo document trùng
+	// cùng userID và cộng Sao/cookie vào hồ sơ trùng đó.
+	await DataBase.ZiUser.findOneAndUpdate(
+		{ userID: userId },
+		{
+			$setOnInsert: {
+				userID: userId,
+				name: userName,
+				xp: 1,
+				level: 1,
+				cookiesGiven: 0,
+				cookiesReceived: 0,
+			},
+		},
+		{ upsert: true, new: true },
+	);
+
+	// Atomic cooldown check and update giver's stats (không upsert:
+	// không khớp điều kiện = đang cooldown, trả null).
 	const updateResult = await DataBase.ZiUser.findOneAndUpdate(
 		{
 			userID: userId,
-			$or: [{ lastCookie: { $lt: cooldownThreshold } }, { lastCookie: { $exists: false } }],
+			$or: [
+				{ lastCookie: { $lt: cooldownThreshold } },
+				{ lastCookie: null },
+				{ lastCookie: { $exists: false } },
+			],
 		},
 		{
 			$inc: {
@@ -163,15 +187,8 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 				coin: zigoldBonus,
 			},
 			$set: { lastCookie: now },
-			$setOnInsert: {
-				userID: userId,
-				name: userName,
-				xp: 1,
-				level: 1,
-				cookiesReceived: 0,
-			},
 		},
-		{ upsert: true, new: true },
+		{ new: true },
 	);
 
 	// If no document was modified, user is on cooldown

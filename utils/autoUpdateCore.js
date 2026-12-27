@@ -32,6 +32,7 @@ const DEFAULT_REPO = "giahungsb/Cosmicstar";
 const DEFAULT_BRANCH = "main";
 const DEFAULT_INTERVAL_MINUTES = 45;
 const MIN_INTERVAL_MINUTES = 5;
+const MAX_INTERVAL_MINUTES = 1440;
 const MAX_BACKUPS = 2;
 const LOCK_STALE_MS = 30 * 60 * 1000;
 const COMMAND_TIMEOUT_MS = 15 * 60 * 1000;
@@ -61,10 +62,17 @@ function parseConfig(env = process.env) {
 	const repo = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repoRaw) ? repoRaw : DEFAULT_REPO;
 	const branchRaw = String(env.AUTO_UPDATE_BRANCH || DEFAULT_BRANCH).trim();
 	const branch = /^[A-Za-z0-9_.\-/]+$/.test(branchRaw) ? branchRaw : DEFAULT_BRANCH;
-	const enabled = String(env.AUTO_UPDATE ?? "true").trim().toLowerCase() !== "false";
+	// Cosmicstar v3.3.0: nhận mọi cách viết tắt quen thuộc của .env
+	// (false/0/no/off), không chỉ "false" — trước đây AUTO_UPDATE=0
+	// vẫn bị hiểu là BẬT.
+	const enabled = !["false", "0", "no", "off"].includes(String(env.AUTO_UPDATE ?? "true").trim().toLowerCase());
 	let intervalMinutes = Number.parseInt(env.AUTO_UPDATE_INTERVAL_MINUTES, 10);
-	if (!Number.isFinite(intervalMinutes) || intervalMinutes < MIN_INTERVAL_MINUTES) {
+	if (!Number.isFinite(intervalMinutes)) {
 		intervalMinutes = DEFAULT_INTERVAL_MINUTES;
+	} else {
+		// Clamp [5, 1440]: quá nhỏ thì spam GitHub API, quá lớn thì
+		// setInterval tràn số/trì hoãn cập nhật nhiều ngày.
+		intervalMinutes = Math.min(MAX_INTERVAL_MINUTES, Math.max(MIN_INTERVAL_MINUTES, intervalMinutes));
 	}
 	return {
 		enabled,

@@ -9,11 +9,13 @@ const { normalizeName } = require("./speciesInfo.js");
 const EMPTY_INVENTORY = { titles: [], colors: [], frames: [], badges: [], rings: 0, ringTiers: {} };
 
 // Đảm bảo hồ sơ tồn tại trước khi mua có điều kiện (tránh upsert ở bước
-// mua tạo document trùng khi điều kiện số dư không khớp).
+// mua tạo document trùng khi điều kiện số dư không khớp). coin 1000 ở
+// đây LÀ quà khởi đầu nên phải kèm starterGranted, nếu không
+// ensureStarterGrant sẽ bù thêm 1000 Sao nữa (double starter).
 async function ensureUser(DataBase, userId) {
 	return DataBase.ZiUser.findOneAndUpdate(
 		{ userID: userId },
-		{ $setOnInsert: { userID: userId, level: 1, xp: 1, coin: 1000, starShards: 0, inventory: { ...EMPTY_INVENTORY } } },
+		{ $setOnInsert: { userID: userId, level: 1, xp: 1, coin: 1000, starterGranted: true, starShards: 0, inventory: { ...EMPTY_INVENTORY } } },
 		{ new: true, upsert: true },
 	);
 }

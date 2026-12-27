@@ -1,6 +1,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { questTypes, makeDailyQuest, canRerollToday } = require("../../utils/questsCore.js");
+const { withLocks, userLockKey } = require("../../utils/keyedMutex.js");
 
 const questEmoji = "📋"; // Biểu tượng nhiệm vụ
 const zigoldEmoji = "✨"; // Biểu tượng Sao
@@ -79,7 +80,21 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 };
 
+// Reset/update/claim/reroll đều qua mutex theo user (keyedMutex) để
+// không ghi đè mảng quest cũ: hai luồng song song từng làm mất tiến
+// trình hoặc hồi sinh claimed=false cho quest đã nhận thưởng.
 async function resetDailyQuests(DataBase, userId, today) {
+	return withLocks([userLockKey(userId)], async () => {
+		// Kiểm tra lại trong khóa: luồng song song có thể vừa reset xong,
+		// reset nữa sẽ xóa tiến trình/claim của bộ quest mới.
+		const current = await DataBase.ZiUser.findOne({ userID: userId });
+		const currentDate = current?.lastQuestReset ? new Date(current.lastQuestReset).toDateString() : null;
+		if (current && currentDate === today && current.dailyQuests) return current;
+		return resetDailyQuestsLocked(DataBase, userId, today);
+	});
+}
+
+async function resetDailyQuestsLocked(DataBase, userId, today) {
 	// Generate 3 random daily quests with varying difficulties
 	const availableTypes = Object.keys(questTypes);
 	const selectedTypes = [];
@@ -120,6 +135,15 @@ function getWeekString(date) {
 }
 
 async function resetWeeklyQuests(DataBase, userId, thisWeek, userDB = null) {
+	return withLocks([userLockKey(userId)], async () => {
+		const current = await DataBase.ZiUser.findOne({ userID: userId });
+		const currentWeek = current?.lastWeeklyReset ? getWeekString(new Date(current.lastWeeklyReset)) : null;
+		if (current && currentWeek === thisWeek && current.weeklyQuests) return current;
+		return resetWeeklyQuestsLocked(DataBase, userId, thisWeek, current || userDB);
+	});
+}
+
+async function resetWeeklyQuestsLocked(DataBase, userId, thisWeek, userDB = null) {
 	// Weekly quest types with larger targets and better rewards
 	const weeklyQuestTypes = {
 		hunt_master: {
@@ -345,6 +369,10 @@ function createProgressBar(current, max) {
 
 // Helper function to update quest progress (called from other commands)
 async function updateQuestProgress(DataBase, userId, questType, amount = 1) {
+	return withLocks([userLockKey(userId)], () => updateQuestProgressLocked(DataBase, userId, questType, amount));
+}
+
+async function updateQuestProgressLocked(DataBase, userId, questType, amount = 1) {
 	try {
 		const user = await DataBase.ZiUser.findOne({ userID: userId });
 		if (!user) return;
@@ -450,4 +478,6 @@ async function handleCommandError(interaction, error) {
 
 // Export the helper function for use in other commands
 module.exports.updateQuestProgress = updateQuestProgress;
+module.exports.resetDailyQuests = resetDailyQuests;
+module.exports.resetWeeklyQuests = resetWeeklyQuests;
 module.exports.questTypes = questTypes;

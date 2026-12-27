@@ -5,6 +5,8 @@ module.exports.data = {
 	name: "B_player_search",
 	type: "button",
 	category: "musix",
+	lock: true,
+	ckeckVoice: true,
 };
 
 /**

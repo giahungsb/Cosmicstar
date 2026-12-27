@@ -4,6 +4,8 @@ module.exports.data = {
 	name: "filter",
 	description: "Quản lý bộ lọc",
 	category: "musix",
+	lock: true,
+	ckeckVoice: true,
 	type: 1, // slash commad
 	options: [
 		{
@@ -28,6 +30,10 @@ module.exports.execute = async ({ interaction, lang, player }) => {
 	await interaction.deferReply({ withResponse: true });
 	if (!player?.connection) return interaction.editReply({ content: lang.music.NoPlaying }).catch((e) => {});
 	const fillterr = interaction.options?.getString?.("filter");
+	if (typeof fillterr === "string" && fillterr.trim().toLowerCase() === "off") {
+		await player?.filter.clearAll();
+		return interaction.editReply({ content: lang.music.filterCleared }).catch((e) => {});
+	}
 	const availableFilters = player?.filter.getAvailableFilters();
 	const activeFilters = player?.filter.getActiveFilters();
 	if (!fillterr || !availableFilters?.find((filter) => filter.name?.toLowerCase() == fillterr?.toLowerCase())) {
@@ -66,13 +72,8 @@ module.exports.execute = async ({ interaction, lang, player }) => {
 			],
 		});
 	}
-	if (fillterr == "OFF") {
-		await player?.filter.clearAll();
-		return interaction.editReply({ content: lang.music.filterCleared }).catch((e) => {});
-	} else {
-		await player?.filter.applyFilter(`${fillterr}`);
-		return interaction.editReply({ content: lang.music.filterApplied }).catch((e) => {});
-	}
+	await player?.filter.applyFilter(`${fillterr}`);
+	return interaction.editReply({ content: lang.music.filterApplied }).catch((e) => {});
 };
 
 module.exports.autocomplete = async ({ interaction }) => {

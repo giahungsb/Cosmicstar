@@ -11,6 +11,7 @@ const {
 module.exports.data = {
 	name: "S_Help",
 	type: "SelectMenu",
+	cooldown: 0, // điều hướng giao diện, không cooldown (v3.2.1)
 };
 
 // Cosmicstar v3.0.2: chọn danh mục -> hiện trang 1 kèm nút lật trang

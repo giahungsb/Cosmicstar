@@ -8,6 +8,7 @@ const Functions = useHooks.get("functions");
 const config = useHooks.get("config");
 const { getPlayer } = require("ziplayer");
 const antiFarm = require("../../utils/antiFarm.js");
+const { cooldownDisplayName, checkAndSetCooldown } = require("../../utils/cooldown.js");
 const { captchaPayload } = require("../../utils/dot4Ui.js");
 
 module.exports = {
@@ -54,27 +55,22 @@ async function checkStatus(message, client, lang, command) {
 	// Check owner
 	if (config.OwnerID.includes(message.author.id)) return false;
 
-	// Check cooldown
-	const now = Date.now();
+	// Check cooldown (Cosmicstar v3.2.1: lưu mốc hết hạn, xem utils/cooldown.js)
 	const cooldownDuration = command?.data?.cooldown ?? config.defaultCooldownDuration ?? 3000;
-	if (cooldownDuration <= 0) return false;
-	const expirationTime = Cooldowns.get(message.author.id) + cooldownDuration;
+	const { blocked, expirationTime } = checkAndSetCooldown(Cooldowns, message.author.id, cooldownDuration);
 
-	if (Cooldowns.has(message.author.id) && now < expirationTime) {
+	if (blocked) {
 		const expiredTimestamp = Math.round(expirationTime / 1_000);
 		await message
 			.reply({
 				content: lang.until.cooldown
-					.replace("{command}", message.commandName || message.customId)
+					.replace("{command}", cooldownDisplayName(message, command))
 					.replace("{time}", `<t:${expiredTimestamp}:R>`),
 				ephemeral: true,
 			})
 			.catch(() => {});
 		return true;
 	}
-	// Set cooldown
-	Cooldowns.set(message.author.id, now);
-	setTimeout(() => Cooldowns.delete(message.author.id), cooldownDuration);
 	return false;
 }
 

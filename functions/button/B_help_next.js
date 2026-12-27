@@ -12,6 +12,7 @@ const {
 module.exports.data = {
 	name: "B_help_next",
 	type: "button",
+	cooldown: 0, // điều hướng giao diện, không cooldown (v3.2.1)
 };
 
 // Cosmicstar v3.0.2: lật sang trang sau. Trạng thái nằm trong customId

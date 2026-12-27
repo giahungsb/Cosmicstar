@@ -8,6 +8,7 @@ const Commands = useHooks.get("commands");
 const Functions = useHooks.get("functions");
 const { getPlayer } = require("ziplayer");
 const antiFarm = require("../../utils/antiFarm.js");
+const { isUiComponent, cooldownDisplayName, checkAndSetCooldown } = require("../../utils/cooldown.js");
 const { captchaPayload } = require("../../utils/dot4Ui.js");
 
 async function checkStatus(interaction, client, lang, command) {
@@ -36,16 +37,18 @@ async function checkStatus(interaction, client, lang, command) {
 
 	if (config.OwnerID.includes(interaction.user.id)) return false;
 	if (interaction.isModalSubmit()) return false;
+	// Cosmicstar v3.2.1: nút bấm/menu chọn là điều hướng giao diện
+	// (lật trang help, lọc zoo, hàng đợi nhạc...) — không áp cooldown
+	// lệnh, nếu không bấm "Trang sau" liên tiếp sẽ bị chặn oan.
+	if (isUiComponent(interaction)) return false;
 
-	const now = Date.now();
 	const cooldownDuration = command?.data?.cooldown ?? config.defaultCooldownDuration ?? 3000;
-	if (cooldownDuration <= 0) return false;
-	const expirationTime = Cooldowns.get(interaction.user.id) + cooldownDuration;
-	if (Cooldowns.has(interaction.user.id) && now < expirationTime) {
+	const { blocked, expirationTime } = checkAndSetCooldown(Cooldowns, interaction.user.id, cooldownDuration);
+	if (blocked) {
 		const expiredTimestamp = Math.round(expirationTime / 1_000);
 		const response = {
 			content: lang.until.cooldown
-				.replace("{command}", interaction.commandName || interaction.customId)
+				.replace("{command}", cooldownDisplayName(interaction, command))
 				.replace("{time}", `<t:${expiredTimestamp}:R>`),
 			ephemeral: true,
 		};
@@ -54,8 +57,6 @@ async function checkStatus(interaction, client, lang, command) {
 		return true;
 	}
 
-	Cooldowns.set(interaction.user.id, now);
-	setTimeout(() => Cooldowns.delete(interaction.user.id), cooldownDuration);
 	return false;
 }
 

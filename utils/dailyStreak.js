@@ -1,3 +1,5 @@
+const { ensureStarterGrant } = require("./starterGrant.js");
+
 // Cosmicstar v3.0: chuỗi điểm danh (daily streak) + mốc thưởng trọn đời.
 // Ý tưởng học từ cơ chế giữ chân của các bot săn thú, số liệu tự cân bằng:
 // thưởng gốc giữ nguyên 500 + level*50, chuỗi cộng tối đa +200 Sao/ngày
@@ -50,14 +52,31 @@ function nextMilestone(streak) {
 // Hai lần bấm cùng lúc: lần đầu ghi lastDaily = now, lần sau không còn
 // khớp điều kiện (lastDaily <= now - 24h) nên bị chặn, không nhận đôi.
 async function claimDaily(DataBase, userId, now = new Date()) {
-	let userDB = await DataBase.ZiUser.findOne({ userID: userId });
+	// Cosmicstar v3.0.1: người mới điểm danh trước vẫn phải có quà khởi
+	// đầu 1000 Sao. Trước đây nhánh này tạo hồ sơ coin 0 nên hunt sau đó
+	// không còn cơ hội tặng quà nữa. ensureStarterGrant tạo hồ sơ kèm quà
+	// (hoặc bù cho tài khoản kẹt), rồi daily cộng tiếp vào cùng trường
+	// coin mà hunt đọc.
+	const starter = await ensureStarterGrant(DataBase, userId);
+	let userDB = starter.userDB;
 	if (!userDB) {
-		// Tạo hồ sơ trước (upsert theo userID, có khóa ghi) rồi mới nhận có
-		// điều kiện ở dưới. Không upsert thẳng ở bước nhận: nếu điều kiện
-		// không khớp vì vừa có người nhận xong, upsert sẽ tạo document trùng.
+		// Phòng hờ khi ensureStarterGrant không tạo được hồ sơ: tạo trước
+		// (upsert theo userID, có khóa ghi) rồi mới nhận có điều kiện ở
+		// dưới. Không upsert thẳng ở bước nhận: nếu điều kiện không khớp
+		// vì vừa có người nhận xong, upsert sẽ tạo document trùng.
 		userDB = await DataBase.ZiUser.findOneAndUpdate(
 			{ userID: userId },
-			{ $setOnInsert: { userID: userId, level: 1, xp: 0, coin: 0, dailyStreak: 0, bestDailyStreak: 0 } },
+			{
+				$setOnInsert: {
+					userID: userId,
+					level: 1,
+					xp: 0,
+					coin: 1000,
+					starterGranted: true,
+					dailyStreak: 0,
+					bestDailyStreak: 0,
+				},
+			},
 			{ new: true, upsert: true },
 		);
 	}

@@ -181,3 +181,16 @@ Kiểm tra phiên bản Node.js, kết nối Internet và dung lượng ổ đĩ
 ### Bot không phát nhạc
 
 Kiểm tra bot có quyền Connect và Speak trong kênh thoại, đồng thời bảo đảm máy chạy bot có kết nối Internet ổn định.
+
+## 13. Chạy trên Termux (Android)
+
+Gói `ffmpeg-static` không có bản dựng sẵn cho Android nên `npm install` thường sẽ lỗi ở bước tải FFmpeg. Cách xử lý:
+
+```bash
+pkg install ffmpeg
+npm install --ignore-scripts
+export FFMPEG_PATH="$(command -v ffmpeg)"
+npm start
+```
+
+Khi cập nhật mã nguồn trên Termux, giữ nguyên thư mục `packages/` và file `.env` cũ. Các bản sửa lỗi nhỏ không thêm slash command mới thì không cần deploy lại slash commands.

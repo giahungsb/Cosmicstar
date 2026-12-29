@@ -95,15 +95,22 @@ function errorEmbed(text) {
 	return new EmbedBuilder().setColor("Red").setDescription(text);
 }
 
+const KARAOKE_HINT =
+	"🎤 Muốn dòng hát chạy highlight theo nhạc? Dùng `/lyrics karaoke:true` khi bot đang phát bài này, " +
+	"hoặc `cs lyrics karaoke`. Tắt bằng `cs lyrics stop`.";
+
 function plainEmbeds(result, user) {
 	const { pages, truncated } = chunkLyrics(result.plainLyrics || result.lines.map((l) => l.text).join("\n"));
 	const title = `🎵 Lời bài hát: ${result.trackName || "Không rõ tên"}${result.artistName ? ` — ${result.artistName}` : ""}`;
 	return pages.map((page, i) => {
-		const embed = new EmbedBuilder().setColor("Random").setDescription(page);
+		// v3.3.1: ghi chú cách bật highlight + lý do karaoke không chạy
+		// phải nằm ngay đầu trang đầu; để ở footer trang cuối thì người
+		// dùng tưởng highlight hỏng.
+		const header = i === 0 ? `${result.note ? `⚠️ ${result.note}\n\n` : ""}${KARAOKE_HINT}\n\n` : "";
+		const embed = new EmbedBuilder().setColor("Random").setDescription(`${header}${page}`);
 		if (i === 0) embed.setTitle(title.slice(0, 256));
 		const notes = [`Nguồn: ${result.sourceLabel}`, `Trang ${i + 1}/${pages.length}`];
 		if (truncated && i === pages.length - 1) notes.push("Lời quá dài nên đã cắt gọn phần cuối");
-		if (result.note && i === pages.length - 1) notes.push(result.note);
 		embed.setFooter({
 			text: `${notes.join(" · ")} · Yêu cầu bởi ${user?.username || "bạn"}`.slice(0, 2048),
 			iconURL: user?.displayAvatarURL?.({ size: 1024 }) ?? null,
@@ -317,8 +324,8 @@ async function handleLyrics({ query, karaoke, player, user, channelId, send }) {
 
 	if (karaoke) {
 		result.note = !usingCurrentTrack
-			? "Karaoke chỉ chạy với bài đang phát nên mình hiện lời thường"
-			: "Bài này chưa có lời đồng bộ theo thời gian nên mình hiện lời thường";
+			? "Highlight chưa chạy vì bài tra cứu không phải bài bot đang phát, nên mình hiện lời thường."
+			: "Highlight chưa chạy vì bài này chưa có lời đồng bộ theo thời gian (synced lines), nên mình hiện lời thường.";
 	}
 	return send({ embeds: plainEmbeds(result, user) });
 }
@@ -379,3 +386,6 @@ module.exports.run = async ({ message, args, player: injectedPlayer }) => {
 			.catch(() => {});
 	}
 };
+
+// Cho test stub kiểm tra ghi chú highlight mà không cần Discord thật.
+module.exports._test = { plainEmbeds, KARAOKE_HINT };

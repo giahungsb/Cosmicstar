@@ -150,6 +150,7 @@ cs daily
 cs hunt
 cs zoo
 cs sao
+cs taikhoan
 /help
 ```
 

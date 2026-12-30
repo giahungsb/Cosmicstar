@@ -20,6 +20,7 @@ const GAME_HELP_LINES = [
 	"",
 	"## ✨ Star & cửa hàng",
 	"`cs sao` (alias `bal`) — xem số dư Star, cấp, điểm Tinh Tú",
+	"`cs taikhoan` (alias `checktaikhoan`) — kiểm tra riêng tư ví, ngân hàng, tổng Star và daily hôm nay",
 	"`cs daily` — điểm danh nhận Star, chuỗi ngày càng dài thưởng càng to",
 	"`cs homnay` (alias `today`) — danh sách việc hôm nay và tiến trình",
 	"`cs shop` (alias `cuahang`) — mua danh hiệu, màu tên, khung hồ sơ, nhẫn",

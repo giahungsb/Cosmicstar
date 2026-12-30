@@ -27,6 +27,7 @@ module.exports.data = {
 	],
 	integration_types: [0, 1],
 	contexts: [0, 1, 2],
+	slashParent: "tienich", // slash gộp /tienich; prefix cũ vẫn chạy
 };
 /**
  * @param { object } command - object command

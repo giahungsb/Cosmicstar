@@ -40,6 +40,7 @@ module.exports.data = {
 	integration_types: [0],
 	contexts: [0],
 	ephemeral: true,
+	owner: true, // slash chỉ deploy DevGuild; execute vẫn kiểm OwnerID
 };
 
 module.exports.execute = async ({ interaction, lang }) => {

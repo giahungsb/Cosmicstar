@@ -156,6 +156,8 @@ cs taikhoan
 
 Sau đó thử thêm `/battle`, `/sell`, `/giveanimal`, `/quests` và vào kênh thoại để thử `/play`.
 
+Một số tiện ích phụ dùng slash gộp `/tienich encrypt`, `/tienich decrypt`, `/tienich mc-server`, `/tienich font`, `/tienich variable`, `/tienich statistics`; prefix cũ `cs encrypt`, `cs decrypt`, `cs mc-server`, `cs font`, `cs variable`, `cs statistics` vẫn dùng được.
+
 ### 10. Chạy lâu dài
 
 Khi chạy trên VPS hoặc máy chủ riêng, bạn có thể dùng trình quản lý tiến trình như PM2:

@@ -130,6 +130,7 @@ async function getAckOptions(command, interaction) {
 	if (!ephemeral && EPHEMERAL_COMMANDS.has(interaction.commandName)) ephemeral = true;
 	if (interaction.commandName === "genshin") ephemeral = ephemeral || interaction.options?.getSubcommand?.(false) === "claim";
 	if (interaction.commandName === "confession") ephemeral = ephemeral || interaction.options?.getSubcommand?.(false) === "write";
+	if (interaction.commandName === "tienich") ephemeral = ephemeral || ["encrypt", "decrypt"].includes(interaction.options?.getSubcommand?.(false));
 	if (interaction.commandName === "guildcommand") {
 		const subcommand = interaction.options?.getSubcommand?.(false);
 		ephemeral = ephemeral || subcommand === "create" || subcommand === "list";

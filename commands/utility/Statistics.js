@@ -11,6 +11,7 @@ module.exports.data = {
 	options: [],
 	integration_types: [0, 1],
 	contexts: [0, 1, 2],
+	slashParent: "tienich", // slash gộp /tienich; prefix cũ vẫn chạy
 };
 
 /**

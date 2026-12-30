@@ -12,7 +12,7 @@ const fboxShake = "💫"; // Hộp huyền thoại lắc
 const fboxOpen = "🎆"; // Hộp huyền thoại đã mở
 
 const maxBoxes = 100;
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const gemEmoji = "💎"; // Biểu tượng đá quý
 
 module.exports.data = {
@@ -138,7 +138,7 @@ async function openBox(interaction, DataBase, ZiRank) {
 
 	// Create animated messages
 	const text1 = `${blank} **| ${userName}** mở một lootbox\n${boxShake} **|** và tìm thấy...`;
-	const text2 = `${firstReward.emoji} **| ${userName}** mở một lootbox\n${boxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Sao${weaponDropText(weaponDrop)}`;
+	const text2 = `${firstReward.emoji} **| ${userName}** mở một lootbox\n${boxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Star${weaponDropText(weaponDrop)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -212,7 +212,7 @@ async function openMultiple(interaction, count, DataBase, ZiRank) {
 	}
 
 	const text1 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxShake} **|** và tìm thấy...`;
-	const text2 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxOpen} **|** và tìm thấy: ${rewardText}\n\n💰 **Tổng Sao:** +${totalSao.toLocaleString()} ${zigoldEmoji}${weaponDropText(weaponDrop)}`;
+	const text2 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxOpen} **|** và tìm thấy: ${rewardText}\n\n💰 **Tổng Star:** +${totalSao.toLocaleString()} ${zigoldEmoji}${weaponDropText(weaponDrop)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -287,7 +287,7 @@ async function openFabledBox(interaction, DataBase, ZiRank) {
 
 	// Create animated messages for fabled box
 	const text1 = `${blank} **| ${userName}** mở một Fabled lootbox\n${fboxShake} **|** và tìm thấy...`;
-	const text2 = `${firstReward.emoji} **| ${userName}** mở một Fabled lootbox\n${fboxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Sao\n✨ **XP:** +${firstReward.xpReward || 0}${weaponDropText(weaponDrop)}`;
+	const text2 = `${firstReward.emoji} **| ${userName}** mở một Fabled lootbox\n${fboxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Star\n✨ **XP:** +${firstReward.xpReward || 0}${weaponDropText(weaponDrop)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -311,7 +311,7 @@ function weaponDropText(drop) {
 }
 
 async function applyRewards(DataBase, ZiRank, userId, reward, user, boxCount = 1) {
-	// Calculate total Sao and XP rewards
+	// Calculate total Star and XP rewards
 	let totalSao = 0;
 	let totalXP = 0;
 
@@ -320,7 +320,7 @@ async function applyRewards(DataBase, ZiRank, userId, reward, user, boxCount = 1
 		totalXP += (rewardItem.xpReward || 0) * rewardItem.count;
 	}
 
-	// Apply Sao rewards directly to database
+	// Apply Star rewards directly to database
 	await DataBase.ZiUser.findOneAndUpdate({ userID: userId }, { $inc: { coin: totalSao } }, { upsert: true });
 
 	// Apply XP rewards through ZiRank system

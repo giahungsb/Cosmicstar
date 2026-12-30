@@ -4,7 +4,7 @@ const { questTypes, makeDailyQuest, canRerollToday } = require("../../utils/ques
 const { withLocks, userLockKey } = require("../../utils/keyedMutex.js");
 
 const questEmoji = "📋"; // Biểu tượng nhiệm vụ
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const checkEmoji = "✅"; // Biểu tượng đánh dấu
 const clockEmoji = "⏰"; // Biểu tượng đồng hồ

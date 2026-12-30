@@ -2,17 +2,17 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("
 const { xpProgress, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 const { useHooks } = require("zihooks");
 
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 
 module.exports.data = {
 	name: "sao",
 	alias: ["zigold", "balance", "bal"],
-	description: "Kiểm tra số dư Sao của bạn",
+	description: "Kiểm tra số dư Star của bạn",
 	type: 1,
 	options: [
 		{
 			name: "user",
-			description: "Kiểm tra Sao của người dùng khác",
+			description: "Kiểm tra Star của người dùng khác",
 			type: 6,
 			required: false,
 		},
@@ -31,7 +31,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const DataBase = useHooks.get("db");
 
 	let coin = 0;
-	let bankCoin = 0; // Cosmicstar v3.1: ngân hàng Sao
+	let bankCoin = 0; // Cosmicstar v3.1: ngân hàng Star
 	let level = 1;
 	let xp = 1;
 	let starPoints = 0;
@@ -60,7 +60,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 		}
 	} catch (error) {
-		console.error("Sao command error:", error);
+		console.error("Star command error:", error);
 		const errorEmbed = new EmbedBuilder()
 			.setTitle("❌ Lỗi")
 			.setColor("#FF0000")
@@ -74,10 +74,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 	const xpInfo = xpProgress(level, xp);
 	const embed = new EmbedBuilder()
-		.setTitle("✨ Ví Sao")
+		.setTitle("✨ Ví Star")
 		.setColor("#FFD700")
 		.setDescription(
-			`**${displayName}** đang có **${fmt(coin + bankCoin)} Sao** ✨\n` +
+			`**${displayName}** đang có **${fmt(coin + bankCoin)} Star** ✨\n` +
 				`👛 Ví **${fmt(coin)}** · 🏦 Ngân hàng **${fmt(bankCoin)}** (\`/nganhang sodu\`)\n` +
 				`📈 Cấp **${level}** ${xpInfo.bar} \`${fmt(xpInfo.current)}/${fmt(xpInfo.threshold)} XP\``,
 		)
@@ -94,7 +94,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		embed.addFields({ name: "🔥 Chuỗi săn", value: `Đang nóng tay **x${huntStreak}** — săn tiếp kẻo nguội!`, inline: false });
 	}
 	if (coin + bankCoin === 0) {
-		embed.setDescription(`**${displayName}** chưa có Sao nào! Gõ \`/daily\` nhận Sao đầu tiên ${possessive} đi nè ✨`);
+		embed.setDescription(`**${displayName}** chưa có Star nào! Gõ \`/daily\` nhận Star đầu tiên ${possessive} đi nè ✨`);
 	}
 
 	const row = new ActionRowBuilder().addComponents(

@@ -7,7 +7,7 @@
 // - Có commit mới -> tải zip codeload, giải nén bằng zlib có sẵn
 //   (không cần unzip/tar trên Termux), kiểm tra index.js +
 //   package.json hợp lệ rồi mới chép đè code.
-// - GIỮ NGUYÊN: .env, config.js, jsons/ (Sao/thú/DB), node_modules/,
+// - GIỮ NGUYÊN: .env, config.js, jsons/ (Star/thú/DB), node_modules/,
 //   .git/, thư mục backup/tmp của chính auto-update.
 // - Trước khi chép đè: sao lưu code cũ vào .auto-update-backups/
 //   (giữ tối đa 2 bản). Bước nào lỗi -> khôi phục backup, bot chạy

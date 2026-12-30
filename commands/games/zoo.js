@@ -162,7 +162,7 @@ async function renderZoo(interaction, targetUser, filterRarity, page, isUpdate) 
 		.setColor(filterRarity ? rarityMeta(filterRarity).color : "#7C5CFF")
 		.setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
 		.setDescription(
-			`🦁 **${fmt(totalAnimals)}** con · 💰 trị giá **${fmt(totalValue)}** Sao · 🌟 **${fmt(userDB.starPoints)}** điểm Tinh Tú\n` +
+			`🦁 **${fmt(totalAnimals)}** con · 💰 trị giá **${fmt(totalValue)}** Star · 🌟 **${fmt(userDB.starPoints)}** điểm Tinh Tú\n` +
 				`🍀 May mắn **${fmt(userDB.luckPoints)}** · 📈 Cấp **${userDB.level || 1}**\n` +
 				`📖 Sưu tập ${progressBar(ownedSpecies, totalSpecies)} **${ownedSpecies}/${totalSpecies}** loài` +
 				(ownedSpecies < totalSpecies ? ` — còn ${totalSpecies - ownedSpecies} loài đang chờ ngoài kia!` : " — trọn bộ rồi, đỉnh quá! 🎉"),

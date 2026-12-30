@@ -2,7 +2,7 @@ const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 
 const maxBet = 250000;
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const slotEmojis = ["🍇", "🍊", "🍋", "🍌", "🍎", "🍓", "🥝", "🥥"];
 const spinEmoji = "🎰";
 
@@ -20,12 +20,12 @@ const winningCombos = {
 
 module.exports.data = {
 	name: "slots",
-	description: "Trò chơi slots với hệ thống cược Sao",
+	description: "Trò chơi slots với hệ thống cược Star",
 	type: 1,
 	options: [
 		{
 			name: "bet",
-			description: "Số Sao muốn cược (mặc định: 100)",
+			description: "Số Star muốn cược (mặc định: 100)",
 			type: 4,
 			required: false,
 			min_value: 1,
@@ -77,30 +77,30 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 
 	try {
-		// Check if user has enough Sao
+		// Check if user has enough Star
 		const userDB = await DataBase.ZiUser.findOne({ userID: interaction.user.id });
 		const userBalance = userDB?.coin || 0;
 
 		if (userBalance < bet) {
 			const errorEmbed = new EmbedBuilder()
-				.setTitle("❌ Không đủ Sao")
+				.setTitle("❌ Không đủ Star")
 				.setColor("#FF0000")
 				.setDescription(
-					`Bạn không có đủ Sao để cược! Bạn có **${userBalance.toLocaleString()} Sao** nhưng cần **${bet.toLocaleString()} Sao**.`,
+					`Bạn không có đủ Star để cược! Bạn có **${userBalance.toLocaleString()} Star** nhưng cần **${bet.toLocaleString()} Star**.`,
 				)
 				.addFields({
 					name: "💡 Gợi ý",
-					value: "Sử dụng `/sao` để kiểm tra số dư hoặc `/daily` để nhận Sao miễn phí!",
+					value: "Sử dụng `/sao` để kiểm tra số dư hoặc `/daily` để nhận Star miễn phí!",
 				});
 			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 		}
 
 		// Initial spinning embed
 		const spinningEmbed = new EmbedBuilder()
-			.setTitle(`${spinEmoji} Sao Slots`)
+			.setTitle(`${spinEmoji} Star Slots`)
 			.setColor("#FFD700")
 			.setDescription(
-				`**${userName}** đã cược **${zigoldEmoji} ${bet.toLocaleString()} Sao**\n\n` +
+				`**${userName}** đã cược **${zigoldEmoji} ${bet.toLocaleString()} Star**\n\n` +
 					`${spinEmoji} ${spinEmoji} ${spinEmoji}\n` +
 					`🎰 Máy slots đang quay...`,
 			)
@@ -120,9 +120,9 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 				if (!deductResult) {
 					const errorEmbed = new EmbedBuilder()
-						.setTitle("❌ Không đủ Sao")
+						.setTitle("❌ Không đủ Star")
 						.setColor("#FF0000")
-						.setDescription("Bạn không còn đủ Sao để thực hiện cược này!");
+						.setDescription("Bạn không còn đủ Star để thực hiện cược này!");
 					return await message.edit({ embeds: [errorEmbed] });
 				}
 
@@ -144,7 +144,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 					winAmount = bet * multiplier;
 					const totalPayout = winAmount;
 					const profit = winAmount - bet;
-					resultText = `🎉 ${winningCombos.triple.description} Bạn thắng **${zigoldEmoji} ${profit.toLocaleString()} Sao** (${multiplier}x)!`;
+					resultText = `🎉 ${winningCombos.triple.description} Bạn thắng **${zigoldEmoji} ${profit.toLocaleString()} Star** (${multiplier}x)!`;
 					embedColor = "#00FF00";
 				} else if (slot1 === slot2 || slot2 === slot3 || slot1 === slot3) {
 					// Double match - medium win
@@ -154,14 +154,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 					winAmount = bet * multiplier;
 					const totalPayout = winAmount;
 					const profit = winAmount - bet;
-					resultText = `🎊 ${winningCombos.double.description} Bạn thắng **${zigoldEmoji} ${profit.toLocaleString()} Sao** (${multiplier}x)!`;
+					resultText = `🎊 ${winningCombos.double.description} Bạn thắng **${zigoldEmoji} ${profit.toLocaleString()} Star** (${multiplier}x)!`;
 					embedColor = "#FFA500";
 				} else {
 					// No match - lose
 					winType = "lose";
 					multiplier = 0;
 					winAmount = 0;
-					resultText = `😢 ${winningCombos.lose.description} Bạn thua **${zigoldEmoji} ${bet.toLocaleString()} Sao**`;
+					resultText = `😢 ${winningCombos.lose.description} Bạn thua **${zigoldEmoji} ${bet.toLocaleString()} Star**`;
 					embedColor = "#FF0000";
 				}
 
@@ -181,26 +181,26 @@ module.exports.execute = async ({ interaction, lang }) => {
 					const profit = winAmount - bet;
 					calculationText =
 						`📊 **Cách tính tiền:**\n` +
-						`• Tiền cược: -${bet.toLocaleString()} Sao\n` +
-						`• Payout (${multiplier}x): +${winAmount.toLocaleString()} Sao\n` +
-						`• Lợi nhuận: +${profit.toLocaleString()} Sao\n\n`;
+						`• Tiền cược: -${bet.toLocaleString()} Star\n` +
+						`• Payout (${multiplier}x): +${winAmount.toLocaleString()} Star\n` +
+						`• Lợi nhuận: +${profit.toLocaleString()} Star\n\n`;
 				} else {
 					calculationText =
 						`📊 **Cách tính tiền:**\n` +
-						`• Tiền cược: -${bet.toLocaleString()} Sao\n` +
+						`• Tiền cược: -${bet.toLocaleString()} Star\n` +
 						`• Không có combo nào → Thua toàn bộ\n\n`;
 				}
 
 				// Create result embed
 				const resultEmbed = new EmbedBuilder()
-					.setTitle(`${spinEmoji} Sao Slots - Kết quả`)
+					.setTitle(`${spinEmoji} Star Slots - Kết quả`)
 					.setColor(embedColor)
 					.setDescription(
-						`**${userName}** đã cược **${zigoldEmoji} ${bet.toLocaleString()} Sao**\n\n` +
+						`**${userName}** đã cược **${zigoldEmoji} ${bet.toLocaleString()} Star**\n\n` +
 							`${slot1} ${slot2} ${slot3}\n\n` +
 							`🎯 ${resultText}\n\n` +
 							`${calculationText}` +
-							`💰 **Số dư mới: ${newBalance.toLocaleString()} Sao**`,
+							`💰 **Số dư mới: ${newBalance.toLocaleString()} Star**`,
 					)
 					.addFields(
 						{

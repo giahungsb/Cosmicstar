@@ -1,4 +1,4 @@
-// Cosmicstar v3.1 (nhóm A): Ngân hàng Sao.
+// Cosmicstar v3.1 (nhóm A): Ngân hàng Star.
 // Slash: /nganhang gui|rut|chuyen|sodu
 // Prefix: cs nganhang gui 500 · cs nganhang rut tatca ·
 //         cs nganhang chuyen @user 500 · cs nganhang sodu (alias: bank)
@@ -11,18 +11,18 @@ const { fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 module.exports.data = {
 	name: "nganhang",
 	alias: ["bank"],
-	description: "Ngân hàng Sao: gửi/rút/chuyển Sao, xem số dư (không lãi, cất giữ an toàn)",
+	description: "Ngân hàng Star: gửi/rút/chuyển Star, xem số dư (không lãi, cất giữ an toàn)",
 	type: 1,
 	options: [
 		{
 			type: 1,
 			name: "gui",
-			description: "Gửi Sao từ ví vào ngân hàng (vd: /nganhang gui 500)",
+			description: "Gửi Star từ ví vào ngân hàng (vd: /nganhang gui 500)",
 			options: [
 				{
 					type: 4,
 					name: "sotien",
-					description: "Số Sao muốn gửi (tối đa 10.000.000 mỗi lần)",
+					description: "Số Star muốn gửi (tối đa 10.000.000 mỗi lần)",
 					required: true,
 					min_value: 1,
 					max_value: bank.MAX_TRANSACTION,
@@ -32,12 +32,12 @@ module.exports.data = {
 		{
 			type: 1,
 			name: "rut",
-			description: "Rút Sao từ ngân hàng về ví để tiêu",
+			description: "Rút Star từ ngân hàng về ví để tiêu",
 			options: [
 				{
 					type: 4,
 					name: "sotien",
-					description: "Số Sao muốn rút (tối đa 10.000.000 mỗi lần)",
+					description: "Số Star muốn rút (tối đa 10.000.000 mỗi lần)",
 					required: true,
 					min_value: 1,
 					max_value: bank.MAX_TRANSACTION,
@@ -47,13 +47,13 @@ module.exports.data = {
 		{
 			type: 1,
 			name: "chuyen",
-			description: "Chuyển Sao từ ngân hàng của bạn sang ngân hàng người nhận",
+			description: "Chuyển Star từ ngân hàng của bạn sang ngân hàng người nhận",
 			options: [
-				{ type: 6, name: "nguoinhan", description: "Người nhận Sao", required: true },
+				{ type: 6, name: "nguoinhan", description: "Người nhận Star", required: true },
 				{
 					type: 4,
 					name: "sotien",
-					description: "Số Sao muốn chuyển (tối đa 10.000.000 mỗi lần)",
+					description: "Số Star muốn chuyển (tối đa 10.000.000 mỗi lần)",
 					required: true,
 					min_value: 1,
 					max_value: bank.MAX_TRANSACTION,
@@ -74,9 +74,9 @@ function balanceEmbed(interaction, title, balances, extraLines = []) {
 		.setDescription(
 			[
 				...extraLines,
-				`👛 Ví: **${fmt(balances.wallet)} Sao**`,
-				`🏦 Ngân hàng: **${fmt(balances.bank)} Sao**`,
-				`✨ Tổng: **${fmt(balances.total)} Sao**`,
+				`👛 Ví: **${fmt(balances.wallet)} Star**`,
+				`🏦 Ngân hàng: **${fmt(balances.bank)} Star**`,
+				`✨ Tổng: **${fmt(balances.total)} Star**`,
 			].join("\n"),
 		)
 		.setFooter({ text: `${BRAND_FOOTER} · Ngân hàng không lãi`, iconURL: interaction.client?.user?.displayAvatarURL?.() })
@@ -84,13 +84,13 @@ function balanceEmbed(interaction, title, balances, extraLines = []) {
 }
 
 const REASON_TEXT = {
-	invalid_amount: "Số Sao không hợp lệ nè. Nhập số nguyên dương, vd `cs nganhang gui 500` hoặc `cs nganhang gui tatca`.",
-	amount_too_large: `Mỗi lần giao dịch tối đa **${fmt(bank.MAX_TRANSACTION)} Sao** thôi nha.`,
-	insufficient_wallet: "Ví không đủ Sao để gửi. Xem số dư bằng `/nganhang sodu` nha.",
-	insufficient_bank: "Ngân hàng không đủ Sao. Gửi thêm từ ví bằng `/nganhang gui` trước nha.",
-	bank_full: `Ngân hàng người nhận đã chạm trần **${fmt(bank.MAX_BANK_BALANCE)} Sao**.`,
-	self_transfer: "Tự chuyển cho chính mình thì Sao vẫn ở nguyên chỗ cũ thôi nè 😄",
-	refunded: "Chuyển khoản gặp lỗi nên Sao đã được hoàn lại ngân hàng của bạn, yên tâm nha.",
+	invalid_amount: "Số Star không hợp lệ nè. Nhập số nguyên dương, vd `cs nganhang gui 500` hoặc `cs nganhang gui tatca`.",
+	amount_too_large: `Mỗi lần giao dịch tối đa **${fmt(bank.MAX_TRANSACTION)} Star** thôi nha.`,
+	insufficient_wallet: "Ví không đủ Star để gửi. Xem số dư bằng `/nganhang sodu` nha.",
+	insufficient_bank: "Ngân hàng không đủ Star. Gửi thêm từ ví bằng `/nganhang gui` trước nha.",
+	bank_full: `Ngân hàng người nhận đã chạm trần **${fmt(bank.MAX_BANK_BALANCE)} Star**.`,
+	self_transfer: "Tự chuyển cho chính mình thì Star vẫn ở nguyên chỗ cũ thôi nè 😄",
+	refunded: "Chuyển khoản gặp lỗi nên Star đã được hoàn lại ngân hàng của bạn, yên tâm nha.",
 	refund_failed: "Chuyển khoản gặp lỗi và hoàn tiền cũng lỗi — báo admin server giúp mình với!",
 	no_db: "Hệ thống đang khởi tạo, đợi vài giây rồi thử lại nha!",
 };
@@ -106,8 +106,8 @@ module.exports.execute = async ({ interaction }) => {
 		if (!result.ok) return interaction.reply({ content: REASON_TEXT.no_db, ephemeral: true });
 		return interaction.reply({
 			embeds: [
-				balanceEmbed(interaction, "🏦 Ngân hàng Sao", result, [
-					"Gửi Sao vào đây để cất giữ an toàn, rút về ví khi cần tiêu.",
+				balanceEmbed(interaction, "🏦 Ngân hàng Star", result, [
+					"Gửi Star vào đây để cất giữ an toàn, rút về ví khi cần tiêu.",
 					"`cs nganhang gui 500` · `cs nganhang rut 500` · `cs nganhang chuyen @bạn 500`",
 					"",
 				]),
@@ -142,8 +142,8 @@ module.exports.execute = async ({ interaction }) => {
 		const title = action === "gui" ? "🏦 Đã gửi vào ngân hàng" : "👛 Đã rút về ví";
 		const line =
 			action === "gui"
-				? `Đã gửi **${fmt(result.amount)} Sao** vào ngân hàng.`
-				: `Đã rút **${fmt(result.amount)} Sao** về ví, tiêu thoải mái!`;
+				? `Đã gửi **${fmt(result.amount)} Star** vào ngân hàng.`
+				: `Đã rút **${fmt(result.amount)} Star** về ví, tiêu thoải mái!`;
 		return interaction.reply({ embeds: [balanceEmbed(interaction, title, result, [line, ""])] });
 	}
 
@@ -156,7 +156,7 @@ module.exports.execute = async ({ interaction }) => {
 		return interaction.reply({
 			embeds: [
 				balanceEmbed(interaction, "💸 Đã chuyển khoản", result.from, [
-					`Đã chuyển **${fmt(result.amount)} Sao** từ ngân hàng của bạn sang ngân hàng của <@${target.id}>.`,
+					`Đã chuyển **${fmt(result.amount)} Star** từ ngân hàng của bạn sang ngân hàng của <@${target.id}>.`,
 					"Người nhận rút về ví bằng `/nganhang rut` khi muốn tiêu.",
 					"",
 				]),

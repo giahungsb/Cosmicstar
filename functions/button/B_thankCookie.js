@@ -4,7 +4,7 @@ const { useHooks } = require("zihooks");
 const cookieEmoji = "🍪"; // Cookie emoji
 const heartEmoji = "💖"; // Heart emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 
 module.exports.data = {
 	name: "thank_cookie",
@@ -150,7 +150,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		}
 
 		// Give small reward to both giver and thanker for positive interaction (atomic check)
-		const THANK_REWARD = 2; // Small Sao reward
+		const THANK_REWARD = 2; // Small Star reward
 		const THANK_XP = 1; // Small XP reward
 
 		// First, ensure thanker exists in database
@@ -188,7 +188,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			});
 		}
 
-		// Award Sao to both users (only after successful thank recording)
+		// Award Star to both users (only after successful thank recording)
 		await DataBase.ZiUser.updateOne({ userID: thankerId }, { $inc: { coin: THANK_REWARD } });
 
 		// Ensure giver exists and reward them
@@ -229,7 +229,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			)
 			.addFields({
 				name: `${zigoldEmoji} Bonus Rewards`,
-				value: `Cả hai đều nhận **+${THANK_REWARD}** Sao cho sự tử tế!`,
+				value: `Cả hai đều nhận **+${THANK_REWARD}** Star cho sự tử tế!`,
 				inline: false,
 			})
 			.setFooter({
@@ -265,7 +265,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 					.setTitle(`${heartEmoji} Bạn được cảm ơn! ${sparkleEmoji}`)
 					.setColor("#FF69B4")
 					.setDescription(
-						`**${user.username}** đã cảm ơn bạn vì chiếc cookie!\n\n${zigoldEmoji} Bạn nhận được **+${THANK_REWARD}** Sao bonus!`,
+						`**${user.username}** đã cảm ơn bạn vì chiếc cookie!\n\n${zigoldEmoji} Bạn nhận được **+${THANK_REWARD}** Star bonus!`,
 					)
 					.setThumbnail(user.displayAvatarURL({ dynamic: true }))
 					.setFooter({ text: "Cosmicstar Cookie System • Kindness Rewards" })

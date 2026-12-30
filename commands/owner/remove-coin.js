@@ -2,22 +2,22 @@ const { EmbedBuilder, ApplicationCommandOptionType } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { SaoManager, SaoTransactionLogger } = require("../../utils/zigoldManager");
 
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 
 module.exports.data = {
 	name: "remove-coin",
-	description: "Trừ Sao từ user (Chỉ Owner)",
+	description: "Trừ Star từ user (Chỉ Owner)",
 	type: 1, // lệnh slash
 	options: [
 		{
 			name: "user",
-			description: "User cần trừ Sao",
+			description: "User cần trừ Star",
 			type: ApplicationCommandOptionType.User,
 			required: true,
 		},
 		{
 			name: "amount",
-			description: "Số lượng Sao cần trừ (1 - 1,000,000)",
+			description: "Số lượng Star cần trừ (1 - 1,000,000)",
 			type: ApplicationCommandOptionType.Integer,
 			required: true,
 			min_value: 1,
@@ -31,7 +31,7 @@ module.exports.data = {
 		},
 		{
 			name: "reason",
-			description: "Lý do trừ Sao (không bắt buộc)",
+			description: "Lý do trừ Star (không bắt buộc)",
 			type: ApplicationCommandOptionType.String,
 			required: false,
 			max_length: 100,
@@ -139,7 +139,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				} else {
 					const currentBalance = existingUser.coin || 0;
 					throw new Error(
-						`❌ **${targetUser.username}** không có đủ Sao để trừ! Số dư hiện tại: **${zigoldEmoji} ${currentBalance.toLocaleString()} Sao**`,
+						`❌ **${targetUser.username}** không có đủ Star để trừ! Số dư hiện tại: **${zigoldEmoji} ${currentBalance.toLocaleString()} Star**`,
 					);
 				}
 			}
@@ -219,12 +219,12 @@ module.exports.execute = async ({ interaction, lang }) => {
 		});
 
 		const errorEmbed = new EmbedBuilder()
-			.setTitle("❌ Lỗi trừ Sao")
+			.setTitle("❌ Lỗi trừ Star")
 			.setColor("#FF0000")
-			.setDescription(error.message || "Có lỗi xảy ra khi trừ Sao!")
+			.setDescription(error.message || "Có lỗi xảy ra khi trừ Star!")
 			.addFields([
 				{ name: "👤 Target User", value: `${targetUser.username} (${targetUser.id})`, inline: true },
-				{ name: "💸 Amount", value: `${zigoldEmoji} ${amount.toLocaleString()} Sao`, inline: true },
+				{ name: "💸 Amount", value: `${zigoldEmoji} ${amount.toLocaleString()} Star`, inline: true },
 				{ name: "⚡ Force Mode", value: force ? "Enabled" : "Disabled", inline: true },
 				{ name: "🔍 Reason", value: reason, inline: false },
 			])

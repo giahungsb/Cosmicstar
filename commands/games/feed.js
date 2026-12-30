@@ -4,12 +4,12 @@ const animals = require("../../data/animals.json");
 const { updateQuestProgress } = require("./quests.js");
 
 const FEED_COOLDOWN = 8 * 60 * 60 * 1000; // 8 hours
-const FEED_COST = 25; // Sao cost to feed pets
+const FEED_COST = 25; // Star cost to feed pets
 const HAPPINESS_GAIN = 20; // Happiness gained from feeding
 const XP_REWARD = 15; // XP reward for feeding
 
 const feedEmoji = "🍖"; // Feed emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const happinessEmoji = "💖"; // Happiness emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const petEmoji = "🐾"; // Pet emoji
@@ -54,9 +54,9 @@ module.exports.data = {
 			description: "Loại thức ăn",
 			required: false,
 			choices: [
-				{ name: "🥓 Thức ăn cơ bản (25 Sao)", value: "basic" },
-				{ name: "🥩 Thức ăn cao cấp (75 Sao)", value: "premium" },
-				{ name: "🦴 Thức ăn siêu cao cấp (150 Sao)", value: "deluxe" },
+				{ name: "🥓 Thức ăn cơ bản (25 Star)", value: "basic" },
+				{ name: "🥩 Thức ăn cao cấp (75 Star)", value: "premium" },
+				{ name: "🦴 Thức ăn siêu cao cấp (150 Star)", value: "deluxe" },
 			],
 		},
 	],
@@ -115,7 +115,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const food = FOOD_TYPES[foodType];
 
-		// Check if user has enough Sao
+		// Check if user has enough Star
 		if ((userDB.coin || 0) < food.cost) {
 			return await showInsufficientFunds(interaction, food.cost, userDB.coin);
 		}
@@ -254,14 +254,14 @@ async function showFeedCooldown(interaction, hoursLeft) {
 
 async function showInsufficientFunds(interaction, cost, currentCoin) {
 	const embed = new EmbedBuilder()
-		.setTitle(`${zigoldEmoji} Không đủ Sao`)
+		.setTitle(`${zigoldEmoji} Không đủ Star`)
 		.setColor("#FF6B6B")
 		.setDescription(
-			`💸 **Bạn không đủ Sao để mua thức ăn!**\n\n${zigoldEmoji} **Cần:** ${cost} Sao\n${zigoldEmoji} **Hiện có:** ${currentCoin} Sao\n${zigoldEmoji} **Thiếu:** ${cost - currentCoin} Sao\n\n🏹 Hãy đi săn thêm hoặc bán animals để kiếm Sao!`,
+			`💸 **Bạn không đủ Star để mua thức ăn!**\n\n${zigoldEmoji} **Cần:** ${cost} Star\n${zigoldEmoji} **Hiện có:** ${currentCoin} Star\n${zigoldEmoji} **Thiếu:** ${cost - currentCoin} Star\n\n🏹 Hãy đi săn thêm hoặc bán animals để kiếm Star!`,
 		)
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setFooter({
-			text: "Sử dụng /hunt hoặc /sell để kiếm Sao!",
+			text: "Sử dụng /hunt hoặc /sell để kiếm Star!",
 			iconURL: interaction.client.user.displayAvatarURL(),
 		})
 		.setTimestamp();
@@ -285,7 +285,7 @@ async function showFeedSuccess(interaction, food, animal, oldHappiness, newHappi
 
 	let description = `${sparkleEmoji} **Pet feeding thành công!**\n\n`;
 	description += `${randomMessage}\n\n`;
-	description += `${zigoldEmoji} **-${food.cost} Sao**\n`;
+	description += `${zigoldEmoji} **-${food.cost} Star**\n`;
 	description += `${happinessEmoji} **+${happinessGain} Happiness** (${oldHappiness} → ${newHappiness})\n`;
 	description += `✨ **+${food.xp} XP**\n\n`;
 	description += `${happinessEmoji} **Happiness:** ${happinessBar} ${newHappiness}/100\n`;

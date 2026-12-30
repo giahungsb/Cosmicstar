@@ -32,7 +32,7 @@ function shopEmbed(interaction, userDB) {
 		.setTitle("🛍️ Cửa hàng Cosmicstar")
 		.setColor("#FFD166")
 		.setDescription(
-			`Bạn đang có **${fmt(userDB?.coin || 0)} Sao** ✨ và **${fmt(userDB?.starShards || 0)} mảnh Tinh Tú** 💠\n` +
+			`Bạn đang có **${fmt(userDB?.coin || 0)} Star** ✨ và **${fmt(userDB?.starShards || 0)} mảnh Tinh Tú** 💠\n` +
 				"Toàn đồ trang trí để khoe cá tính — không cộng sức mạnh hay tỉ lệ săn.\n" +
 				"Mua bằng menu bên dưới hoặc gõ `cs shop mua <mã>` (vd `cs shop mua tho-san-sao-bang`).\n" +
 				"Mảnh Tinh Tú đổi từ thú thừa bằng `cs doithu`.",
@@ -73,7 +73,7 @@ function buyResultEmbed(interaction, result) {
 		const messages = {
 			not_found: "Không thấy món này trong cửa hàng. Gõ `cs shop` xem danh sách mã nha!",
 			already_owned: `Bạn đã có **${result.item?.name}** rồi, không cần mua lại đâu! Đeo/tháo bằng \`cs tui\` nha.`,
-			insufficient_coin: `Chưa đủ Sao cho **${result.item?.name}**: cần **${fmt(result.need)} Sao**, bạn có **${fmt(result.have)} Sao**. Săn thú/bán thú/điểm danh thêm nè!`,
+			insufficient_coin: `Chưa đủ Star cho **${result.item?.name}**: cần **${fmt(result.need)} Star**, bạn có **${fmt(result.have)} Star**. Săn thú/bán thú/điểm danh thêm nè!`,
 			insufficient_shards: `Chưa đủ mảnh Tinh Tú cho **${result.item?.name}**: cần **${fmt(result.need)} mảnh**, bạn có **${fmt(result.have)} mảnh**. Đổi thú thừa bằng \`cs doithu\` nha!`,
 		};
 		return new EmbedBuilder()
@@ -90,7 +90,7 @@ function buyResultEmbed(interaction, result) {
 		.setTitle(`${item.icon} Đã mua ${item.name}!`)
 		.setColor(item.hex || "#2ECC71")
 		.setDescription(
-			`${item.desc}\n\nĐã trừ **${priceLabel(item)}** · còn **${fmt(user.coin || 0)} Sao** ✨ và **${fmt(user.starShards || 0)} mảnh** 💠${autoEquip}${ringNote}`,
+			`${item.desc}\n\nĐã trừ **${priceLabel(item)}** · còn **${fmt(user.coin || 0)} Star** ✨ và **${fmt(user.starShards || 0)} mảnh** 💠${autoEquip}${ringNote}`,
 		)
 		.setFooter(footer(interaction))
 		.setTimestamp();
@@ -131,7 +131,7 @@ function tuiEmbed(interaction, userDB, userName) {
 		.setTitle(`🎒 Túi đồ của ${userName}`)
 		.setColor(userDB?.equippedColor && /^#[0-9a-fA-F]{6}$/.test(userDB.equippedColor) ? userDB.equippedColor : "#4ECDC4")
 		.setDescription(
-			`${equippedSummary}\n💠 Mảnh Tinh Tú: **${fmt(userDB?.starShards || 0)}** · ✨ Sao: **${fmt(userDB?.coin || 0)}**\n\n` +
+			`${equippedSummary}\n💠 Mảnh Tinh Tú: **${fmt(userDB?.starShards || 0)}** · ✨ Star: **${fmt(userDB?.coin || 0)}**\n\n` +
 				"Đeo bằng menu bên dưới hoặc `cs tui deo <mã>` · tháo bằng `cs tui thao danhhieu|mau|khung`.",
 		)
 		.addFields(
@@ -188,14 +188,14 @@ function exchangeHelpEmbed(interaction, userDB) {
 		.setTitle("💠 Đổi thú thừa lấy mảnh Tinh Tú")
 		.setColor("#00FFC6")
 		.setDescription(
-			`Bạn đang có **${fmt(userDB?.starShards || 0)} mảnh Tinh Tú** 💠 — dùng mua đồ độc quyền trong \`cs shop\`, không đổi ra Sao.\n\n` +
+			`Bạn đang có **${fmt(userDB?.starShards || 0)} mảnh Tinh Tú** 💠 — dùng mua đồ độc quyền trong \`cs shop\`, không đổi ra Star.\n\n` +
 				"**Cách đổi:**\n" +
 				"• Theo loài: `cs doithu meo 20` (tên loài + số con)\n" +
 				"• Theo bậc: `cs doithu common 50` hoặc `cs doithu thuong` (đổi hết bậc Thường)\n" +
 				"Thú shiny được giữ lại trước, chỉ trừ khi hết thú thường (sẽ hỏi xác nhận).\n\n" +
 				"**Tỉ lệ đổi:**\n" +
 				rateLines.join("\n") +
-				"\n\n💡 Bán thú lấy Sao vẫn lời hơn; đổi mảnh là để lấy đồ trang trí chỉ mua bằng mảnh.",
+				"\n\n💡 Bán thú lấy Star vẫn lời hơn; đổi mảnh là để lấy đồ trang trí chỉ mua bằng mảnh.",
 		)
 		.setFooter(footer(interaction))
 		.setTimestamp();

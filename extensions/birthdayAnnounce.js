@@ -97,7 +97,7 @@ async function runBirthdayCheck(client, DataBase, now = new Date()) {
 					.setColor("#FF9EC6")
 					.setDescription(
 						`Hôm nay là sinh nhật của <@${userId}> nè cả nhà ơi! 🎉\n` +
-							"Chúc bạn tuổi mới thật nhiều Sao, săn thú toàn hàng hiếm và luôn vui vẻ nha ✨",
+							"Chúc bạn tuổi mới thật nhiều Star, săn thú toàn hàng hiếm và luôn vui vẻ nha ✨",
 					)
 					.setThumbnail(member.user?.displayAvatarURL?.() || null)
 					.setTimestamp();
@@ -109,19 +109,8 @@ async function runBirthdayCheck(client, DataBase, now = new Date()) {
 				useHooks.get("logger")?.error?.("[Cosmicstar] Chúc sinh nhật lỗi:", error?.message || error);
 				continue;
 			}
-			if (config.roleId && !member.roles.cache.has(config.roleId)) {
-				try {
-					await member.roles.add(config.roleId, "Cosmicstar: sinh nhật hôm nay");
-					await DataBase.ZiData.create({
-						type: ROLE_TYPE,
-						key: `${guild.id}:${userId}`,
-						value: JSON.stringify({ guildId: guild.id, userId, roleId: config.roleId, dateKey: todayKey }),
-					});
-				} catch {
-					// Không tặng được role (thiếu quyền/vị trí) thì thôi,
-					// lời chúc đã gửi rồi.
-				}
-			}
+			// v3.4.0: không tự tặng role sinh nhật nữa (role mua bằng Star qua
+			// /muarole); removeExpiredBirthdayRoles vẫn gỡ role cũ còn sót.
 		}
 	}
 	return summary;

@@ -80,6 +80,13 @@ model ZiUser {
   promptHistory      String?
   CurrentAI          String?
   CurrentUser        String?
+  lastFortuneDay     String?
+  fortuneCount       Int?
+  lastQuizDay        String?
+  quizTotal          Int?
+  quizCorrect        Int?
+  lastWork           DateTime?
+  workCount          Int?
 
   @@index([userID])
   @@map("ziusers")

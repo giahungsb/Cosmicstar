@@ -1,7 +1,7 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 
-// Sao emoji
+// Star emoji
 const zigoldEmoji = "🪙";
 
 // Transaction model for audit logging - you could create a separate collection for this
@@ -30,7 +30,7 @@ class SaoTransactionLogger {
 	}
 }
 
-// Utility functions for Sao operations
+// Utility functions for Star operations
 class SaoManager {
 	static async validateUser(user) {
 		if (!user || user.bot) {
@@ -41,20 +41,20 @@ class SaoManager {
 
 	static async validateAmount(amount) {
 		if (!amount || amount <= 0 || amount > 1000000) {
-			throw new Error("❌ Số lượng Sao phải từ 1 đến 1,000,000!");
+			throw new Error("❌ Số lượng Star phải từ 1 đến 1,000,000!");
 		}
 		return true;
 	}
 
 	static async createSuccessEmbed(targetUser, amount, newBalance, level, adminUser) {
 		return new EmbedBuilder()
-			.setTitle(`${zigoldEmoji} Sao Added Successfully!`)
+			.setTitle(`${zigoldEmoji} Star Added Successfully!`)
 			.setColor("#00FF00")
-			.setDescription(`**${targetUser.username}** đã nhận được **${zigoldEmoji} ${amount.toLocaleString()} Sao**!`)
+			.setDescription(`**${targetUser.username}** đã nhận được **${zigoldEmoji} ${amount.toLocaleString()} Star**!`)
 			.addFields(
 				{ name: "👤 Target User", value: `${targetUser.username} (${targetUser.id})`, inline: true },
-				{ name: "💎 Amount Added", value: `${zigoldEmoji} ${amount.toLocaleString()} Sao`, inline: true },
-				{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Sao`, inline: true },
+				{ name: "💎 Amount Added", value: `${zigoldEmoji} ${amount.toLocaleString()} Star`, inline: true },
+				{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Star`, inline: true },
 				{ name: "📊 Level", value: `${level || 1}`, inline: true },
 				{ name: "🔒 Security", value: `Transaction logged`, inline: true },
 				{ name: "⏰ Time", value: `<t:${Math.floor(Date.now() / 1000)}:F>`, inline: true },
@@ -70,16 +70,16 @@ class SaoManager {
 	static async sendUserNotification(targetUser, amount, newBalance, level, clientUser) {
 		try {
 			const dmEmbed = new EmbedBuilder()
-				.setTitle(`🎉 You Received ${zigoldEmoji} Sao!`)
+				.setTitle(`🎉 You Received ${zigoldEmoji} Star!`)
 				.setColor("#FFD700")
-				.setDescription(`Bạn đã nhận được **${zigoldEmoji} ${amount.toLocaleString()} Sao** từ admin!`)
+				.setDescription(`Bạn đã nhận được **${zigoldEmoji} ${amount.toLocaleString()} Star** từ admin!`)
 				.addFields(
-					{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Sao`, inline: true },
+					{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Star`, inline: true },
 					{ name: "📊 Your Level", value: `${level || 1}`, inline: true },
 					{ name: "🔐 Secure Transaction", value: "Verified & Logged", inline: true },
 				)
 				.setThumbnail(clientUser.displayAvatarURL())
-				.setFooter({ text: "Cosmicstar • Secure Sao System" })
+				.setFooter({ text: "Cosmicstar • Secure Star System" })
 				.setTimestamp();
 
 			await targetUser.send({ embeds: [dmEmbed] });
@@ -107,7 +107,7 @@ class SaoManager {
 	static async validateSufficientFunds(balance, amount, username) {
 		if (balance < amount) {
 			throw new Error(
-				`❌ **${username}** chỉ có **${zigoldEmoji} ${balance.toLocaleString()} Sao**, không thể trừ **${zigoldEmoji} ${amount.toLocaleString()} Sao**!`,
+				`❌ **${username}** chỉ có **${zigoldEmoji} ${balance.toLocaleString()} Star**, không thể trừ **${zigoldEmoji} ${amount.toLocaleString()} Star**!`,
 			);
 		}
 		return true;
@@ -115,15 +115,15 @@ class SaoManager {
 
 	static async createSubtractSuccessEmbed(targetUser, amount, newBalance, previousBalance, level, adminUser) {
 		return new EmbedBuilder()
-			.setTitle(`💸 Sao Subtracted Successfully!`)
+			.setTitle(`💸 Star Subtracted Successfully!`)
 			.setColor("#FF6B6B")
-			.setDescription(`**${zigoldEmoji} ${amount.toLocaleString()} Sao** đã được trừ từ **${targetUser.username}**!`)
+			.setDescription(`**${zigoldEmoji} ${amount.toLocaleString()} Star** đã được trừ từ **${targetUser.username}**!`)
 			.addFields(
 				{ name: "👤 Target User", value: `${targetUser.username} (${targetUser.id})`, inline: true },
-				{ name: "💸 Amount Subtracted", value: `${zigoldEmoji} ${amount.toLocaleString()} Sao`, inline: true },
-				{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Sao`, inline: true },
+				{ name: "💸 Amount Subtracted", value: `${zigoldEmoji} ${amount.toLocaleString()} Star`, inline: true },
+				{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Star`, inline: true },
 				{ name: "📊 Level", value: `${level || 1}`, inline: true },
-				{ name: "🔄 Previous Balance", value: `${zigoldEmoji} ${previousBalance.toLocaleString()} Sao`, inline: true },
+				{ name: "🔄 Previous Balance", value: `${zigoldEmoji} ${previousBalance.toLocaleString()} Star`, inline: true },
 				{ name: "🔒 Security", value: `Transaction verified & logged`, inline: true },
 				{ name: "⏰ Time", value: `<t:${Math.floor(Date.now() / 1000)}:F>`, inline: true },
 			)
@@ -138,17 +138,17 @@ class SaoManager {
 	static async sendSubtractUserNotification(targetUser, amount, newBalance, level, clientUser) {
 		try {
 			const dmEmbed = new EmbedBuilder()
-				.setTitle(`💸 ${zigoldEmoji} Sao Deducted`)
+				.setTitle(`💸 ${zigoldEmoji} Star Deducted`)
 				.setColor("#FFA500")
-				.setDescription(`**${zigoldEmoji} ${amount.toLocaleString()} Sao** đã được trừ từ tài khoản của bạn.`)
+				.setDescription(`**${zigoldEmoji} ${amount.toLocaleString()} Star** đã được trừ từ tài khoản của bạn.`)
 				.addFields(
-					{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Sao`, inline: true },
+					{ name: "💰 New Balance", value: `${zigoldEmoji} ${newBalance.toLocaleString()} Star`, inline: true },
 					{ name: "📊 Your Level", value: `${level || 1}`, inline: true },
 					{ name: "🔐 Secure Transaction", value: "Verified & Logged", inline: true },
 					{ name: "📞 Support", value: "Contact admin if you have questions", inline: false },
 				)
 				.setThumbnail(clientUser.displayAvatarURL())
-				.setFooter({ text: "Cosmicstar • Secure Sao System" })
+				.setFooter({ text: "Cosmicstar • Secure Star System" })
 				.setTimestamp();
 
 			await targetUser.send({ embeds: [dmEmbed] });

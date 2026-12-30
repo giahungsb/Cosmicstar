@@ -5,7 +5,7 @@ const animals = require("../data/animals.json");
 const RARITY_ORDER = ["common", "uncommon", "rare", "epic", "legendary", "mythical"];
 
 // Icon + số sao hiển thị + điểm Tinh Tú trọn đời cho mỗi lần bắt được.
-// Điểm Tinh Tú chỉ để sưu tập/khoe, không quy đổi ra Sao nên không đụng kinh tế.
+// Điểm Tinh Tú chỉ để sưu tập/khoe, không quy đổi ra Star nên không đụng kinh tế.
 const RARITY_META = {
 	common: { icon: "⚪", stars: 1, points: 1 },
 	uncommon: { icon: "🟢", stars: 2, points: 5 },

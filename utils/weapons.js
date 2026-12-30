@@ -1,5 +1,5 @@
 // Cosmicstar v3.0 đợt 4: vũ khí battle tự sáng tác, chỉ mở từ hộp quà
-// hoặc đổi mảnh — cố ý không bán bằng Sao để tránh pay-to-win.
+// hoặc đổi mảnh — cố ý không bán bằng Star để tránh pay-to-win.
 // Trần cộng sức mạnh +6% (bậc 2/4/6%): với phí battle 150, thưởng thắng
 // giữ nguyên (tối đa 225, thua hoàn 30) và đối thủ ghép xứng tầm sức đội
 // (xem utils/battleTeam.js), EV battle ở trần vũ khí ≈ 142,5 < 150.

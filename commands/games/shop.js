@@ -4,11 +4,11 @@ const { ensureUser, buyItem } = require("../../utils/shopCore.js");
 const { shopEmbed, shopSelectRow, buyResultEmbed } = require("../../utils/dot2Ui.js");
 
 // Cosmicstar v3.0 đợt 2: cửa hàng trang trí — danh hiệu, màu, khung,
-// huy hiệu thú Việt, nhẫn kết duyên; mua bằng Sao hoặc mảnh Tinh Tú.
+// huy hiệu thú Việt, nhẫn kết duyên; mua bằng Star hoặc mảnh Tinh Tú.
 module.exports.data = {
 	name: "shop",
 	alias: ["cuahang"],
-	description: "Cửa hàng trang trí: danh hiệu, màu, khung, huy hiệu, nhẫn (mua bằng Sao/mảnh Tinh Tú)",
+	description: "Cửa hàng trang trí: danh hiệu, màu, khung, huy hiệu, nhẫn (mua bằng Star/mảnh Tinh Tú)",
 	type: 1,
 	options: [
 		{

@@ -3,14 +3,14 @@ const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
 const cookieEmoji = "🍪"; // Biểu tượng cookie
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const heartEmoji = "💖"; // Biểu tượng trái tim
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const giftEmoji = "🎁"; // Biểu tượng quà tặng
 const starEmoji = "⭐"; // Biểu tượng ngôi sao
 
-const COOKIE_COOLDOWN = 5 * 60 * 1000; // Cosmicstar: 5 phút (bản gốc 10 giây = farm ~1800 Sao/giờ)
-const COOKIE_ZIGOLD_REWARD = 5; // Phần thưởng Sao cho việc tặng cookie
+const COOKIE_COOLDOWN = 5 * 60 * 1000; // Cosmicstar: 5 phút (bản gốc 10 giây = farm ~1800 Star/giờ)
+const COOKIE_ZIGOLD_REWARD = 5; // Phần thưởng Star cho việc tặng cookie
 const COOKIE_XP_REWARD = 2; // Phần thưởng XP cho việc tặng cookie
 const SPECIAL_COOKIE_CHANCE = 0.05; // 5% cơ hội cho cookie đặc biệt
 
@@ -154,7 +154,7 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 	// Đảm bảo hồ sơ người tặng tồn tại TRƯỚC (upsert theo userID thuần).
 	// Không upsert ở bước claim cooldown bên dưới: khi đang cooldown,
 	// điều kiện lastCookie không khớp nên upsert sẽ tạo document trùng
-	// cùng userID và cộng Sao/cookie vào hồ sơ trùng đó.
+	// cùng userID và cộng Star/cookie vào hồ sơ trùng đó.
 	await DataBase.ZiUser.findOneAndUpdate(
 		{ userID: userId },
 		{
@@ -251,7 +251,7 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 		.addFields(
 			{
 				name: `${giftEmoji} Giver Rewards`,
-				value: `${zigoldEmoji} **+${zigoldBonus}** Sao\n${starEmoji} **+${xpBonus}** XP`,
+				value: `${zigoldEmoji} **+${zigoldBonus}** Star\n${starEmoji} **+${xpBonus}** XP`,
 				inline: true,
 			},
 			{
@@ -377,7 +377,7 @@ async function showCookieStats(interaction, DataBase) {
 	if (cookiesGiven === 0) {
 		statsEmbed.addFields({
 			name: `${sparkleEmoji} Tip`,
-			value: `Hãy tặng cookie đầu tiên cho ai đó để nhận ${zigoldEmoji} Sao và ${starEmoji} XP!`,
+			value: `Hãy tặng cookie đầu tiên cho ai đó để nhận ${zigoldEmoji} Star và ${starEmoji} XP!`,
 			inline: false,
 		});
 	} else if (cookiesGiven < 5) {

@@ -35,7 +35,7 @@ function buildChecklist(userDB, unclaimedAnnouncements = [], now = new Date()) {
 	const dailyWait = lastDaily ? DAILY_COOLDOWN_MS - (now.getTime() - lastDaily) : 0;
 	items.push({
 		key: "daily",
-		label: "✨ Điểm danh nhận Sao",
+		label: "✨ Điểm danh nhận Star",
 		done: dailyWait > 0,
 		detail:
 			dailyWait > 0 ?
@@ -84,7 +84,7 @@ function buildChecklist(userDB, unclaimedAnnouncements = [], now = new Date()) {
 		key: "hunt",
 		label: "🏹 Săn thú hôm nay",
 		done: huntedToday,
-		detail: huntedToday ? "đã ghé vườn sao hôm nay rồi" : "chưa săn lần nào hôm nay (200 Sao/lần)",
+		detail: huntedToday ? "đã ghé vườn sao hôm nay rồi" : "chưa săn lần nào hôm nay (200 Star/lần)",
 	});
 
 	// 7. Quà sự kiện chưa nhận

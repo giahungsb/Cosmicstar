@@ -66,10 +66,10 @@ function average(values) {
 	return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : 0;
 }
 
-// Kỳ vọng chênh lệch Sao/hunt khi sự kiện bật: thú mùa thay một phần
+// Kỳ vọng chênh lệch Star/hunt khi sự kiện bật: thú mùa thay một phần
 // kết quả Thường (replaceCommonChance trong số lần ra Thường), nên
 // delta = P(common) * q * (giá thú mùa TB + lì xì TB - giá Thường TB).
-// Với config hiện tại: 0,499*0,08*(12+10-22,41) ≈ -0,02 Sao/hunt —
+// Với config hiện tại: 0,499*0,08*(12+10-22,41) ≈ -0,02 Star/hunt —
 // lì xì được bù gần hết bởi giá bán thú mùa thấp, không phá EV hunt.
 function expectedSeasonalDelta(event, commonChance, commonAverageValue) {
 	if (!event) return 0;

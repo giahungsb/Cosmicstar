@@ -4,7 +4,7 @@ const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
 
 const sellEmoji = "💰"; // Sell emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const gemEmoji = "💎"; // Gem emoji
 const starEmoji = "⭐"; // Star emoji
@@ -77,7 +77,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			});
 		}
 
-		// Apply XP bonus through ZiRank (10% of Sao earned as XP)
+		// Apply XP bonus through ZiRank (10% of Star earned as XP)
 		const xpReward = Math.floor(saleResult.totalValue * 0.1);
 		try {
 			await ZiRank.execute({
@@ -99,7 +99,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.addFields(
 				{
 					name: `${sellEmoji} Total Sale`,
-					value: `🦁 **${saleResult.totalAnimals.toLocaleString()}** animals sold\n${zigoldEmoji} **+${saleResult.totalValue.toLocaleString()}** Sao earned`,
+					value: `🦁 **${saleResult.totalAnimals.toLocaleString()}** animals sold\n${zigoldEmoji} **+${saleResult.totalValue.toLocaleString()}** Star earned`,
 					inline: true,
 				},
 				{
@@ -109,7 +109,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				},
 				{
 					name: `${sparkleEmoji} New Balance`,
-					value: `${zigoldEmoji} **${saleResult.newBalance.toLocaleString()}** Sao`,
+					value: `${zigoldEmoji} **${saleResult.newBalance.toLocaleString()}** Star`,
 					inline: true,
 				},
 			)
@@ -123,7 +123,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		if (saleResult.totalValue >= 50000) {
 			successEmbed.addFields({
 				name: `${gemEmoji} ACHIEVEMENT UNLOCKED!`,
-				value: `**💎 BIG SPENDER!** - Sold collection worth 50k+ Sao!`,
+				value: `**💎 BIG SPENDER!** - Sold collection worth 50k+ Star!`,
 				inline: false,
 			});
 		} else if (saleResult.totalValue >= 10000) {

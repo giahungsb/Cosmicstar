@@ -3,7 +3,7 @@ const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
 
 const giveEmoji = "🎁"; // Give emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const heartEmoji = "💖"; // Heart emoji
 const arrowEmoji = "➡️"; // Arrow emoji
@@ -298,7 +298,7 @@ async function showGiveSuccess(interaction, giverUser, receiverUser, animalInfo,
 	description += `${animalInfo.emoji} **Animal:** ${animalInfo.displayName || animalInfo.name}\n`;
 	description += `${rarityEmojis[animalInfo.rarity]} **Rarity:** ${animalInfo.rarity}\n`;
 	description += `📊 **Số lượng:** ${amount}\n`;
-	description += `💰 **Tổng giá trị:** ${totalValue.toLocaleString()} Sao\n\n`;
+	description += `💰 **Tổng giá trị:** ${totalValue.toLocaleString()} Star\n\n`;
 	description += `📈 **Số dư mới:**\n`;
 	description += `• ${giverUser?.username || "Giver"}: ${giverNewCount}\n`;
 	description += `• ${receiverUser?.username || "Receiver"}: ${receiverNewCount}\n\n`;

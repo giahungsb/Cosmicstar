@@ -1,7 +1,7 @@
 // Cosmicstar v3.0 đợt 3: trao đổi hai chiều giữa hai người chơi (nguyên bản).
 // Phiên trade nằm trong bộ nhớ tiến trình (bot khởi động lại thì phiên
 // đang mở tự hủy, không ai mất gì vì chưa chốt). Mỗi bên đặt thú thường
-// (shiny KHÔNG chuyển) và/hoặc Sao lên bàn; đổi bàn thì xác nhận của cả
+// (shiny KHÔNG chuyển) và/hoặc Star lên bàn; đổi bàn thì xác nhận của cả
 // hai bị reset; cả hai cùng xác nhận mới chốt; hết hạn 5 phút; hủy bất cứ
 // lúc nào; một người chỉ ở trong một phiên tại một thời gian.
 //
@@ -9,14 +9,14 @@
 // 1. Trạng thái phiên chuyển open -> executing ngay khi đủ 2 xác nhận,
 //    bấm xác nhận đôi/lặp chỉ nhận "đang chốt/đã xong", không chạy lại.
 // 2. Mutex theo cặp userID (cùng khóa với kết duyên) quanh bước chốt.
-// 3. Kiểm tra lại số thú thường (count - shinyCount) và Sao tại thời điểm
+// 3. Kiểm tra lại số thú thường (count - shinyCount) và Star tại thời điểm
 //    chốt, không tin số liệu lúc đặt bàn.
 // 4. Trừ từng phía bằng MỘT update có điều kiện (coin $gte, từng loài
 //    count $gte số lượng + shinyCount lúc kiểm tra — nếu thú thường vừa
 //    bị bán/tặng/đổi ở nơi khác, count tụt dưới ngưỡng và bước trừ bị
 //    chặn thay vì ăn vào shiny). Cộng phía nhận ngay sau bước trừ.
 // 5. Lỗi/thiếu ở bất kỳ bước nào thì hoàn ngược các bước đã làm theo
-//    thứ tự đảo, giữ nguyên tổng thú/Sao của hệ thống.
+//    thứ tự đảo, giữ nguyên tổng thú/Star của hệ thống.
 const crypto = require("node:crypto");
 const { findSpecies, speciesOwnership } = require("./speciesInfo.js");
 const { speciesFromKey, speciesKeyOf } = require("./companionCore.js");
@@ -168,7 +168,7 @@ function addAnimal(sessionId, userId, speciesQuery, qty, userDB = null, now = Da
 	return { ok: true, session, species: found, speciesKey, qty: nextQty };
 }
 
-// Đặt số Sao trên bàn của mình (ghi đè số cũ; 0 = rút Sao khỏi bàn).
+// Đặt số Star trên bàn của mình (ghi đè số cũ; 0 = rút Star khỏi bàn).
 function setCoin(sessionId, userId, amount, userDB = null, now = Date.now()) {
 	const check = participantCheck(getSession(sessionId, now), userId, now);
 	if (!check.ok) return check;
@@ -193,7 +193,7 @@ function cancelSession(sessionId, userId, now = Date.now()) {
 	return { ok: true, session, cancelledBy: String(userId) };
 }
 
-// Kiểm tra một phía tại thời điểm chốt: đủ Sao + đủ thú thường từng loài.
+// Kiểm tra một phía tại thời điểm chốt: đủ Star + đủ thú thường từng loài.
 function validateOffer(userDB, offer) {
 	if (offer.coin > (userDB?.coin || 0)) {
 		return { ok: false, reason: "insufficient_coin", need: offer.coin, have: userDB?.coin || 0 };
@@ -272,7 +272,7 @@ async function transferSide(DataBase, giverId, receiverId, offer, giverDB) {
 
 // Hoàn ngược một bước đã chuyển xong (dùng khi phía còn lại thất bại).
 // Cộng/trừ không điều kiện để giữ nguyên tổng của hệ thống kể cả khi
-// người nhận vừa tiêu mất phần Sao vừa nhận (số dư có thể âm = nợ).
+// người nhận vừa tiêu mất phần Star vừa nhận (số dư có thể âm = nợ).
 async function reverseTransfer(DataBase, transfer) {
 	const { giverId, receiverId, offer } = transfer;
 	const animalEntries = Object.entries(offer.animals).filter(([, qty]) => qty > 0);
@@ -330,7 +330,7 @@ async function executeTrade(DataBase, session) {
 }
 
 // Bấm xác nhận. Đủ hai phía thì chốt luôn trong lần gọi này.
-// Kết quả chốt thất bại vì thiếu thú/Sao: phiên mở lại, xác nhận reset,
+// Kết quả chốt thất bại vì thiếu thú/Star: phiên mở lại, xác nhận reset,
 // hai bên sửa bàn hoặc hủy — không ai mất gì.
 async function confirmTrade(DataBase, sessionId, userId, now = Date.now()) {
 	const check = participantCheck(getSession(sessionId, now), userId, now);

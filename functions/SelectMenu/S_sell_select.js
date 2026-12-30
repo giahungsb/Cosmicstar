@@ -4,7 +4,7 @@ const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
 
 const sellEmoji = "💰"; // Sell emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const gemEmoji = "💎"; // Gem emoji
 const warningEmoji = "⚠️"; // Warning emoji
@@ -135,7 +135,7 @@ async function confirmSellAll(interaction, userDB, DataBase, ZiRank) {
 		.setColor("#FF9800")
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setDescription(
-			`**⚠️ CẢNH BÁO: BẠN SẮP BÁN TẤT CẢ ANIMALS!**\n\n${sparkleEmoji} **Tổng quan:**\n🦁 **Animals:** ${totalAnimals.toLocaleString()}\n${zigoldEmoji} **Sao nhận được:** ${totalValue.toLocaleString()}\n${gemEmoji} **XP Bonus:** +${Math.floor(totalValue * 0.1)}`,
+			`**⚠️ CẢNH BÁO: BẠN SẮP BÁN TẤT CẢ ANIMALS!**\n\n${sparkleEmoji} **Tổng quan:**\n🦁 **Animals:** ${totalAnimals.toLocaleString()}\n${zigoldEmoji} **Star nhận được:** ${totalValue.toLocaleString()}\n${gemEmoji} **XP Bonus:** +${Math.floor(totalValue * 0.1)}`,
 		);
 
 	// Add rarity breakdown
@@ -243,7 +243,7 @@ async function confirmSellRarity(interaction, userDB, rarity, DataBase, ZiRank) 
 		.setColor("#FF9800")
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setDescription(
-			`**Bạn sắp bán tất cả animals ${rarity}!**\n\n🦁 **Animals:** ${totalAnimals}\n${zigoldEmoji} **Sao nhận được:** ${totalValue.toLocaleString()}\n${gemEmoji} **XP Bonus:** +${Math.floor(totalValue * 0.1)}`,
+			`**Bạn sắp bán tất cả animals ${rarity}!**\n\n🦁 **Animals:** ${totalAnimals}\n${zigoldEmoji} **Star nhận được:** ${totalValue.toLocaleString()}\n${gemEmoji} **XP Bonus:** +${Math.floor(totalValue * 0.1)}`,
 		);
 
 	// Add animals details (if not too many)

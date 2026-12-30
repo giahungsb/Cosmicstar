@@ -29,7 +29,7 @@ module.exports.execute = async () => {
 				if (result?.ok && result.winnerID) {
 					useHooks
 						.get("logger")
-						?.info?.(`[Cosmicstar] Xổ số kỳ ${result.date}: ${result.winnerID} trúng ${result.prize} Sao (quỹ ${result.state?.pot} Sao).`);
+						?.info?.(`[Cosmicstar] Xổ số kỳ ${result.date}: ${result.winnerID} trúng ${result.prize} Star (quỹ ${result.state?.pot} Star).`);
 				}
 			}
 		} catch (error) {

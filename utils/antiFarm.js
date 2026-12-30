@@ -50,6 +50,10 @@ const GAME_COMMANDS = new Set([
 	"homnay",
 	"ketduyen",
 	"thucung",
+	"rutque",
+	"dovui",
+	"dilam",
+	"muarole",
 ]);
 
 // Nút/menu game tính như một lệnh game (bấm săn tiếp là đường farm chính).
@@ -79,6 +83,9 @@ const GAME_COMPONENTS = new Set([
 	"S_shop_buy",
 	"B_companion",
 	"B_marry",
+	"B_dovui",
+	"B_dilam",
+	"B_muarole",
 ]);
 
 // Handler captcha không bao giờ bị chặn/đếm.

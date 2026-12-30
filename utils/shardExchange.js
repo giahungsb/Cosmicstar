@@ -1,20 +1,20 @@
 // Cosmicstar v3.0 đợt 2: đổi thú thừa lấy mảnh Tinh Tú (`cs doithu`).
-// Mảnh chỉ mua đồ trang trí trong shop, KHÔNG đổi ngược ra Sao.
+// Mảnh chỉ mua đồ trang trí trong shop, KHÔNG đổi ngược ra Star.
 //
 // Cân bằng (giá bán thú trong data/animals.json so với tỉ lệ đổi):
 //   bậc        giá bán/con     tỉ lệ đổi          mảnh/con
-//   Thường     15–35 Sao       1 mảnh / 10 con    0,1
-//   Khá hiếm   65–110 Sao      1 mảnh / 4 con     0,25
-//   Hiếm       260–325 Sao     1 mảnh / con       1
-//   Sử thi     810–1.080 Sao   3 mảnh / con       3
+//   Thường     15–35 Star       1 mảnh / 10 con    0,1
+//   Khá hiếm   65–110 Star      1 mảnh / 4 con     0,25
+//   Hiếm       260–325 Star     1 mảnh / con       1
+//   Sử thi     810–1.080 Star   3 mảnh / con       3
 //   Huyền thoại 2.650–3.710    10 mảnh / con      10
-//   Thần thoại 12.000 Sao      40 mảnh / con      40
-// Món mua bằng mảnh trong shop (40–80 mảnh) tương đương món Sao cùng loại
-// khoảng 1.500–50.000 Sao, tức 1 mảnh "đáng" chừng 40–600 Sao tùy món —
-// ở mọi bậc, đổi thú đều kém hơn bán lấy Sao (vd 10 thú Thường bán được
-// 150–350 Sao, đổi chỉ được 1 mảnh; 1 Thần thoại bán 12.000 Sao, đổi
-// 40 mảnh mua được món màu 40 mảnh ~ món Sao 1.500–8.000). Đổi thú là
-// đường lấy đồ độc quyền bằng mảnh, không phải đường kiếm Sao.
+//   Thần thoại 12.000 Star      40 mảnh / con      40
+// Món mua bằng mảnh trong shop (40–80 mảnh) tương đương món Star cùng loại
+// khoảng 1.500–50.000 Star, tức 1 mảnh "đáng" chừng 40–600 Star tùy món —
+// ở mọi bậc, đổi thú đều kém hơn bán lấy Star (vd 10 thú Thường bán được
+// 150–350 Star, đổi chỉ được 1 mảnh; 1 Thần thoại bán 12.000 Star, đổi
+// 40 mảnh mua được món màu 40 mảnh ~ món Star 1.500–8.000). Đổi thú là
+// đường lấy đồ độc quyền bằng mảnh, không phải đường kiếm Star.
 const animals = require("../data/animals.json");
 const { RARITY_ORDER, rarityMeta } = require("./gameEmbed.js");
 const { findSpecies, normalizeName } = require("./speciesInfo.js");

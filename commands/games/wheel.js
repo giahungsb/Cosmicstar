@@ -3,7 +3,7 @@ const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests");
 
 const maxBet = 250000;
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const wheelEmoji = "🎡"; // Biểu tượng bánh xe
 const fireEmoji = "🔥"; // Biểu tượng lửa
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
@@ -23,12 +23,12 @@ const wheelSegments = [
 
 module.exports.data = {
 	name: "wheel",
-	description: "Quay bánh xe may mắn để nhân đôi Sao của bạn!",
+	description: "Quay bánh xe may mắn để nhân đôi Star của bạn!",
 	type: 1,
 	options: [
 		{
 			name: "bet",
-			description: "Số Sao muốn cược (mặc định: 100)",
+			description: "Số Star muốn cược (mặc định: 100)",
 			type: 4,
 			required: false,
 			min_value: 1,
@@ -158,7 +158,7 @@ async function showSpinningAnimation(interaction, userName, bet) {
 			.setTitle(`${wheelEmoji} Wheel of Fortune`)
 			.setColor("#FFD700")
 			.setDescription(
-				`${sparkleEmoji} **${userName}** đang quay bánh xe...\n\n💰 **Cược:** ${bet.toLocaleString()} Sao\n\n${animations[i]}`,
+				`${sparkleEmoji} **${userName}** đang quay bánh xe...\n\n💰 **Cược:** ${bet.toLocaleString()} Star\n\n${animations[i]}`,
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 			.setFooter({
@@ -185,18 +185,18 @@ async function showWheelResult(interaction, segment, bet, winAmount, netGain) {
 
 	if (segment.multiplier === 0) {
 		description += `💸 **Mất tất cả!** \n`;
-		description += `📉 **Mất:** ${bet.toLocaleString()} Sao`;
+		description += `📉 **Mất:** ${bet.toLocaleString()} Star`;
 	} else if (segment.multiplier < 1) {
 		description += `😢 **Mất một nửa!** \n`;
-		description += `💰 **Nhận về:** ${winAmount.toLocaleString()} Sao\n`;
-		description += `📉 **Mất:** ${Math.abs(netGain).toLocaleString()} Sao`;
+		description += `💰 **Nhận về:** ${winAmount.toLocaleString()} Star\n`;
+		description += `📉 **Mất:** ${Math.abs(netGain).toLocaleString()} Star`;
 	} else if (segment.multiplier === 1) {
 		description += `🤝 **Hòa!** \n`;
-		description += `💰 **Nhận lại:** ${winAmount.toLocaleString()} Sao`;
+		description += `💰 **Nhận lại:** ${winAmount.toLocaleString()} Star`;
 	} else {
 		description += `${trophyEmoji} **THẮNG!** ${isBigWin ? fireEmoji : ""}\n`;
-		description += `💰 **Tiền thắng:** ${winAmount.toLocaleString()} Sao\n`;
-		description += `📈 **Lợi nhuận:** +${netGain.toLocaleString()} Sao`;
+		description += `💰 **Tiền thắng:** ${winAmount.toLocaleString()} Star\n`;
+		description += `📈 **Lợi nhuận:** +${netGain.toLocaleString()} Star`;
 	}
 
 	const embedColor =
@@ -248,10 +248,10 @@ async function showUserNotFoundError(interaction) {
 
 async function showInsufficientFundsError(interaction, currentBalance, betAmount) {
 	const embed = new EmbedBuilder()
-		.setTitle("❌ Không đủ Sao")
+		.setTitle("❌ Không đủ Star")
 		.setColor("#FF4757")
 		.setDescription(
-			`💸 **Bạn không có đủ Sao để cược!**\n\n💰 **Số dư hiện tại:** ${currentBalance.toLocaleString()} Sao\n🎯 **Số tiền cược:** ${betAmount.toLocaleString()} Sao\n🔍 **Thiếu:** ${(betAmount - currentBalance).toLocaleString()} Sao\n\n💡 Hãy đi săn bắn hoặc chơi các trò khác để kiếm thêm Sao!`,
+			`💸 **Bạn không có đủ Star để cược!**\n\n💰 **Số dư hiện tại:** ${currentBalance.toLocaleString()} Star\n🎯 **Số tiền cược:** ${betAmount.toLocaleString()} Star\n🔍 **Thiếu:** ${(betAmount - currentBalance).toLocaleString()} Star\n\n💡 Hãy đi săn bắn hoặc chơi các trò khác để kiếm thêm Star!`,
 		);
 	await interaction.reply({ embeds: [embed], ephemeral: true });
 }

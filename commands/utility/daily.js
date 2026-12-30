@@ -6,12 +6,12 @@ const { progressBar, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 const { waitText } = require("../../utils/todayChecklist.js");
 
 // Cosmicstar v3.0: điểm danh hằng ngày + chuỗi ngày liên tục.
-// Thưởng gốc 500 + level*50, chuỗi cộng +10 Sao/ngày (trần +200),
+// Thưởng gốc 500 + level*50, chuỗi cộng +10 Star/ngày (trần +200),
 // mốc 7 ngày tặng 1 hộp quà, mốc 30 ngày tặng danh hiệu (1 lần trọn đời).
 module.exports.data = {
 	name: "daily",
 	alias: ["diemdanh"],
-	description: "Điểm danh nhận Sao hằng ngày, giữ chuỗi để nhận thêm thưởng",
+	description: "Điểm danh nhận Star hằng ngày, giữ chuỗi để nhận thêm thưởng",
 	type: 1,
 	options: [],
 	integration_types: [0, 1],
@@ -19,7 +19,7 @@ module.exports.data = {
 	dm_permission: true,
 	nsfw: false,
 	// v3.3.0: dispatcher defer ephemeral ngay từ đầu, thông báo
-	// điểm danh (số dư Sao...) không hiện công khai trong kênh.
+	// điểm danh (số dư Star...) không hiện công khai trong kênh.
 	ephemeral: true,
 	cooldown: 0,
 };
@@ -52,7 +52,7 @@ module.exports.execute = async ({ interaction }) => {
 			.setTitle("⏰ Đã điểm danh rồi")
 			.setColor("#FFA500")
 			.setDescription(
-				`**${userName}** đã nhận Sao điểm danh rồi nè.\nQuay lại sau **${waitText(waitMs)}** nữa nha!` +
+				`**${userName}** đã nhận Star điểm danh rồi nè.\nQuay lại sau **${waitText(waitMs)}** nữa nha!` +
 					(streak ? `\n\n🔥 Chuỗi hiện tại: **${fmt(streak)} ngày** — nhớ quay lại trong 48 giờ để giữ chuỗi.` : ""),
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
@@ -77,20 +77,20 @@ module.exports.execute = async ({ interaction }) => {
 		.setTitle("✨ Điểm danh thành công!")
 		.setColor("#FFD166")
 		.setDescription(
-			`**${userName}** đã nhận Sao điểm danh hôm nay.` + (milestoneLines.length ? `\n\n${milestoneLines.join("\n")}` : ""),
+			`**${userName}** đã nhận Star điểm danh hôm nay.` + (milestoneLines.length ? `\n\n${milestoneLines.join("\n")}` : ""),
 		)
 		.addFields(
 			{
-				name: "💰 Sao nhận được",
+				name: "💰 Star nhận được",
 				value:
-					`**+${fmt(result.totalReward)} Sao**\n` +
+					`**+${fmt(result.totalReward)} Star**\n` +
 					`• Gốc: ${fmt(result.baseReward)} + cấp độ ${fmt(result.levelBonus)}\n` +
 					`• Chuỗi ${fmt(result.streak)} ngày: +${fmt(result.streakBonus)}${result.streakBonus >= STREAK_BONUS_CAP ? " (đã chạm trần)" : ""}` +
-					(result.partnerBonus ? `\n• 💞 Kết duyên: +${fmt(result.partnerBonus)} Sao` : ""),
+					(result.partnerBonus ? `\n• 💞 Kết duyên: +${fmt(result.partnerBonus)} Star` : ""),
 				inline: true,
 			},
 			{ name: "⭐ XP", value: `+${fmt(result.xp)} XP`, inline: true },
-			{ name: "🏦 Số dư mới", value: `${fmt(result.user.coin)} Sao`, inline: true },
+			{ name: "🏦 Số dư mới", value: `${fmt(result.user.coin)} Star`, inline: true },
 			{
 				name: `🔥 Chuỗi điểm danh: ${fmt(result.streak)} ngày (kỷ lục ${fmt(result.bestDailyStreak)})`,
 				value: progressLine,

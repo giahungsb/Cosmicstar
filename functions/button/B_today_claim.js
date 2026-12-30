@@ -34,12 +34,12 @@ module.exports.execute = async ({ interaction }) => {
 
 	const ann = result.announcement;
 	const giftLines = [];
-	if (ann.giftCoin > 0) giftLines.push(`✨ +${fmt(ann.giftCoin)} Sao`);
+	if (ann.giftCoin > 0) giftLines.push(`✨ +${fmt(ann.giftCoin)} Star`);
 	if (ann.giftLootbox > 0) giftLines.push(`🎁 +${fmt(ann.giftLootbox)} hộp quà`);
 	const embed = new EmbedBuilder()
 		.setTitle(`🎁 Đã nhận quà: ${ann.title}`)
 		.setColor("#FFD166")
-		.setDescription(`${ann.message ? `${ann.message}\n\n` : ""}${giftLines.join("\n")}\n\n🏦 Số dư mới: **${fmt(result.user.coin)} Sao**`)
+		.setDescription(`${ann.message ? `${ann.message}\n\n` : ""}${giftLines.join("\n")}\n\n🏦 Số dư mới: **${fmt(result.user.coin)} Star**`)
 		.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })
 		.setTimestamp();
 	return interaction.reply({ embeds: [embed], ephemeral: true });

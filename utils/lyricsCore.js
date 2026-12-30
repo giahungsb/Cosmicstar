@@ -331,8 +331,32 @@ const sec = totalSec % 60;
 return `${min}:${String(sec).padStart(2, "0")}`;
 }
 
+/**
+* Ghi chú đầu embed lời thường (v3.3.1): giải thích cách bật highlight
+* karaoke, hoặc lý do karaoke không chạy được. Highlight chỉ chạy khi
+* đủ 3 điều kiện: bật karaoke, bài tra là bài bot đang phát, và nguồn
+* lời có synced lines có timestamp.
+*/
+function karaokeNote({ karaoke = false, usingCurrentTrack = false, hasSynced = false } = {}) {
+const howTo = "gõ `/lyrics karaoke:true` (để trống tên bài) hoặc `cs lyrics karaoke`";
+if (karaoke && !usingCurrentTrack) {
+return `⚠️ Chưa bật được highlight: karaoke chỉ đồng bộ với bài bot đang phát, bài bạn tra không phải bài đang phát nên mình hiện lời thường. Khi bot đang phát bài muốn hát theo, ${howTo} nhé.`;
+}
+if (karaoke && !hasSynced) {
+return "⚠️ Chưa bật được highlight: bài đang phát chưa có lời đồng bộ theo thời gian (synced lines) ở nguồn lời nên mình hiện lời thường.";
+}
+if (!karaoke && usingCurrentTrack && hasSynced) {
+return `🎤 Bài này có lời đồng bộ nè. Muốn highlight dòng đang hát, ${howTo} nhé.`;
+}
+if (!karaoke && usingCurrentTrack && !hasSynced) {
+return "🎤 Bài đang phát chưa có lời đồng bộ theo thời gian nên chưa highlight dòng đang hát được.";
+}
+return `🎤 Muốn highlight dòng đang hát? Highlight chỉ chạy với bài bot đang phát và có lời đồng bộ; lúc đó ${howTo} nhé.`;
+}
+
 module.exports = {
 LRCLIB_BASE,
+karaokeNote,
 USER_AGENT,
 cleanTitle,
 cleanArtist,

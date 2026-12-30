@@ -1,4 +1,4 @@
-// Cosmicstar v3.0 đợt 3: modal đặt thú/Sao lên bàn trade.
+// Cosmicstar v3.0 đợt 3: modal đặt thú/Star lên bàn trade.
 // customId: M_trade:<animal|coin>:<sessionId>
 // Đặt bàn xong sửa lại tin nhắn phiên và reset xác nhận (tradeCore lo).
 const { useHooks } = require("zihooks");

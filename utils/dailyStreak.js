@@ -2,7 +2,7 @@ const { ensureStarterGrant } = require("./starterGrant.js");
 
 // Cosmicstar v3.0: chuỗi điểm danh (daily streak) + mốc thưởng trọn đời.
 // Ý tưởng học từ cơ chế giữ chân của các bot săn thú, số liệu tự cân bằng:
-// thưởng gốc giữ nguyên 500 + level*50, chuỗi cộng tối đa +200 Sao/ngày
+// thưởng gốc giữ nguyên 500 + level*50, chuỗi cộng tối đa +200 Star/ngày
 // để không lạm phát (daily là tiền cho không).
 const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24h giữa hai lần nhận
 const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000; // nhận lại trong 48h thì chuỗi nối tiếp
@@ -11,7 +11,7 @@ const LEVEL_BONUS_PER_LEVEL = 50;
 const STREAK_BONUS_PER_DAY = 10;
 const STREAK_BONUS_CAP = 200;
 const DAILY_XP = 10;
-// Đợt 3: bonus điểm danh khi đã kết duyên. Cố ý rất nhỏ (+25 Sao, chưa
+// Đợt 3: bonus điểm danh khi đã kết duyên. Cố ý rất nhỏ (+25 Star, chưa
 // bằng 5% thưởng gốc) để hai tài khoản phụ kết duyên farm lẫn nhau cũng
 // không đáng công — đây là quà xã hội, không phải nguồn thu.
 const PARTNER_DAILY_BONUS = 25;
@@ -53,7 +53,7 @@ function nextMilestone(streak) {
 // khớp điều kiện (lastDaily <= now - 24h) nên bị chặn, không nhận đôi.
 async function claimDaily(DataBase, userId, now = new Date()) {
 	// Cosmicstar v3.0.1: người mới điểm danh trước vẫn phải có quà khởi
-	// đầu 1000 Sao. Trước đây nhánh này tạo hồ sơ coin 0 nên hunt sau đó
+	// đầu 1000 Star. Trước đây nhánh này tạo hồ sơ coin 0 nên hunt sau đó
 	// không còn cơ hội tặng quà nữa. ensureStarterGrant tạo hồ sơ kèm quà
 	// (hoặc bù cho tài khoản kẹt), rồi daily cộng tiếp vào cùng trường
 	// coin mà hunt đọc.

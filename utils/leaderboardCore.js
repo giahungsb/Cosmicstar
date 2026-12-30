@@ -37,11 +37,11 @@ const CATEGORIES = {
 		display: (u) => `kỷ lục **x${fmt(Math.max(u.bestHuntStreak || 0, u.huntStreak || 0))}** (đang x${fmt(u.huntStreak || 0)})`,
 	},
 	giau: {
-		label: "Giàu Sao",
+		label: "Giàu Star",
 		icon: "✨",
 		projection: { userID: 1, coin: 1 },
 		score: (u) => ({ primary: u.coin || 0, secondary: 0 }),
-		display: (u) => `**${fmt(u.coin || 0)} Sao** ✨`,
+		display: (u) => `**${fmt(u.coin || 0)} Star** ✨`,
 	},
 	suutap: {
 		label: "Sưu tập đủ loài",

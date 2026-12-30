@@ -14,11 +14,11 @@ module.exports.data = {
 		{
 			type: 1,
 			name: "tao",
-			description: "Tạo thông báo mới, có thể kèm quà Sao/hộp",
+			description: "Tạo thông báo mới, có thể kèm quà Star/hộp",
 			options: [
 				{ type: 3, name: "tieude", description: "Tiêu đề thông báo", required: true, max_length: 100 },
 				{ type: 3, name: "noidung", description: "Nội dung thông báo", required: true, max_length: 1000 },
-				{ type: 4, name: "sao", description: "Quà Sao mỗi người (0 = không quà)", required: false, min_value: 0, max_value: 100000 },
+				{ type: 4, name: "sao", description: "Quà Star mỗi người (0 = không quà)", required: false, min_value: 0, max_value: 100000 },
 				{ type: 4, name: "hop", description: "Quà hộp lootbox mỗi người", required: false, min_value: 0, max_value: 100 },
 			],
 		},
@@ -50,7 +50,7 @@ module.exports.data = {
 function giftText(ann) {
 	if (!hasGift(ann)) return "không quà";
 	const parts = [];
-	if (ann.giftCoin > 0) parts.push(`${fmt(ann.giftCoin)} Sao`);
+	if (ann.giftCoin > 0) parts.push(`${fmt(ann.giftCoin)} Star`);
 	if (ann.giftLootbox > 0) parts.push(`${fmt(ann.giftLootbox)} hộp`);
 	return parts.join(" + ");
 }

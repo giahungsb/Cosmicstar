@@ -6,10 +6,10 @@ const { simulateBattle } = require("../../utils/battleTeam.js");
 const { weaponLabel } = require("../../utils/weapons.js");
 
 const BATTLE_COOLDOWN = 25 * 1000; // 25 giây
-const BATTLE_ENTRY_COST = 150; // Chi phí Sao để tham gia chiến đấu
+const BATTLE_ENTRY_COST = 150; // Chi phí Star để tham gia chiến đấu
 
 const battleEmoji = "⚔️"; // Biểu tượng chiến đấu
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const gemEmoji = "💎"; // Biểu tượng đá quý
 const crownEmoji = "👑"; // Biểu tượng vương miện
@@ -20,7 +20,7 @@ const swordEmoji = "⚔️"; // Biểu tượng kiếm
 
 module.exports.data = {
 	name: "battle",
-	description: "Chiến đấu với animals của bạn để kiếm Sao và XP!",
+	description: "Chiến đấu với animals của bạn để kiếm Star và XP!",
 	type: 1,
 	options: [
 		{
@@ -135,7 +135,7 @@ async function initiatePvEBattle(interaction, DataBase, ZiRank) {
 		return await showNoAnimalsError(interaction, false);
 	}
 
-	// Check if user has enough Sao
+	// Check if user has enough Star
 	if (!userDB || (userDB.coin || 0) < BATTLE_ENTRY_COST) {
 		return await showInsufficientFunds(interaction, BATTLE_ENTRY_COST, userDB?.coin || 0);
 	}
@@ -272,13 +272,13 @@ async function showCannotChallengeBot(interaction) {
 
 async function showInsufficientFunds(interaction, battleCost, userCoin) {
 	const errorEmbed = new EmbedBuilder()
-		.setTitle(`❌ ${gemEmoji} Không đủ Sao!`)
+		.setTitle(`❌ ${gemEmoji} Không đủ Star!`)
 		.setColor("#FF4757")
 		.setDescription(
-			`**Oops!** ${sparkleEmoji} Bạn cần **${battleCost.toLocaleString()}** ${zigoldEmoji} Sao để battle!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Hãy claim daily hoặc hunt để kiếm thêm Sao!`,
+			`**Oops!** ${sparkleEmoji} Bạn cần **${battleCost.toLocaleString()}** ${zigoldEmoji} Star để battle!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Hãy claim daily hoặc hunt để kiếm thêm Star!`,
 		)
 		.setFooter({
-			text: `${battleEmoji} Sử dụng /daily để nhận Sao miễn phí!`,
+			text: `${battleEmoji} Sử dụng /daily để nhận Star miễn phí!`,
 			iconURL: interaction.client.user.displayAvatarURL(),
 		})
 		.setTimestamp();
@@ -372,7 +372,7 @@ async function showBattleResult(interaction, battleResult, userDB) {
 			},
 			{
 				name: "🎁 Phần thưởng",
-				value: `✨ Sao \`${netSao >= 0 ? "+" : ""}${fmt(netSao)}\` (phí vào trận -${fmt(battleResult.battleCost)})\n⭐ XP \`+${fmt(battleResult.xpReward)}\``,
+				value: `✨ Star \`${netSao >= 0 ? "+" : ""}${fmt(netSao)}\` (phí vào trận -${fmt(battleResult.battleCost)})\n⭐ XP \`+${fmt(battleResult.xpReward)}\``,
 				inline: false,
 			},
 			{

@@ -11,7 +11,7 @@ const EMPTY_INVENTORY = { titles: [], colors: [], frames: [], badges: [], rings:
 // Đảm bảo hồ sơ tồn tại trước khi mua có điều kiện (tránh upsert ở bước
 // mua tạo document trùng khi điều kiện số dư không khớp). coin 1000 ở
 // đây LÀ quà khởi đầu nên phải kèm starterGranted, nếu không
-// ensureStarterGrant sẽ bù thêm 1000 Sao nữa (double starter).
+// ensureStarterGrant sẽ bù thêm 1000 Star nữa (double starter).
 async function ensureUser(DataBase, userId) {
 	return DataBase.ZiUser.findOneAndUpdate(
 		{ userID: userId },

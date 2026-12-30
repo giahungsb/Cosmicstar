@@ -290,7 +290,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				}
 				const finalEmbed = EmbedBuilder.from(embed).setFooter({
 					text: staller ?
-						`Hết thời gian! ${staller.username} chưa chốt bài nên tính thua -${BLACKJACK_TIMEOUT_LOSE} Sao.`
+						`Hết thời gian! ${staller.username} chưa chốt bài nên tính thua -${BLACKJACK_TIMEOUT_LOSE} Star.`
 					:	"Trò chơi đã hết thời gian!",
 				});
 				await interaction.editReply({ embeds: [finalEmbed], components: [buttons] });

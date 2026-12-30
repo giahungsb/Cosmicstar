@@ -6,7 +6,7 @@ const GIVE_COOLDOWN = 30 * 1000; // 30 giây giữa các lần tặng
 const MAX_GIVE_PER_DAY = 10; // Tối đa 10 lần tặng mỗi ngày
 
 const giveEmoji = "🎁"; // Biểu tượng tặng
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const heartEmoji = "💖"; // Biểu tượng trái tim
 const petEmoji = "🐾"; // Biểu tượng thú cưng
@@ -280,7 +280,7 @@ async function showGiveConfirmation(interaction, receiverUser, animalInfo, amoun
 		.setTitle(`${giveEmoji} Xác nhận tặng Animal`)
 		.setColor("#FFD700")
 		.setDescription(
-			`${sparkleEmoji} **Bạn có chắc muốn tặng?**\n\n${arrowEmoji} **Từ:** ${interaction.user}\n${arrowEmoji} **Đến:** ${receiverUser}\n\n${animalInfo.emoji} **Animal:** ${animalInfo.displayName || animalInfo.name}\n${rarityEmojis[animalInfo.rarity]} **Rarity:** ${animalInfo.rarity}\n📊 **Số lượng:** ${amount}\n💰 **Tổng giá trị:** ${totalValue.toLocaleString()} Sao\n\n⚠️ **Lưu ý:** Hành động này không thể hoàn tác!`,
+			`${sparkleEmoji} **Bạn có chắc muốn tặng?**\n\n${arrowEmoji} **Từ:** ${interaction.user}\n${arrowEmoji} **Đến:** ${receiverUser}\n\n${animalInfo.emoji} **Animal:** ${animalInfo.displayName || animalInfo.name}\n${rarityEmojis[animalInfo.rarity]} **Rarity:** ${animalInfo.rarity}\n📊 **Số lượng:** ${amount}\n💰 **Tổng giá trị:** ${totalValue.toLocaleString()} Star\n\n⚠️ **Lưu ý:** Hành động này không thể hoàn tác!`,
 		)
 		.setThumbnail(receiverUser.displayAvatarURL({ dynamic: true }))
 		.setFooter({

@@ -1,5 +1,5 @@
 // Cosmicstar v3.0 đợt 3: xổ số quỹ chung hằng ngày (nguyên bản).
-// Vé 100 Sao, mỗi người tối đa 20 vé/ngày (trần góp 2.000 Sao để người
+// Vé 100 Star, mỗi người tối đa 20 vé/ngày (trần góp 2.000 Star để người
 // giàu không nuốt trọn quỹ), xổ 20:00 giờ VN, người trúng nhận 95% quỹ
 // theo trọng số vé, nhà cái giữ 5% làm hố tiêu tiền chống lạm phát.
 // Mua vé sau 20:00 tính cho ngày mai.
@@ -10,7 +10,7 @@
 //
 // Chống race/lặp:
 // - Mutex trong tiến trình quanh mua vé + xổ (đọc-ghi ZiData không chen nhau).
-// - Mua vé: trừ Sao có điều kiện số dư TRƯỚC, ghi quỹ lỗi thì hoàn Sao.
+// - Mua vé: trừ Star có điều kiện số dư TRƯỚC, ghi quỹ lỗi thì hoàn Star.
 // - Xổ: ghi drawn + winnerID + prize trước khi trao (paid=false), trao
 //   bằng update có điều kiện claimedEvents chưa chứa
 //   "lottery_reward:<ngày>" + $addToSet cùng update (như chốt tuần đợt 2),
@@ -114,7 +114,7 @@ function pickWinner(entries, rng = Math.random) {
 }
 
 // Mua vé. reason: invalid_count | cap_reached | insufficient_coin |
-// already_drawn | db_error (đã hoàn Sao)
+// already_drawn | db_error (đã hoàn Star)
 async function buyTickets(DataBase, userId, count, now = new Date()) {
 	const tickets = Math.floor(Number(count));
 	if (!Number.isFinite(tickets) || tickets < 1) return { ok: false, reason: "invalid_count" };
@@ -153,7 +153,7 @@ async function buyTickets(DataBase, userId, count, now = new Date()) {
 			const written = await writeState(DataBase, next);
 			if (!written) throw new Error("ZiData write returned null");
 		} catch (error) {
-			// Ghi quỹ lỗi thì hoàn Sao ngay, không để mất tiền oan.
+			// Ghi quỹ lỗi thì hoàn Star ngay, không để mất tiền oan.
 			await DataBase.ZiUser.findOneAndUpdate({ userID: userId }, { $inc: { coin: cost } }, { new: true }).catch(() => null);
 			return { ok: false, reason: "db_error", error: error?.message || String(error), refunded: true, date: dateKey };
 		}

@@ -113,7 +113,7 @@ function teamPayload(userDB, userId) {
 					(weapon ? `Đang đeo: ${weaponLabel(weapon)}` : "Chưa đeo vũ khí nào.") +
 					`\nSở hữu: ${weapons.length ? weapons.map((code) => WEAPONS.find((w) => w.code === code)?.name).join(", ") : "chưa có"}` +
 					`\n🧩 Mảnh vũ khí: **${fmt(shards)}** (đủ ${SHARDS_PER_WEAPON} mảnh đổi 1 vũ khí ngẫu nhiên)` +
-					"\nVũ khí chỉ mở từ hộp quà hoặc đổi mảnh, không bán bằng Sao.",
+					"\nVũ khí chỉ mở từ hộp quà hoặc đổi mảnh, không bán bằng Star.",
 				inline: false,
 			},
 		)

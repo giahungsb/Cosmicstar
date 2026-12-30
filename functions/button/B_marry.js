@@ -69,7 +69,7 @@ module.exports.execute = async ({ interaction }) => {
 					"🎉 Kết duyên thành công!",
 					"#FF9FB2",
 					`<@${proposerId}> 💞 <@${targetId}> chính thức thành một cặp dưới bầu trời sao, với ${ringLabel} làm chứng!\n\n` +
-						"Hai bạn hiện trong hồ sơ của nhau (`cs profile`), điểm danh mỗi ngày thêm +25 Sao. Chúc mừng hai bạn! ✨",
+						"Hai bạn hiện trong hồ sơ của nhau (`cs profile`), điểm danh mỗi ngày thêm +25 Star. Chúc mừng hai bạn! ✨",
 				),
 			],
 			components: [],

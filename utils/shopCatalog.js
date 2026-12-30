@@ -1,7 +1,7 @@
 // Cosmicstar v3.0 đợt 2: catalog cửa hàng trang trí (nguyên bản).
 // Mọi món chỉ để khoe cá tính: KHÔNG cộng sức mạnh, tỉ lệ săn hay may mắn.
-// Hai loại tiền: Sao ✨ (coin) và mảnh Tinh Tú (starShards, đổi từ thú thừa
-// bằng `cs doithu`, không đổi ngược ra Sao).
+// Hai loại tiền: Star ✨ (coin) và mảnh Tinh Tú (starShards, đổi từ thú thừa
+// bằng `cs doithu`, không đổi ngược ra Star).
 //
 // Cách lưu trong inventory:
 // - titles/colors/frames/badges: mảng mã món (vd "tho-san-sao-bang").
@@ -20,9 +20,9 @@ const CATEGORIES = {
 	ring: { bucket: "rings", label: "Nhẫn kết duyên", icon: "💍" },
 };
 
-// price = giá Sao; shardPrice = giá mảnh Tinh Tú (chỉ một trong hai).
+// price = giá Star; shardPrice = giá mảnh Tinh Tú (chỉ một trong hai).
 const SHOP_ITEMS = [
-	// --- Danh hiệu (2.000–100.000 Sao) ---
+	// --- Danh hiệu (2.000–100.000 Star) ---
 	{ code: "tho-san-sao-bang", category: "title", name: "Thợ Săn Sao Băng", icon: "🌠", price: 2000, desc: "Danh hiệu cho người mê đuổi theo vệt sáng." },
 	{ code: "nguoi-gac-vuon-sao", category: "title", name: "Người Gác Vườn Sao", icon: "🌿", price: 5000, desc: "Trông coi khu vườn thú dưới trời đêm." },
 	{ code: "chua-te-vuon-thu", category: "title", name: "Chúa Tể Vườn Thú", icon: "🦁", price: 15000, desc: "Cả vườn thú đều nể mặt bạn." },
@@ -72,7 +72,7 @@ function isUnique(item) {
 }
 
 function priceLabel(item) {
-	return item.shardPrice ? `${item.shardPrice} mảnh Tinh Tú 💠` : `${(item.price || 0).toLocaleString("vi-VN")} Sao ✨`;
+	return item.shardPrice ? `${item.shardPrice} mảnh Tinh Tú 💠` : `${(item.price || 0).toLocaleString("vi-VN")} Star ✨`;
 }
 
 // Chuẩn hóa inventory về đủ các ngăn, không sửa object gốc.

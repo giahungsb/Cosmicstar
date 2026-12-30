@@ -3,14 +3,14 @@ const { ensureUser } = require("../../utils/shopCore.js");
 const { createSession } = require("../../utils/tradeCore.js");
 const { tradeEmbed, tradeRow, tradeErrorText } = require("../../utils/dot3Ui.js");
 
-// Cosmicstar v3.0 đợt 3: trao đổi hai chiều thú thường + Sao.
+// Cosmicstar v3.0 đợt 3: trao đổi hai chiều thú thường + Star.
 // Prefix: cs trade @bạn · Slash: /trade user
 // Phiên 5 phút trong bộ nhớ; cả hai đặt bàn + cùng xác nhận mới chốt
 // (xem utils/tradeCore.js). Shiny không trao đổi được.
 module.exports.data = {
 	name: "trade",
 	alias: ["traodoi", "traođổi"],
-	description: "Trao đổi thú thường và Sao với người chơi khác (cả hai xác nhận mới chốt)",
+	description: "Trao đổi thú thường và Star với người chơi khác (cả hai xác nhận mới chốt)",
 	type: 1,
 	options: [{ type: 6, name: "user", description: "Người bạn muốn trao đổi cùng", required: true }],
 	integration_types: [0, 1],

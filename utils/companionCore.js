@@ -10,7 +10,7 @@ const animals = require("../data/animals.json");
 const { RARITY_ORDER } = require("./gameEmbed.js");
 const { findSpecies, speciesOwnership } = require("./speciesInfo.js");
 
-const FEED_COST = 50; // Sao mỗi lần cho ăn (hố tiêu tiền nhỏ)
+const FEED_COST = 50; // Star mỗi lần cho ăn (hố tiêu tiền nhỏ)
 const FEED_COOLDOWN_MS = 60 * 60 * 1000; // 1 giờ
 const PLAY_COOLDOWN_MS = 60 * 60 * 1000; // 1 giờ, miễn phí
 const FEED_AFFECTION = 3;
@@ -221,7 +221,7 @@ async function releaseCompanion(DataBase, userId) {
 }
 
 // Cho ăn / chơi cùng dùng chung một đường ghi có điều kiện:
-// số dư (nếu tốn Sao) + loài còn trong vườn + đúng loài đồng hành +
+// số dư (nếu tốn Star) + loài còn trong vườn + đúng loài đồng hành +
 // cooldown đã qua — tất cả trong MỘT findOneAndUpdate nên bấm đôi hay
 // hai thiết bị cùng lúc cũng chỉ tính một lần.
 async function careCompanion(DataBase, userId, kind, now = new Date()) {
@@ -266,7 +266,7 @@ async function careCompanion(DataBase, userId, kind, now = new Date()) {
 		{ new: true },
 	);
 	if (!updated) {
-		// Đọc lại để báo đúng lý do (vừa bấm ở thiết bị khác / hết Sao...).
+		// Đọc lại để báo đúng lý do (vừa bấm ở thiết bị khác / hết Star...).
 		const fresh = await DataBase.ZiUser.findOne({ userID: userId });
 		const freshStatus = companionStatus(fresh);
 		if (freshStatus.state !== "active") return { ok: false, reason: freshStatus.state === "left" ? "left_garden" : "no_companion", status: freshStatus };

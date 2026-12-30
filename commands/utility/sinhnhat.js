@@ -3,7 +3,7 @@
 // Prefix: cs sinhnhat dat 15/08 · cs sinhnhat xoa · cs sinhnhat list ·
 //         cs sinhnhat kenh #kenh [@role] (admin)
 // Chỉ lưu ngày/tháng (không lưu năm sinh). Bot chúc mỗi ngày một lần
-// vào kênh đã đặt (giờ VN), tặng role sinh nhật trong ngày nếu có cấu hình.
+// vào kênh đã đặt (giờ VN). v3.4.0: không tự tặng role sinh nhật nữa.
 const { EmbedBuilder, PermissionsBitField } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { parseBirthdayInput, parseStoredBirthday, formatBirthday, nextBirthday, parseBirthdayConfig } = require("../../utils/birthdayCore.js");
@@ -26,10 +26,10 @@ module.exports.data = {
 		{
 			type: 1,
 			name: "kenh",
-			description: "Admin: đặt kênh chúc sinh nhật (+ role sinh nhật tùy chọn)",
+			description: "Admin: đặt kênh chúc sinh nhật",
 			options: [
 				{ type: 7, name: "kenh", description: "Kênh bot gửi lời chúc", required: true, channel_types: [0] },
-				{ type: 8, name: "role", description: "Role tặng trong ngày sinh nhật (gỡ hôm sau)", required: false },
+				{ type: 8, name: "role", description: "Không còn dùng từ v3.4.0 (role mua bằng Star qua /muarole)", required: false },
 			],
 		},
 		{ type: 1, name: "tatkenh", description: "Admin: tắt chúc sinh nhật tự động" },
@@ -133,24 +133,13 @@ module.exports.execute = async ({ interaction }) => {
 			return interaction.reply({ content: "Đã tắt chúc sinh nhật tự động cho server này." });
 		}
 		const channel = interaction.options?.getChannel?.("kenh");
-		const role = interaction.options?.getRole?.("role");
 		if (!channel) return interaction.reply({ content: "Chọn kênh nè: `cs sinhnhat kenh #chung`", ephemeral: true });
-		if (role && (role.id === interaction.guild.id || role.managed)) {
-			return interaction.reply({ content: "Role sinh nhật không thể là @everyone hoặc role của bot khác.", ephemeral: true });
-		}
-		const botHighest = interaction.guild.members?.me?.roles?.highest?.position;
-		if (role && typeof botHighest === "number" && role.position >= botHighest) {
-			return interaction.reply({
-				content: `Role <@&${role.id}> cao hơn hoặc bằng role của bot nên bot không tặng được. Kéo role bot lên trên, hoặc đặt kênh không kèm role.`,
-				ephemeral: true,
-			});
-		}
 		await DataBase.ZiGuild.findOneAndUpdate(
 			{ guildId: interaction.guild.id },
 			{
 				$set: {
 					guildId: interaction.guild.id,
-					birthdayChannel: { channelId: channel.id, roleId: role?.id || null },
+					birthdayChannel: { channelId: channel.id, roleId: null } // v3.4.0: không tự tặng role sinh nhật,
 				},
 			},
 			{ new: true, upsert: true },
@@ -158,7 +147,7 @@ module.exports.execute = async ({ interaction }) => {
 		return interaction.reply({
 			content:
 				`🎂 Đã đặt kênh chúc sinh nhật: <#${channel.id}>` +
-				(role ? `, tặng <@&${role.id}> trong ngày sinh nhật (gỡ vào hôm sau).` : ".") +
+				"." +
 				" Bot kiểm tra mỗi giờ theo giờ Việt Nam.",
 		});
 	}

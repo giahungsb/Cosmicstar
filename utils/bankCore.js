@@ -1,9 +1,9 @@
-// Cosmicstar v3.1 (nhóm A): Ngân hàng Sao — học ý tưởng "bank" từ
+// Cosmicstar v3.1 (nhóm A): Ngân hàng Star — học ý tưởng "bank" từ
 // discord-js-bot (MIT), code viết mới nguyên bản.
 //
-// Thiết kế chống lạm phát: ngân hàng KHÔNG trả lãi. Gửi Sao vào ngân
-// hàng chỉ để cất giữ an toàn (không bị trừ bởi các lệnh tiêu Sao từ ví)
-// và chuyển khoản cho người khác; tổng Sao trong nền kinh tế không đổi
+// Thiết kế chống lạm phát: ngân hàng KHÔNG trả lãi. Gửi Star vào ngân
+// hàng chỉ để cất giữ an toàn (không bị trừ bởi các lệnh tiêu Star từ ví)
+// và chuyển khoản cho người khác; tổng Star trong nền kinh tế không đổi
 // sau mọi giao dịch (gửi/rút/chuyển đều bảo toàn tổng).
 //
 // Chống nhân đôi/âm tiền: mọi bước trừ tiền đều là findOneAndUpdate có
@@ -15,7 +15,7 @@
 const { ensureStarterGrant } = require("./starterGrant.js");
 const { withLocks, userLockKey } = require("./keyedMutex.js");
 
-const MAX_TRANSACTION = 10_000_000; // trần mỗi giao dịch (Sao)
+const MAX_TRANSACTION = 10_000_000; // trần mỗi giao dịch (Star)
 const MAX_BANK_BALANCE = 100_000_000; // trần số dư ngân hàng một người
 
 function validateAmount(amount) {
@@ -39,7 +39,7 @@ async function getBalance(DataBase, userId) {
 	return { ok: true, exists: Boolean(userDB), ...balancesOf(userDB) };
 }
 
-// Gửi Sao từ ví vào ngân hàng. reason: invalid_amount | amount_too_large
+// Gửi Star từ ví vào ngân hàng. reason: invalid_amount | amount_too_large
 // | insufficient_wallet | bank_full | no_db
 async function deposit(DataBase, userId, amount) {
 	const checked = validateAmount(amount);
@@ -66,7 +66,7 @@ async function deposit(DataBase, userId, amount) {
 	});
 }
 
-// Rút Sao từ ngân hàng về ví.
+// Rút Star từ ngân hàng về ví.
 async function withdraw(DataBase, userId, amount) {
 	const checked = validateAmount(amount);
 	if (!checked.ok) return checked;
@@ -88,7 +88,7 @@ async function withdraw(DataBase, userId, amount) {
 	});
 }
 
-// Chuyển Sao từ ngân hàng người gửi sang ngân hàng người nhận.
+// Chuyển Star từ ngân hàng người gửi sang ngân hàng người nhận.
 // reason thêm: self_transfer | insufficient_bank | bank_full | refunded
 async function transfer(DataBase, fromId, toId, amount) {
 	const checked = validateAmount(amount);

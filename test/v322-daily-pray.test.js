@@ -190,7 +190,7 @@ test("nút Điểm danh homnay và /daily cho kết quả nhất quán", async (
 	const click1 = makeInteraction("u1", "B_today_daily:u1");
 	await button.execute({ interaction: click1 });
 	assert.match(embedText(click1.replies[0]), /Điểm danh thành công/);
-	assert.match(embedText(click1.replies[0]), /Sao nhận được/);
+	assert.match(embedText(click1.replies[0]), /Star nhận được/);
 	const coinAfterButton = db._users[0].coin;
 	assert.ok(coinAfterButton > 1000);
 

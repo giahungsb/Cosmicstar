@@ -1,19 +1,19 @@
 // Cosmicstar v3.0 đợt 4: kinh tế hunt — một nguồn sự thật cho bonus hiếm
-// theo level, giá hunt theo level và kỳ vọng (EV) Sao/hunt.
+// theo level, giá hunt theo level và kỳ vọng (EV) Star/hunt.
 //
 // Bịt lỗ level (bản cũ: bonus min(level*0,001, 0,05) chuyển từ Thường sang
 // Hiếm/Sử thi/Huyền thoại + giảm giá tới 0,92): mỗi 1% bonus cộng
-// ~14,5 Sao EV (giá TB Hiếm/Sử thi/Huyền thoại 290,8/945/3.180 so với
+// ~14,5 Star EV (giá TB Hiếm/Sử thi/Huyền thoại 290,8/945/3.180 so với
 // Thường 22,4) nên từ ~cấp 10 hunt -> bán hết đã tự lãi. Thông số mới:
 //   bonus = min(level * 0,00008, 0,004)  (trần +0,4%, mỗi bậc cao +0,133%)
 //   giảm giá: cấp 10/25/50/100 = 0,995/0,99/0,985/0,98 (199/198/197/196)
 // Level cao vẫn thấy ưu đãi: Huyền thoại 0,9% -> 1,033% (+15% tương đối)
-// và giá rẻ hơn 1-4 Sao, nhưng EV luôn dưới giá với biên >= 3%.
+// và giá rẻ hơn 1-4 Star, nhưng EV luôn dưới giá với biên >= 3%.
 //
 // EV gồm: giá bán thú TB theo bậc + lootbox (8%: thưởng ngay 50-400 TB 225
-// và 1 hộp mở ra TB ~85,9 Sao theo utils/lootboxUtil.js) + chênh lệch sự
+// và 1 hộp mở ra TB ~85,9 Star theo utils/lootboxUtil.js) + chênh lệch sự
 // kiện mùa (~-0,02, xem utils/seasonal.js). Không gồm thưởng lên cấp của
-// ZiRank (nguồn Sao chung cho mọi hoạt động nhận XP, có từ trước).
+// ZiRank (nguồn Star chung cho mọi hoạt động nhận XP, có từ trước).
 // Bảng EV (chạy `node utils/huntEconomy.js` để in lại):
 //   cấp | giá | EV thú | EV lootbox | EV tổng | biên (đã gồm mùa lễ -0,02)
 //     1 | 200 | 159,00 |      24,88 |  183,86 | 8,1%
@@ -87,8 +87,8 @@ function expectedFloored(base, convert) {
 
 // EV mở 1 hộp thường theo đúng công thức utils/lootboxUtil.js: chọn rank
 // theo trọng số rarity (rank rarity=0 lấy trọng số 0,01), chọn đều 1 trong
-// 4 loại thưởng, nhân ngẫu nhiên 0,75-1,25 rồi quy đổi ra Sao
-// (essence x0,8, points x1,2, zigold x1, xp x10), tối thiểu 1 Sao.
+// 4 loại thưởng, nhân ngẫu nhiên 0,75-1,25 rồi quy đổi ra Star
+// (essence x0,8, points x1,2, Star x1, xp x10), tối thiểu 1 Star.
 let cachedBoxEV = null;
 function lootboxOpenExpectedValue() {
 	if (cachedBoxEV !== null) return cachedBoxEV;
@@ -135,7 +135,7 @@ function huntExpectedValue(level, { seasonal = false } = {}) {
 }
 
 if (require.main === module) {
-	console.log("EV hunt theo level (Sao/lần hunt, gồm thú + lootbox; mùa lễ tính riêng):");
+	console.log("EV hunt theo level (Star/lần hunt, gồm thú + lootbox; mùa lễ tính riêng):");
 	console.log("cấp | giá | EV thú | EV lootbox | EV mùa | EV tổng | biên an toàn");
 	for (const level of [1, 10, 25, 50, 100]) {
 		const row = huntExpectedValue(level, { seasonal: true });
@@ -144,7 +144,7 @@ if (require.main === module) {
 				`${row.seasonalDelta.toFixed(2)} | ${row.total.toFixed(2)} | ${(row.margin * 100).toFixed(1)}%`,
 		);
 	}
-	console.log(`EV mở 1 hộp thường: ${lootboxOpenExpectedValue().toFixed(2)} Sao`);
+	console.log(`EV mở 1 hộp thường: ${lootboxOpenExpectedValue().toFixed(2)} Star`);
 }
 
 module.exports = {

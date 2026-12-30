@@ -4,11 +4,11 @@ const { lotteryEmbed, lotteryRow, lotteryBuyResultText } = require("../../utils/
 
 // Cosmicstar v3.0 đợt 3: xổ số quỹ chung hằng ngày.
 // Prefix: cs xoso · cs xoso mua 5
-// Slash: /xoso xem|mua — vé 100 Sao, tối đa 20 vé/người/ngày, xổ 20:00 VN.
+// Slash: /xoso xem|mua — vé 100 Star, tối đa 20 vé/người/ngày, xổ 20:00 VN.
 module.exports.data = {
 	name: "xoso",
 	alias: ["lottery"],
-	description: "Xổ số quỹ chung: vé 100 Sao, xổ 20:00 giờ VN, trúng 95% quỹ",
+	description: "Xổ số quỹ chung: vé 100 Star, xổ 20:00 giờ VN, trúng 95% quỹ",
 	type: 1,
 	options: [
 		{ type: 1, name: "xem", description: "Xem quỹ, vé của mình và kết quả kỳ trước" },

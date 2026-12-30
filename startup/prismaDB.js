@@ -88,6 +88,13 @@ const MODEL_CONFIGS = {
 			"promptHistory",
 			"CurrentAI",
 			"CurrentUser",
+			"lastFortuneDay",
+			"fortuneCount",
+			"lastQuizDay",
+			"quizTotal",
+			"quizCorrect",
+			"lastWork",
+			"workCount",
 		],
 		indexedFields: ["id", "userID"],
 		jsonFields: ["huntStats", "thankedCookies", "petCare", "dailyQuests", "weeklyQuests", "userInfo", "guilds", "battleStats", "dailyMilestones", "inventory", "companion", "weeklyStats", "claimedEvents", "battleTeam"],
@@ -107,11 +114,12 @@ const MODEL_CONFIGS = {
 			"lastQuestReroll",
 			"updatedAt",
 			"afkTime",
+			"lastWork",
 		],
 		defaults: {
 			level: 1,
 			coin: 0,
-			bankCoin: 0, // Cosmicstar v3.1: ngân hàng Sao (không lãi)
+			bankCoin: 0, // Cosmicstar v3.1: ngân hàng Star (không lãi)
 			birthday: null, // "MM-DD" hoặc null
 			starterGranted: false,
 			volume: 100,
@@ -148,6 +156,14 @@ const MODEL_CONFIGS = {
 			afk: false,
 			afkReason: null,
 			afkTime: null,
+			// Cosmicstar v3.4.0: rút quẻ/đố vui lưu ngày VN dạng chuỗi
+			// "YYYY-MM-DD", đi làm lưu mốc thời gian ca gần nhất.
+			lastFortuneDay: null,
+			fortuneCount: 0,
+			lastQuizDay: null,
+			quizTotal: 0,
+			quizCorrect: 0,
+			workCount: 0,
 		},
 		touchUpdatedAt: true,
 	},
@@ -358,7 +374,14 @@ const SQLITE_SCHEMA_SQL = [
 		"afkTime" DATETIME,
 		"promptHistory" TEXT,
 		"CurrentAI" TEXT,
-		"CurrentUser" TEXT
+		"CurrentUser" TEXT,
+		"lastFortuneDay" TEXT,
+		"fortuneCount" INTEGER,
+		"lastQuizDay" TEXT,
+		"quizTotal" INTEGER,
+		"quizCorrect" INTEGER,
+		"lastWork" DATETIME,
+		"workCount" INTEGER
 	)`,
 	`CREATE INDEX IF NOT EXISTS "ziusers_userID_idx" ON "ziusers"("userID")`,
 	`CREATE TABLE IF NOT EXISTS "ziautoresponders" (
@@ -484,6 +507,13 @@ const SQLITE_ADDITIONAL_COLUMNS = {
 		["starterGranted", "BOOLEAN"],
 		["bankCoin", "INTEGER"],
 		["birthday", "TEXT"],
+		["lastFortuneDay", "TEXT"],
+		["fortuneCount", "INTEGER"],
+		["lastQuizDay", "TEXT"],
+		["quizTotal", "INTEGER"],
+		["quizCorrect", "INTEGER"],
+		["lastWork", "DATETIME"],
+		["workCount", "INTEGER"],
 	],
 	ziguilds: [
 		["noitu", "TEXT"],

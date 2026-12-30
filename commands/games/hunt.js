@@ -10,7 +10,7 @@ const { ensureStarterGrant } = require("../../utils/starterGrant.js");
 
 // Cosmicstar: chuỗi săn liên hoàn — săn tiếp trong 10 phút thì chuỗi tăng,
 // mỗi bậc chuỗi +0,2% tỉ lệ shiny (tối đa +2%). Shiny không tăng giá bán
-// nên cơ chế này không bơm Sao vào kinh tế, chỉ thêm cảm giác "đang nóng tay".
+// nên cơ chế này không bơm Star vào kinh tế, chỉ thêm cảm giác "đang nóng tay".
 const STREAK_WINDOW_MS = 10 * 60 * 1000;
 const SHINY_BASE_CHANCE = 0.02;
 const SHINY_STREAK_BONUS = 0.002;
@@ -22,11 +22,11 @@ function nextHuntStreak(userDB, now) {
 	return 1;
 }
 
-const HUNT_COOLDOWN = 0; // Cosmicstar: bỏ cooldown hunt theo yêu cầu (săn liên tục, vẫn tốn Sao)
+const HUNT_COOLDOWN = 0; // Cosmicstar: bỏ cooldown hunt theo yêu cầu (săn liên tục, vẫn tốn Star)
 const LOOTBOX_CHANCE = animals.lootbox.chance;
 
 const huntEmoji = "🏹"; // Biểu tượng săn bắn
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const gemEmoji = "💎"; // Biểu tượng đá quý
 const crownEmoji = "👑"; // Biểu tượng vương miện
@@ -77,17 +77,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 			userLang = lang;
 		}
 
-		// Cosmicstar v3.0.1: quà khởi đầu 1000 Sao qua ensureStarterGrant.
+		// Cosmicstar v3.0.1: quà khởi đầu 1000 Star qua ensureStarterGrant.
 		// ZiRank ở trên có thể đã tạo hồ sơ coin 0, nên không thể dựa vào
 		// `if (!userDB)` như trước; ensureStarterGrant tặng/bù đúng một lần
-		// (cờ starterGranted), kể cả tài khoản kẹt 0 Sao của bản v3.0.
+		// (cờ starterGranted), kể cả tài khoản kẹt 0 Star của bản v3.0.
 		const starter = await ensureStarterGrant(DataBase, userId);
 		let userDB = starter.userDB || (await DataBase.ZiUser.findOne({ userID: userId }));
 
 		// Tính toán chi phí săn bắn với giảm giá theo cấp độ
 		const huntCost = calculateHuntCost(userDB);
 
-		// Kiểm tra xem người dùng có đủ Sao không
+		// Kiểm tra xem người dùng có đủ Star không
 		if ((userDB.coin || 0) < huntCost) {
 			return await showInsufficientFunds(interaction, huntCost, userDB?.coin || 0);
 		}
@@ -255,13 +255,13 @@ function calculateHuntCost(userDB) {
 
 async function showInsufficientFunds(interaction, huntCost, userCoin) {
 	const errorEmbed = new EmbedBuilder()
-		.setTitle(`❌ ${gemEmoji} Không đủ Sao!`)
+		.setTitle(`❌ ${gemEmoji} Không đủ Star!`)
 		.setColor("#FF4757")
 		.setDescription(
-			`**Oops!** ${sparkleEmoji} Bạn cần **${huntCost.toLocaleString()}** ${zigoldEmoji} Sao để hunt!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Hãy claim daily hoặc chơi games khác để kiếm thêm Sao!`,
+			`**Oops!** ${sparkleEmoji} Bạn cần **${huntCost.toLocaleString()}** ${zigoldEmoji} Star để hunt!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Hãy claim daily hoặc chơi games khác để kiếm thêm Star!`,
 		)
 		.setFooter({
-			text: `${huntEmoji} Sử dụng /daily để nhận Sao miễn phí!`,
+			text: `${huntEmoji} Sử dụng /daily để nhận Star miễn phí!`,
 			iconURL: interaction.client.user.displayAvatarURL(),
 		})
 		.setTimestamp();
@@ -553,14 +553,14 @@ async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCos
 		{
 			name: "🎒 Thu hoạch",
 			value:
-				`${huntResult.animal.emoji} **${animalName}** · giá trị \`${fmt(huntResult.animal.value)}\` Sao\n` +
+				`${huntResult.animal.emoji} **${animalName}** · giá trị \`${fmt(huntResult.animal.value)}\` Star\n` +
 				`🌟 Điểm Tinh Tú \`+${fmt(huntResult.starPoints)}\` (tổng \`${fmt(userData.starPoints)}\`)${streakText}`,
 			inline: true,
 		},
 		{
-			name: "✨ Ví Sao",
+			name: "✨ Ví Star",
 			value:
-				`Chi phí \`-${fmt(huntCost)}\` · còn \`${fmt(userData.coin)}\` Sao\n` +
+				`Chi phí \`-${fmt(huntCost)}\` · còn \`${fmt(userData.coin)}\` Star\n` +
 				`⭐ XP \`+${fmt(xpReward)}\` · Cấp \`${userData.level || 1}\``,
 			inline: true,
 		},
@@ -576,7 +576,7 @@ async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCos
 	if (levelUpInfo.leveledUp) {
 		embed.addFields({
 			name: "🎆 LÊN CẤP!",
-			value: `Cấp **${levelUpInfo.oldLevel}** ➜ **${levelUpInfo.newLevel}** · thưởng \`+${fmt(levelUpInfo.levelUpReward)}\` Sao ✨`,
+			value: `Cấp **${levelUpInfo.oldLevel}** ➜ **${levelUpInfo.newLevel}** · thưởng \`+${fmt(levelUpInfo.levelUpReward)}\` Star ✨`,
 			inline: false,
 		});
 	}
@@ -584,7 +584,7 @@ async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCos
 	if (huntResult.seasonal) {
 		embed.addFields({
 			name: `${huntResult.event?.emoji || "🎉"} Lì xì ${huntResult.event?.name || "mùa lễ"}!`,
-			value: `Thú mùa lễ mang theo lì xì \`+${fmt(huntResult.seasonal.lixi)}\` Sao ✨ — chúc bạn một mùa lễ vui vẻ!`,
+			value: `Thú mùa lễ mang theo lì xì \`+${fmt(huntResult.seasonal.lixi)}\` Star ✨ — chúc bạn một mùa lễ vui vẻ!`,
 			inline: false,
 		});
 	}
@@ -592,7 +592,7 @@ async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCos
 	if (lootboxResult.found) {
 		embed.addFields({
 			name: "📦 Nhặt được hộp quà sao!",
-			value: `\`+1\` hộp · \`+${fmt(lootboxResult.zigoldReward)}\` Sao · \`+${fmt(lootboxResult.xpReward)}\` XP — mở bằng \`/lootbox\` nha!`,
+			value: `\`+1\` hộp · \`+${fmt(lootboxResult.zigoldReward)}\` Star · \`+${fmt(lootboxResult.xpReward)}\` XP — mở bằng \`/lootbox\` nha!`,
 			inline: false,
 		});
 	}
@@ -604,7 +604,7 @@ async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCos
 	const row = new ActionRowBuilder().addComponents(
 		new ButtonBuilder()
 			.setCustomId("B_huntAgain")
-			.setLabel(`Săn tiếp · ${fmt(huntCost)} Sao`)
+			.setLabel(`Săn tiếp · ${fmt(huntCost)} Star`)
 			.setStyle(ButtonStyle.Success)
 			.setEmoji("🏹"),
 		new ButtonBuilder().setCustomId("B_huntZoo").setLabel("Vườn thú").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),

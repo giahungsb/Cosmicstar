@@ -3,7 +3,7 @@ const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests");
 
 const maxBet = 250000;
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 const diceEmoji = "🎲"; // Biểu tượng xúc xắc
 const fireEmoji = "🔥"; // Biểu tượng lửa
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
@@ -34,7 +34,7 @@ module.exports.data = {
 		},
 		{
 			name: "bet",
-			description: "Số Sao muốn cược (mặc định: 100)",
+			description: "Số Star muốn cược (mặc định: 100)",
 			type: 4,
 			required: false,
 			min_value: 1,
@@ -154,7 +154,7 @@ async function showRollingAnimation(interaction, userName, prediction, bet) {
 		.setTitle(`${diceEmoji} Dice Roll Game`)
 		.setColor("#FFD700")
 		.setDescription(
-			`${sparkleEmoji} **${userName}** đang lăn xúc xắc...\n\n🎯 **Dự đoán:** ${prediction}\n💰 **Cược:** ${bet.toLocaleString()} Sao\n\n🎲 **Rolling...** ${diceEmoji}${diceEmoji}`,
+			`${sparkleEmoji} **${userName}** đang lăn xúc xắc...\n\n🎯 **Dự đoán:** ${prediction}\n💰 **Cược:** ${bet.toLocaleString()} Star\n\n🎲 **Rolling...** ${diceEmoji}${diceEmoji}`,
 		)
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setFooter({
@@ -181,12 +181,12 @@ async function showDiceResult(interaction, dice1, dice2, total, prediction, bet,
 
 	if (isWin) {
 		description += `${trophyEmoji} **THẮNG!** ${fireEmoji}\n`;
-		description += `💰 **Tiền thắng:** ${winAmount.toLocaleString()} Sao\n`;
-		description += `📈 **Lợi nhuận:** +${netGain.toLocaleString()} Sao\n`;
+		description += `💰 **Tiền thắng:** ${winAmount.toLocaleString()} Star\n`;
+		description += `📈 **Lợi nhuận:** +${netGain.toLocaleString()} Star\n`;
 		description += `⚡ **Multiplier:** x${multiplier}`;
 	} else {
 		description += `💸 **Thua rồi!** \n`;
-		description += `📉 **Mất:** ${bet.toLocaleString()} Sao\n`;
+		description += `📉 **Mất:** ${bet.toLocaleString()} Star\n`;
 		description += `🎯 **Chỉ cần:** ${Math.abs(total - prediction)} điểm nữa!`;
 	}
 
@@ -246,10 +246,10 @@ async function showUserNotFoundError(interaction) {
 
 async function showInsufficientFundsError(interaction, currentBalance, betAmount) {
 	const embed = new EmbedBuilder()
-		.setTitle("❌ Không đủ Sao")
+		.setTitle("❌ Không đủ Star")
 		.setColor("#FF4757")
 		.setDescription(
-			`💸 **Bạn không có đủ Sao để cược!**\n\n💰 **Số dư hiện tại:** ${currentBalance.toLocaleString()} Sao\n🎯 **Số tiền cược:** ${betAmount.toLocaleString()} Sao\n🔍 **Thiếu:** ${(betAmount - currentBalance).toLocaleString()} Sao\n\n💡 Hãy đi săn bắn hoặc chơi các trò khác để kiếm thêm Sao!`,
+			`💸 **Bạn không có đủ Star để cược!**\n\n💰 **Số dư hiện tại:** ${currentBalance.toLocaleString()} Star\n🎯 **Số tiền cược:** ${betAmount.toLocaleString()} Star\n🔍 **Thiếu:** ${(betAmount - currentBalance).toLocaleString()} Star\n\n💡 Hãy đi săn bắn hoặc chơi các trò khác để kiếm thêm Star!`,
 		);
 	await interaction.reply({ embeds: [embed], ephemeral: true });
 }

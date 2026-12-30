@@ -2,22 +2,22 @@ const { EmbedBuilder, ApplicationCommandOptionType } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { SaoManager, SaoTransactionLogger } = require("../../utils/zigoldManager");
 
-const zigoldEmoji = "✨"; // Biểu tượng Sao
+const zigoldEmoji = "✨"; // Biểu tượng Star
 
 module.exports.data = {
 	name: "add-coin",
-	description: "Thêm Sao cho user (Chỉ Owner)",
+	description: "Thêm Star cho user (Chỉ Owner)",
 	type: 1, // lệnh slash
 	options: [
 		{
 			name: "user",
-			description: "User cần thêm Sao",
+			description: "User cần thêm Star",
 			type: ApplicationCommandOptionType.User,
 			required: true,
 		},
 		{
 			name: "amount",
-			description: "Số lượng Sao cần thêm (1 - 1,000,000)",
+			description: "Số lượng Star cần thêm (1 - 1,000,000)",
 			type: ApplicationCommandOptionType.Integer,
 			required: true,
 			min_value: 1,
@@ -25,7 +25,7 @@ module.exports.data = {
 		},
 		{
 			name: "reason",
-			description: "Lý do thêm Sao (không bắt buộc)",
+			description: "Lý do thêm Star (không bắt buộc)",
 			type: ApplicationCommandOptionType.String,
 			required: false,
 			max_length: 100,
@@ -80,7 +80,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			guildId: interaction.guild?.id,
 		});
 
-		// Thực hiện thêm Sao với atomic operation
+		// Thực hiện thêm Star với atomic operation
 		const updatedUser = await DataBase.ZiUser.findOneAndUpdate(
 			{ userID: targetUser.id },
 			{
@@ -147,12 +147,12 @@ module.exports.execute = async ({ interaction, lang }) => {
 		});
 
 		const errorEmbed = new EmbedBuilder()
-			.setTitle("❌ Lỗi thêm Sao")
+			.setTitle("❌ Lỗi thêm Star")
 			.setColor("#FF0000")
-			.setDescription(error.message || "Có lỗi xảy ra khi thêm Sao!")
+			.setDescription(error.message || "Có lỗi xảy ra khi thêm Star!")
 			.addFields([
 				{ name: "👤 Target User", value: `${targetUser.username} (${targetUser.id})`, inline: true },
-				{ name: "💎 Amount", value: `${zigoldEmoji} ${amount.toLocaleString()} Sao`, inline: true },
+				{ name: "💎 Amount", value: `${zigoldEmoji} ${amount.toLocaleString()} Star`, inline: true },
 				{ name: "🔍 Reason", value: reason, inline: false },
 			])
 			.setFooter({

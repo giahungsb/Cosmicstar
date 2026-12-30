@@ -4,7 +4,7 @@ const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
 
 const sellEmoji = "💰"; // Sell emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const gemEmoji = "💎"; // Gem emoji
 const crownEmoji = "👑"; // Crown emoji
@@ -13,7 +13,7 @@ const trashEmoji = "🗑️"; // Trash emoji
 
 module.exports.data = {
 	name: "sell",
-	description: "Bán animals từ collection của bạn để kiếm Sao!",
+	description: "Bán animals từ collection của bạn để kiếm Star!",
 	type: 1,
 	options: [
 		{
@@ -178,7 +178,7 @@ async function showSellMenu(interaction, userDB, userName) {
 		.setColor("#4CAF50")
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setDescription(
-			`${sparkleEmoji} **Chọn rarity để bán animals!**\n\n**${crownEmoji} Collection Overview:**\n${zigoldEmoji} **Total Value:** \`${totalValue.toLocaleString()}\` Sao\n🦁 **Total Animals:** \`${totalAnimals.toLocaleString()}\``,
+			`${sparkleEmoji} **Chọn rarity để bán animals!**\n\n**${crownEmoji} Collection Overview:**\n${zigoldEmoji} **Total Value:** \`${totalValue.toLocaleString()}\` Star\n🦁 **Total Animals:** \`${totalAnimals.toLocaleString()}\``,
 		)
 		.setFooter({
 			text: "💡 Chọn một option để bán toàn bộ animals của rarity đó!",
@@ -220,7 +220,7 @@ async function showSellMenu(interaction, userDB, userName) {
 		if (rarityStats[rarity].count > 0) {
 			selectMenu.addOptions({
 				label: `Sell All ${rarity.charAt(0).toUpperCase() + rarity.slice(1)}`,
-				description: `${rarityStats[rarity].count} animals • ${rarityStats[rarity].value.toLocaleString()} Sao`,
+				description: `${rarityStats[rarity].count} animals • ${rarityStats[rarity].value.toLocaleString()} Star`,
 				value: rarity,
 				emoji: rarityEmojis[rarity],
 			});
@@ -230,7 +230,7 @@ async function showSellMenu(interaction, userDB, userName) {
 	// Add sell all option
 	selectMenu.addOptions({
 		label: "💸 Sell Everything",
-		description: `All ${totalAnimals} animals • ${totalValue.toLocaleString()} Sao`,
+		description: `All ${totalAnimals} animals • ${totalValue.toLocaleString()} Star`,
 		value: "all",
 		emoji: "💸",
 	});
@@ -337,7 +337,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 	}
 
-	// Apply XP bonus through ZiRank (10% of Sao earned as XP)
+	// Apply XP bonus through ZiRank (10% of Star earned as XP)
 	const xpReward = Math.floor(totalSaoEarned * 0.1);
 	await ZiRank.execute({
 		user: interaction.user,
@@ -358,8 +358,8 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 				inline: true,
 			},
 			{
-				name: `${zigoldEmoji} Sao Earned`,
-				value: `**+${totalSaoEarned.toLocaleString()}** Sao`,
+				name: `${zigoldEmoji} Star Earned`,
+				value: `**+${totalSaoEarned.toLocaleString()}** Star`,
 				inline: true,
 			},
 			{
@@ -369,7 +369,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 			},
 		)
 		.setFooter({
-			text: `💰 New balance: ${saleResult.coin.toLocaleString()} Sao • Cosmicstar Market`,
+			text: `💰 New balance: ${saleResult.coin.toLocaleString()} Star • Cosmicstar Market`,
 			iconURL: interaction.client.user.displayAvatarURL(),
 		})
 		.setTimestamp();

@@ -9,7 +9,7 @@ class LootboxUtil {
 		this.rewardTypes = {
 			essence: { name: "Essence", emoji: "⚡" },
 			points: { name: "Points", emoji: "🔮" },
-			zigold: { name: "Sao", emoji: "🪙" },
+			zigold: { name: "Star", emoji: "🪙" },
 			xp: { name: "XP", emoji: "✨" },
 		};
 	}
@@ -125,7 +125,7 @@ class LootboxUtil {
 		const typeInfo = this.rewardTypes[rewardType];
 
 		if (!rank || !typeInfo) {
-			// Fallback to common zigold reward
+			// Fallback to common Star reward
 			return this.createReward("common", "zigold", isFabled);
 		}
 
@@ -146,7 +146,7 @@ class LootboxUtil {
 			case "xp":
 				baseAmount = rank.xp || 1;
 				xpReward = baseAmount;
-				baseAmount = 0; // XP doesn't convert to Sao
+				baseAmount = 0; // XP doesn't convert to Star
 				break;
 		}
 
@@ -164,14 +164,14 @@ class LootboxUtil {
 		if (baseAmount < 1 && rewardType !== "xp") baseAmount = 1;
 		if (xpReward < 1 && rewardType === "xp") xpReward = 1;
 
-		// Convert non-Sao rewards to Sao equivalent
+		// Convert non-Star rewards to Star equivalent
 		let zigoldReward = baseAmount;
 		if (rewardType === "essence") {
-			zigoldReward = Math.floor(baseAmount * 0.8); // Essence worth 80% of Sao
+			zigoldReward = Math.floor(baseAmount * 0.8); // Essence worth 80% of Star
 		} else if (rewardType === "points") {
-			zigoldReward = Math.floor(baseAmount * 1.2); // Points worth 120% of Sao
+			zigoldReward = Math.floor(baseAmount * 1.2); // Points worth 120% of Star
 		} else if (rewardType === "xp") {
-			zigoldReward = Math.floor(xpReward * 10); // XP worth 10 Sao per XP
+			zigoldReward = Math.floor(xpReward * 10); // XP worth 10 Star per XP
 		}
 
 		return {

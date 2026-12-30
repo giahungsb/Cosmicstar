@@ -6,7 +6,7 @@ const { CATEGORIES, CATEGORY_KEYS, normalizeCategory, rankUsers, rankInGuild } =
 const { settleWeekly } = require("../../utils/weekly.js");
 
 // Cosmicstar v3.0 đợt 2: bảng xếp hạng nhiều hạng mục — cấp độ (ảnh như cũ),
-// Tinh Tú, may mắn, chuỗi săn, giàu Sao, sưu tập loài, đua tuần.
+// Tinh Tú, may mắn, chuỗi săn, giàu Star, sưu tập loài, đua tuần.
 // Mở bảng cũng tiện tay chốt thưởng tuần trước nếu đã qua Chủ nhật
 // (settleWeekly tự chống trao lặp; extension chạy mỗi giờ là đường chính).
 
@@ -15,7 +15,7 @@ const MEDALS = ["🥇", "🥈", "🥉"];
 module.exports.data = {
 	name: "leaderboard",
 	alias: ["xephang", "bxh", "top"],
-	description: "Bảng xếp hạng: cấp độ, Tinh Tú, may mắn, chuỗi săn, giàu Sao, sưu tập, đua tuần",
+	description: "Bảng xếp hạng: cấp độ, Tinh Tú, may mắn, chuỗi săn, giàu Star, sưu tập, đua tuần",
 	type: 1,
 	options: [
 		{

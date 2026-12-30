@@ -85,7 +85,7 @@ function companionEmbed(interaction, userDB, userName) {
 			`${speciesLabel(species)} · trong vườn có **${fmt(status.count)}** con${status.shinyCount ? ` (✨ ${fmt(status.shinyCount)} shiny)` : ""}${adopted}\n\n` +
 				`💖 Thân thiết: **${fmt(companion.affection)}** — **${tier.current.label}**\n${nextLine}\n` +
 				`💬 *${tier.current.line}*\n\n` +
-				`Cho ăn: ${FEED_COST} Sao, +${FEED_AFFECTION} thân thiết, hồi 1 giờ · Chơi cùng: miễn phí, +${PLAY_AFFECTION} thân thiết, hồi 1 giờ.`,
+				`Cho ăn: ${FEED_COST} Star, +${FEED_AFFECTION} thân thiết, hồi 1 giờ · Chơi cùng: miễn phí, +${PLAY_AFFECTION} thân thiết, hồi 1 giờ.`,
 		);
 	return embed;
 }
@@ -96,7 +96,7 @@ function companionRows(interaction, userDB, userId) {
 	if (status.state === "active") {
 		rows.push(
 			new ActionRowBuilder().addComponents(
-				new ButtonBuilder().setCustomId(`B_companion:feed:${userId}`).setLabel(`Cho ăn (${FEED_COST} Sao)`).setEmoji("🍖").setStyle(ButtonStyle.Success),
+				new ButtonBuilder().setCustomId(`B_companion:feed:${userId}`).setLabel(`Cho ăn (${FEED_COST} Star)`).setEmoji("🍖").setStyle(ButtonStyle.Success),
 				new ButtonBuilder().setCustomId(`B_companion:play:${userId}`).setLabel("Chơi cùng").setEmoji("🎾").setStyle(ButtonStyle.Primary),
 				new ButtonBuilder().setCustomId(`B_companion:rename:${userId}`).setLabel("Đổi tên").setEmoji("✏️").setStyle(ButtonStyle.Secondary),
 				new ButtonBuilder().setCustomId(`B_companion:release:${userId}`).setLabel("Thả bạn đồng hành").setEmoji("🌙").setStyle(ButtonStyle.Danger),
@@ -132,7 +132,7 @@ function companionResultEmbed(interaction, result, userDB, userName) {
 			bad_name: "Tên đó không dùng được — đặt tên ngắn gọn, không ký tự lạ nha!",
 			no_companion: "Bạn chưa có bạn đồng hành nào. Gõ `cs thucung` để chọn nè!",
 			left_garden: "Bạn đồng hành đã rời vườn rồi (loài đó không còn con nào). Gõ `cs thucung` để chọn bạn mới nha!",
-			insufficient_coin: `Chưa đủ Sao cho ăn: cần **${fmt(result.need)} Sao**, bạn có **${fmt(result.have)} Sao**.`,
+			insufficient_coin: `Chưa đủ Star cho ăn: cần **${fmt(result.need)} Star**, bạn có **${fmt(result.have)} Star**.`,
 			cooldown: `Bạn đồng hành đang no/đang nghỉ — quay lại sau **${waitText(result.waitMs || 0)}** nữa nha!`,
 			race: "Dữ liệu vừa thay đổi ở nơi khác — gõ lại `cs thucung` để xem trạng thái mới nhất nha!",
 		};
@@ -167,7 +167,7 @@ function companionResultEmbed(interaction, result, userDB, userName) {
 			.setTitle(isFeed ? `🍖 ${escapeMd(result.companion.name)} ăn ngon lành` : `🎾 Chơi cùng ${escapeMd(result.companion.name)}`)
 			.setColor("#2ECC71")
 			.setDescription(
-				(isFeed ? `-${fmt(result.cost)} Sao · còn **${fmt(result.coin)} Sao**\n` : "") +
+				(isFeed ? `-${fmt(result.cost)} Star · còn **${fmt(result.coin)} Star**\n` : "") +
 					`💖 Thân thiết **+${result.gain}** → **${fmt(result.companion.affection)}** (${result.tier.current.label})` +
 					(result.tierUp ? `\n\n🎉 Lên mốc **${result.tierUp.label}**!\n💬 *${result.tierUp.line}*` : "") +
 					`\n\nQuay lại sau 1 giờ để ${isFeed ? "cho ăn" : "chơi"} tiếp nha.`,
@@ -225,7 +225,7 @@ function proposalEmbed(interaction, proposer, target, ring, expiresAt) {
 		.setColor("#FF9FB2")
 		.setDescription(
 			`${proposer} ngỏ lời kết duyên với ${target} bằng ${ringLabel}!\n\n` +
-				`${target} ơi, bạn có đồng ý không? Chấp nhận thì nhẫn sẽ được trao và hai bạn thành một cặp trong hồ sơ, điểm danh mỗi ngày thêm +25 Sao.\n\n` +
+				`${target} ơi, bạn có đồng ý không? Chấp nhận thì nhẫn sẽ được trao và hai bạn thành một cặp trong hồ sơ, điểm danh mỗi ngày thêm +25 Star.\n\n` +
 				`⏳ Lời cầu hết hạn <t:${Math.floor(expiresAt / 1000)}:R>. Chỉ ${target} bấm được hai nút bên dưới.`,
 		)
 		.setFooter(footer(interaction))
@@ -250,7 +250,7 @@ function marriageErrorText(result) {
 		self: "Không tự kết duyên với chính mình được đâu 😄",
 		proposer_has_partner: "Bạn đã có người kết duyên rồi — muốn đổi ý thì `cs lyhon` trước đã.",
 		target_has_partner: "Người ấy đã có đôi rồi, tiếc quá 💔",
-		no_ring: "Bạn chưa có nhẫn kết duyên. Mua ở `cs shop` (Nhẫn Bạc Ánh Sao 10.000 Sao) rồi quay lại nha!",
+		no_ring: "Bạn chưa có nhẫn kết duyên. Mua ở `cs shop` (Nhẫn Bạc Ánh Sao 10.000 Star) rồi quay lại nha!",
 		db_error: "Hệ thống trục trặc giữa chừng, nhẫn đã được hoàn lại — thử lại sau nha!",
 		no_partner: "Bạn đang độc thân, chưa có ai để ly hôn cả 🌙",
 		partner_changed: "Trạng thái kết duyên vừa thay đổi — gõ `cs ketduyen xem` kiểm tra lại nha!",
@@ -264,10 +264,10 @@ function lotteryEmbed(interaction, view, userName) {
 	const { state, myTickets, date, drawAt, lastResult } = view;
 	const prize = prizeForPot(state.pot);
 	const lines = [
-		`🎟️ Vé **${fmt(TICKET_PRICE)} Sao** · tối đa **${MAX_TICKETS_PER_DAY} vé/người/ngày** · xổ **20:00 giờ VN**`,
+		`🎟️ Vé **${fmt(TICKET_PRICE)} Star** · tối đa **${MAX_TICKETS_PER_DAY} vé/người/ngày** · xổ **20:00 giờ VN**`,
 		"",
-		`💰 Quỹ kỳ **${date}**: **${fmt(state.pot)} Sao** (${fmt(state.totalTickets)} vé)`,
-		`🏆 Người trúng nhận **95% quỹ = ${fmt(prize)} Sao** (nhà cái giữ 5% làm hố tiêu tiền)`,
+		`💰 Quỹ kỳ **${date}**: **${fmt(state.pot)} Star** (${fmt(state.totalTickets)} vé)`,
+		`🏆 Người trúng nhận **95% quỹ = ${fmt(prize)} Star** (nhà cái giữ 5% làm hố tiêu tiền)`,
 		`🎫 Vé của bạn: **${fmt(myTickets)}/${MAX_TICKETS_PER_DAY}**${state.totalTickets ? ` · tỉ lệ trúng hiện tại khoảng **${((myTickets / state.totalTickets) * 100).toFixed(1)}%**` : ""}`,
 		`⏳ Xổ lúc <t:${Math.floor(drawAt.getTime() / 1000)}:F> (<t:${Math.floor(drawAt.getTime() / 1000)}:R>)`,
 		"",
@@ -277,7 +277,7 @@ function lotteryEmbed(interaction, view, userName) {
 		lines.push(
 			"",
 			lastResult.winnerID ?
-				`📜 Kỳ ${lastResult.date}: <@${lastResult.winnerID}> trúng **${fmt(lastResult.prize)} Sao** (quỹ ${fmt(lastResult.pot)} Sao, ${fmt(lastResult.totalTickets)} vé) 🎉`
+				`📜 Kỳ ${lastResult.date}: <@${lastResult.winnerID}> trúng **${fmt(lastResult.prize)} Star** (quỹ ${fmt(lastResult.pot)} Star, ${fmt(lastResult.totalTickets)} vé) 🎉`
 			:	`📜 Kỳ ${lastResult.date}: không ai mua vé nên không xổ.`,
 		);
 	}
@@ -294,7 +294,7 @@ function lotteryRow(userId) {
 		...[1, 5, 10, 20].map((n) =>
 			new ButtonBuilder()
 				.setCustomId(`B_lottery:buy:${userId}:${n}`)
-				.setLabel(`Mua ${n} vé (${fmt(n * TICKET_PRICE)} Sao)`)
+				.setLabel(`Mua ${n} vé (${fmt(n * TICKET_PRICE)} Star)`)
 				.setEmoji("🎟️")
 				.setStyle(n === 1 ? ButtonStyle.Primary : ButtonStyle.Secondary),
 		),
@@ -306,16 +306,16 @@ function lotteryBuyResultText(result) {
 		const messages = {
 			invalid_count: "Số vé không hợp lệ — mua từ 1 vé trở lên nha!",
 			cap_reached: `Bạn đã có **${fmt(result.mine)} vé** kỳ này, trần là ${MAX_TICKETS_PER_DAY} vé/ngày nên chỉ mua thêm được **${fmt(result.remaining)} vé** nữa.`,
-			insufficient_coin: `Chưa đủ Sao: cần **${fmt(result.need)} Sao**, bạn có **${fmt(result.have)} Sao**.`,
+			insufficient_coin: `Chưa đủ Star: cần **${fmt(result.need)} Star**, bạn có **${fmt(result.have)} Star**.`,
 			already_drawn: "Kỳ này vừa xổ xong — mua lại để vào kỳ ngày mai nha!",
-			db_error: "Hệ thống trục trặc khi ghi quỹ, Sao đã được hoàn lại — thử lại sau nha!",
+			db_error: "Hệ thống trục trặc khi ghi quỹ, Star đã được hoàn lại — thử lại sau nha!",
 			no_db: "Hệ thống đang khởi tạo, đợi vài giây rồi thử lại nha!",
 		};
 		return messages[result.reason] || "Có lỗi xảy ra, thử lại sau nha!";
 	}
 	return (
-		`🎟️ Đã mua **${fmt(result.tickets)} vé** kỳ ${result.date} (-${fmt(result.cost)} Sao, còn ${fmt(result.coin)} Sao).\n` +
-		`Bạn đang có **${fmt(result.mine)}/${MAX_TICKETS_PER_DAY} vé** · quỹ hiện **${fmt(result.state.pot)} Sao** · xổ 20:00 giờ VN. Chúc may mắn! 🍀`
+		`🎟️ Đã mua **${fmt(result.tickets)} vé** kỳ ${result.date} (-${fmt(result.cost)} Star, còn ${fmt(result.coin)} Star).\n` +
+		`Bạn đang có **${fmt(result.mine)}/${MAX_TICKETS_PER_DAY} vé** · quỹ hiện **${fmt(result.state.pot)} Star** · xổ 20:00 giờ VN. Chúc may mắn! 🍀`
 	);
 }
 
@@ -324,7 +324,7 @@ function lotteryBuyResultText(result) {
 function offerLines(session, userId) {
 	const summary = offerSummary(session, userId);
 	const lines = summary.animals.map((row) => `${speciesLabel(row.species)} ×${fmt(row.qty)}`);
-	if (summary.coin) lines.push(`✨ **${fmt(summary.coin)} Sao**`);
+	if (summary.coin) lines.push(`✨ **${fmt(summary.coin)} Star**`);
 	return lines.length ? lines.join("\n") : "*(bàn trống)*";
 }
 
@@ -344,7 +344,7 @@ function tradeEmbed(interaction, session, names = {}) {
 		.setDescription(
 			`${statusLine}\n\n` +
 				"Chỉ thú **thường** mới trao đổi được (shiny ở lại vườn). Cả hai cùng bấm Xác nhận mới chốt.\n" +
-				"Thêm thú: nhập loài + số lượng (số lượng 0 = rút loài đó khỏi bàn). Thêm Sao: nhập số Sao muốn đặt (0 = rút).",
+				"Thêm thú: nhập loài + số lượng (số lượng 0 = rút loài đó khỏi bàn). Thêm Star: nhập số Star muốn đặt (0 = rút).",
 		)
 		.addFields(
 			{ name: `🧺 Bàn của ${aName}`, value: `${offerLines(session, session.aId)}\n${confirmMark(session.aId)}`, inline: true },
@@ -359,7 +359,7 @@ function tradeRow(session) {
 	return [
 		new ActionRowBuilder().addComponents(
 			new ButtonBuilder().setCustomId(`B_trade:animal:${session.id}`).setLabel("Thêm thú").setEmoji("🐾").setStyle(ButtonStyle.Primary),
-			new ButtonBuilder().setCustomId(`B_trade:coin:${session.id}`).setLabel("Thêm Sao").setEmoji("✨").setStyle(ButtonStyle.Primary),
+			new ButtonBuilder().setCustomId(`B_trade:coin:${session.id}`).setLabel("Thêm Star").setEmoji("✨").setStyle(ButtonStyle.Primary),
 			new ButtonBuilder().setCustomId(`B_trade:confirm:${session.id}`).setLabel("Xác nhận").setEmoji("✅").setStyle(ButtonStyle.Success),
 			new ButtonBuilder().setCustomId(`B_trade:cancel:${session.id}`).setLabel("Hủy phiên").setEmoji("❌").setStyle(ButtonStyle.Danger),
 		),
@@ -391,12 +391,12 @@ function tradeAnimalModal(sessionId) {
 }
 
 function tradeCoinModal(sessionId) {
-	const modal = new ModalBuilder().setCustomId(`M_trade:coin:${sessionId}`).setTitle("Đặt Sao lên bàn");
+	const modal = new ModalBuilder().setCustomId(`M_trade:coin:${sessionId}`).setTitle("Đặt Star lên bàn");
 	modal.addComponents(
 		new ActionRowBuilder().addComponents(
 			new TextInputBuilder()
 				.setCustomId("sao")
-				.setLabel("Số Sao muốn đặt (0 = rút Sao khỏi bàn)")
+				.setLabel("Số Star muốn đặt (0 = rút Star khỏi bàn)")
 				.setStyle(TextInputStyle.Short)
 				.setRequired(true)
 				.setMaxLength(10)
@@ -420,9 +420,9 @@ function tradeErrorText(result) {
 		invalid_amount: "Số lượng không hợp lệ — nhập số nguyên dương nha!",
 		not_enough_animals: `${who}không đủ ${speciesLabel(result.species)}: cần **${fmt(result.need)}** con thường, đang có **${fmt(result.haveNormal)}**.`,
 		shiny_not_tradable: `${who}chỉ đủ nếu tính cả shiny, mà shiny không trao đổi được: cần **${fmt(result.need)}** con thường, đang có **${fmt(result.haveNormal)}** thường + **${fmt(result.shinyCount)}** shiny ✨. Giảm số lượng xuống nha!`,
-		insufficient_coin: `${who}không đủ Sao: cần **${fmt(result.need)} Sao**, đang có **${fmt(result.have)} Sao**.`,
-		empty_trade: "Cả hai bàn đều trống thì chốt làm gì nè — đặt thú hoặc Sao lên bàn trước đã!",
-		deduct_failed: `${who}vừa thay đổi số thú/Sao ở nơi khác nên chốt không được — phiên vẫn mở, kiểm tra lại bàn rồi xác nhận lại nha. Không ai mất gì.`,
+		insufficient_coin: `${who}không đủ Star: cần **${fmt(result.need)} Star**, đang có **${fmt(result.have)} Star**.`,
+		empty_trade: "Cả hai bàn đều trống thì chốt làm gì nè — đặt thú hoặc Star lên bàn trước đã!",
+		deduct_failed: `${who}vừa thay đổi số thú/Star ở nơi khác nên chốt không được — phiên vẫn mở, kiểm tra lại bàn rồi xác nhận lại nha. Không ai mất gì.`,
 		credit_failed: "Hệ thống trục trặc khi chuyển đồ, phần đã trừ đã được hoàn lại — thử xác nhận lại nha!",
 		db_error: "Hệ thống trục trặc khi chốt, các bước đã làm đã được hoàn lại — thử lại sau nha!",
 	};

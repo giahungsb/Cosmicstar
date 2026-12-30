@@ -24,7 +24,7 @@ module.exports.data = {
 				{ type: 3, name: "ten", description: "Tên riêng cho bạn đồng hành (tối đa 24 ký tự)", required: false },
 			],
 		},
-		{ type: 1, name: "choan", description: "Cho bạn đồng hành ăn (50 Sao, hồi 1 giờ)" },
+		{ type: 1, name: "choan", description: "Cho bạn đồng hành ăn (50 Star, hồi 1 giờ)" },
 		{ type: 1, name: "choi", description: "Chơi cùng bạn đồng hành (miễn phí, hồi 1 giờ)" },
 		{
 			type: 1,

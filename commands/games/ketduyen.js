@@ -53,7 +53,7 @@ async function showStatus(interaction, DataBase, userId, userName) {
 		const since = userDB.partnerSince ? new Date(userDB.partnerSince) : null;
 		lines.push(
 			`💞 Bạn đang kết duyên với <@${userDB.partnerID}>${since && !Number.isNaN(since.getTime()) ? ` từ <t:${Math.floor(since.getTime() / 1000)}:d>` : ""}.`,
-			"Điểm danh mỗi ngày được thêm +25 Sao. Muốn chia tay: `cs lyhon`.",
+			"Điểm danh mỗi ngày được thêm +25 Star. Muốn chia tay: `cs lyhon`.",
 		);
 		const partnerDB = await DataBase.ZiUser.findOne({ userID: userDB.partnerID }).catch(() => null);
 		const partnerCompanion = partnerDB ? companionProfileLine(partnerDB) : null;
@@ -63,7 +63,7 @@ async function showStatus(interaction, DataBase, userId, userName) {
 		lines.push(
 			ring ?
 				`💍 Nhẫn sẵn sàng: ${ring.item ? `${ring.item.icon} **${ring.item.name}**` : "**nhẫn kết duyên**"} (đang giữ ${fmt(inv.rings)} chiếc). Cầu hôn bằng \`cs ketduyen @bạn\`.`
-			:	"💍 Chưa có nhẫn — mua ở `cs shop` (Nhẫn Bạc Ánh Sao 10.000 Sao, Nhẫn Vàng Thiên Hà 50.000 Sao) rồi cầu hôn bằng `cs ketduyen @bạn`.",
+			:	"💍 Chưa có nhẫn — mua ở `cs shop` (Nhẫn Bạc Ánh Sao 10.000 Star, Nhẫn Vàng Thiên Hà 50.000 Star) rồi cầu hôn bằng `cs ketduyen @bạn`.",
 		);
 	}
 	const embed = new EmbedBuilder()

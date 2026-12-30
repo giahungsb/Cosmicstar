@@ -4,7 +4,7 @@ const { useHooks } = require("zihooks");
 const maxBet = 250000;
 const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
 const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
-const zigold = "✨"; // Sao emoji
+const zigold = "✨"; // Star emoji
 const spin = "🔄"; // Spinning emoji for animation
 const heads = "🟦"; // Blue square for heads
 const tails = "🟥"; // Red square for tails
@@ -62,7 +62,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const errorEmbed = new EmbedBuilder()
 			.setTitle("❌ Lỗi")
 			.setColor("#FF0000")
-			.setDescription(`Cược tối thiểu là ${minBet} Sao!`);
+			.setDescription(`Cược tối thiểu là ${minBet} Star!`);
 		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 	}
 
@@ -80,20 +80,20 @@ module.exports.execute = async ({ interaction, lang }) => {
 	}
 
 	try {
-		// Check if user has enough Sao
+		// Check if user has enough Star
 		const userDB = await DataBase.ZiUser.findOne({ userID: interaction.user.id });
 		const userBalance = userDB?.coin || 0;
 
 		if (userBalance < bet) {
 			const errorEmbed = new EmbedBuilder()
-				.setTitle("❌ Không đủ Sao")
+				.setTitle("❌ Không đủ Star")
 				.setColor("#FF0000")
 				.setDescription(
-					`Bạn không có đủ Sao để cược! Bạn có **${userBalance.toLocaleString()} Sao** nhưng cần **${bet.toLocaleString()} Sao**.`,
+					`Bạn không có đủ Star để cược! Bạn có **${userBalance.toLocaleString()} Star** nhưng cần **${bet.toLocaleString()} Star**.`,
 				)
 				.addFields({
 					name: "💡 Gợi ý",
-					value: "Sử dụng `/sao` để kiểm tra số dư hoặc chơi các trò chơi khác để kiếm Sao!",
+					value: "Sử dụng `/sao` để kiểm tra số dư hoặc chơi các trò chơi khác để kiếm Star!",
 				});
 			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 		}
@@ -102,10 +102,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		// Initial embed with spinning animation
 		const spinningEmbed = new EmbedBuilder()
-			.setTitle(`${zigold} Sao Coinflip`)
+			.setTitle(`${zigold} Star Coinflip`)
 			.setColor("#FFD700")
 			.setDescription(
-				`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Sao** và chọn **${displayChoice}**\n\n${spin} Đồng xu đang quay...`,
+				`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n${spin} Đồng xu đang quay...`,
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
@@ -123,9 +123,9 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 				if (!deductResult) {
 					const errorEmbed = new EmbedBuilder()
-						.setTitle("❌ Không đủ Sao")
+						.setTitle("❌ Không đủ Star")
 						.setColor("#FF0000")
-						.setDescription("Bạn không còn đủ Sao để thực hiện cược này!");
+						.setDescription("Bạn không còn đủ Star để thực hiện cược này!");
 					return await message.edit({ embeds: [errorEmbed] });
 				}
 
@@ -147,20 +147,20 @@ module.exports.execute = async ({ interaction, lang }) => {
 						{ new: true },
 					);
 					newBalance = winResult?.coin ?? newBalance + payout;
-					resultText = `${resultEmoji} **${displayResult}** - Bạn thắng **${zigold} ${(payout - bet).toLocaleString()} Sao** (nhận về ${payout.toLocaleString()} Sao)!`;
+					resultText = `${resultEmoji} **${displayResult}** - Bạn thắng **${zigold} ${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`;
 					embedColor = "#00FF00";
 				} else {
-					resultText = `${resultEmoji} **${displayResult}** - Bạn thua **${zigold} ${bet.toLocaleString()} Sao**... 😢`;
+					resultText = `${resultEmoji} **${displayResult}** - Bạn thua **${zigold} ${bet.toLocaleString()} Star**... 😢`;
 					embedColor = "#FF0000";
 				}
 
 				const finalEmbed = new EmbedBuilder()
-					.setTitle(`${zigold} Sao Coinflip - Kết quả`)
+					.setTitle(`${zigold} Star Coinflip - Kết quả`)
 					.setColor(embedColor)
 					.setDescription(
-						`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Sao** và chọn **${displayChoice}**\n\n` +
+						`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n` +
 							`🎯 ${words.result ?? "Kết quả"}: ${resultText}\n\n` +
-							`💰 Số dư mới: **${newBalance.toLocaleString()} Sao**`,
+							`💰 Số dư mới: **${newBalance.toLocaleString()} Star**`,
 					)
 					.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 

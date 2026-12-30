@@ -1,7 +1,7 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const giftEmoji = "🎁"; // Gift emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const heartEmoji = "💖"; // Heart emoji
@@ -13,18 +13,18 @@ const GIVE_XP_REWARD = 5; // XP reward for giving (social interaction)
 
 module.exports.data = {
 	name: "give",
-	description: "Tặng Sao cho user khác",
+	description: "Tặng Star cho user khác",
 	type: 1,
 	options: [
 		{
 			name: "user",
-			description: "User mà bạn muốn tặng Sao",
+			description: "User mà bạn muốn tặng Star",
 			type: 6,
 			required: true,
 		},
 		{
 			name: "amount",
-			description: `Số Sao muốn tặng (${MIN_GIVE_AMOUNT}-${MAX_GIVE_AMOUNT.toLocaleString()})`,
+			description: `Số Star muốn tặng (${MIN_GIVE_AMOUNT}-${MAX_GIVE_AMOUNT.toLocaleString()})`,
 			type: 4,
 			required: true,
 			min_value: MIN_GIVE_AMOUNT,
@@ -83,17 +83,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const senderBalance = senderDB?.coin || 0;
 
-		// Check if sender has enough Sao
+		// Check if sender has enough Star
 		if (senderBalance < amount) {
 			const insufficientEmbed = new EmbedBuilder()
-				.setTitle(`${zigoldEmoji} Không đủ Sao`)
+				.setTitle(`${zigoldEmoji} Không đủ Star`)
 				.setColor("#FF6B6B")
 				.setDescription(
-					`Bạn không có đủ Sao để tặng!\n\n${zigoldEmoji} **Số dư hiện tại:** ${senderBalance.toLocaleString()} Sao\n${giftEmoji} **Số tiền muốn tặng:** ${amount.toLocaleString()} Sao\n${sparkleEmoji} **Cần thêm:** ${(amount - senderBalance).toLocaleString()} Sao`,
+					`Bạn không có đủ Star để tặng!\n\n${zigoldEmoji} **Số dư hiện tại:** ${senderBalance.toLocaleString()} Star\n${giftEmoji} **Số tiền muốn tặng:** ${amount.toLocaleString()} Star\n${sparkleEmoji} **Cần thêm:** ${(amount - senderBalance).toLocaleString()} Star`,
 				)
 				.addFields({
 					name: "💡 Gợi ý",
-					value: "Chơi các trò chơi như `/hunt`, `/daily`, `/coinflip` để kiếm thêm Sao!",
+					value: "Chơi các trò chơi như `/hunt`, `/daily`, `/coinflip` để kiếm thêm Star!",
 				})
 				.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 				.setFooter({
@@ -152,26 +152,26 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		// Success embed for the channel
 		const successEmbed = new EmbedBuilder()
-			.setTitle(`${giftEmoji} Tặng Sao thành công! ${heartEmoji}`)
+			.setTitle(`${giftEmoji} Tặng Star thành công! ${heartEmoji}`)
 			.setColor("#00D4AA")
 			.setDescription(
-				`**${senderName}** đã tặng **${amount.toLocaleString()} Sao** ${zigoldEmoji} cho **${receiverName}**!` +
+				`**${senderName}** đã tặng **${amount.toLocaleString()} Star** ${zigoldEmoji} cho **${receiverName}**!` +
 					(message ? `\n\n${sparkleEmoji} **Lời nhắn:** *"${message}"*` : ""),
 			)
 			.addFields(
 				{
 					name: `${handshakeEmoji} Giao dịch`,
-					value: `**${amount.toLocaleString()}** Sao ${zigoldEmoji}`,
+					value: `**${amount.toLocaleString()}** Star ${zigoldEmoji}`,
 					inline: true,
 				},
 				{
 					name: `💰 Số dư mới của ${senderName}`,
-					value: `${updatedSender.coin.toLocaleString()} Sao`,
+					value: `${updatedSender.coin.toLocaleString()} Star`,
 					inline: true,
 				},
 				{
 					name: `💎 Số dư mới của ${receiverName}`,
-					value: `${updatedReceiver.coin.toLocaleString()} Sao`,
+					value: `${updatedReceiver.coin.toLocaleString()} Star`,
 					inline: true,
 				},
 			)
@@ -218,7 +218,7 @@ function validateGiveRequest(sender, receiver, amount) {
 		return new EmbedBuilder()
 			.setTitle("❌ Không thể tự tặng")
 			.setColor("#FF6B6B")
-			.setDescription("Bạn không thể tự tặng Sao cho chính mình!");
+			.setDescription("Bạn không thể tự tặng Star cho chính mình!");
 	}
 
 	// Can't give to bots
@@ -226,7 +226,7 @@ function validateGiveRequest(sender, receiver, amount) {
 		return new EmbedBuilder()
 			.setTitle("❌ Không thể tặng bot")
 			.setColor("#FF6B6B")
-			.setDescription("Bạn không thể tặng Sao cho bot!");
+			.setDescription("Bạn không thể tặng Star cho bot!");
 	}
 
 	// Amount validation (additional check)
@@ -234,7 +234,7 @@ function validateGiveRequest(sender, receiver, amount) {
 		return new EmbedBuilder()
 			.setTitle("❌ Số tiền không hợp lệ")
 			.setColor("#FF6B6B")
-			.setDescription(`Số Sao phải trong khoảng ${MIN_GIVE_AMOUNT.toLocaleString()} - ${MAX_GIVE_AMOUNT.toLocaleString()}!`);
+			.setDescription(`Số Star phải trong khoảng ${MIN_GIVE_AMOUNT.toLocaleString()} - ${MAX_GIVE_AMOUNT.toLocaleString()}!`);
 	}
 
 	return null; // No validation errors
@@ -291,21 +291,21 @@ async function sendReceiverNotification(receiver, sender, amount, message, newBa
 		const senderName = sender.member?.displayName ?? sender.globalName ?? sender.username;
 
 		const dmEmbed = new EmbedBuilder()
-			.setTitle(`${giftEmoji} Bạn nhận được Sao! ${heartEmoji}`)
+			.setTitle(`${giftEmoji} Bạn nhận được Star! ${heartEmoji}`)
 			.setColor("#00D4AA")
 			.setDescription(
-				`**${senderName}** đã tặng bạn **${amount.toLocaleString()} Sao** ${zigoldEmoji}!` +
+				`**${senderName}** đã tặng bạn **${amount.toLocaleString()} Star** ${zigoldEmoji}!` +
 					(message ? `\n\n${sparkleEmoji} **Lời nhắn:** *"${message}"*` : ""),
 			)
 			.addFields(
 				{
 					name: `${zigoldEmoji} Số tiền nhận được`,
-					value: `${amount.toLocaleString()} Sao`,
+					value: `${amount.toLocaleString()} Star`,
 					inline: true,
 				},
 				{
 					name: `💰 Số dư mới của bạn`,
-					value: `${newBalance.toLocaleString()} Sao`,
+					value: `${newBalance.toLocaleString()} Star`,
 					inline: true,
 				},
 			)

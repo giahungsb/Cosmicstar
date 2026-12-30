@@ -1,7 +1,7 @@
 // Cosmicstar v3.0 đợt 4: đội battle tự chọn (tối đa 3 loài) + mô phỏng
 // battle PvE dùng chung cho battle.js và cs doihinh.
 //
-// Cân bằng: phí 150 Sao, thắng nhận floor(150*(1,1+0,25*min(tỉ lệ,1,6)))
+// Cân bằng: phí 150 Star, thắng nhận floor(150*(1,1+0,25*min(tỉ lệ,1,6)))
 // (tối đa 225), thua hoàn 30 — giữ nguyên như trước. Điểm mới là đối thủ
 // được ghép xứng tầm: sức mạnh hiệu dụng của máy = sức mạnh đội người chơi
 // (chưa tính vũ khí) x hệ số ngẫu nhiên 0,9-1,1, thay vì đội máy theo cấp

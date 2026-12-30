@@ -1,7 +1,7 @@
 // Cosmicstar v3.0 đợt 3: kết duyên bằng nhẫn + ly hôn (nguyên bản).
 // Nhẫn mua ở shop (đợt 2): inventory.rings = tổng số nhẫn,
 // inventory.ringTiers = { <mã nhẫn>: số lượng } — mã thật trong catalog:
-// "nhan-bac-anh-sao" (10.000 Sao) và "nhan-vang-thien-ha" (50.000 Sao).
+// "nhan-bac-anh-sao" (10.000 Star) và "nhan-vang-thien-ha" (50.000 Star).
 // Cầu hôn dùng chiếc nhẫn mức cao nhất đang có; chấp nhận mới trừ nhẫn.
 //
 // An toàn khi ghi hai hồ sơ (không có transaction đa document):

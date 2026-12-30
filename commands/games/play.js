@@ -6,10 +6,10 @@ const { updateQuestProgress } = require("./quests.js");
 const PLAY_COOLDOWN = 6 * 60 * 60 * 1000; // 6 hours
 const HAPPINESS_GAIN = 15; // Happiness gained from playing
 const XP_REWARD = 20; // XP reward for playing
-const ZIGOLD_REWARD = 30; // Sao reward for playing
+const ZIGOLD_REWARD = 30; // Star reward for playing
 
 const playEmoji = "🎾"; // Play emoji
-const zigoldEmoji = "✨"; // Sao emoji
+const zigoldEmoji = "✨"; // Star emoji
 const happinessEmoji = "💖"; // Happiness emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const petEmoji = "🐾"; // Pet emoji
@@ -310,7 +310,7 @@ async function showPlaySuccess(
 	description += `${animal.emoji} **${animal.name}** ${randomMessage}\n\n`;
 	description += `${happinessEmoji} **+${happinessGain} Happiness** (${oldHappiness} → ${newHappiness})\n`;
 	description += `✨ **+${xpGain} XP**\n`;
-	description += `${zigoldEmoji} **+${zigoldGain} Sao**\n\n`;
+	description += `${zigoldEmoji} **+${zigoldGain} Star**\n\n`;
 	description += `${happinessEmoji} **Happiness:** ${happinessBar} ${newHappiness}/100\n`;
 
 	// Add rarity bonus message

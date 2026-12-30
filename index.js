@@ -18,6 +18,7 @@ const client = new Client({
 		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.GuildMessageReactions,
 		GatewayIntentBits.GuildMembers,
+		GatewayIntentBits.GuildModeration, // Cosmicstar v3.4.0: antinuke nhận sự kiện ban (GuildBanAdd)
 		GatewayIntentBits.GuildInvites,
 		GatewayIntentBits.GuildMessages,
 		GatewayIntentBits.DirectMessages,

@@ -73,7 +73,7 @@ module.exports.execute = async ({ interaction }) => {
 				:	"❔ Bạn chưa gặp loài này trong vườn — số liệu bên dưới đang ẩn, bấm vào để xem gợi ý."),
 		)
 		.addFields(
-			{ name: "💰 Giá trị bán", value: blur(`${fmt(animal.value)} Sao/con`), inline: true },
+			{ name: "💰 Giá trị bán", value: blur(`${fmt(animal.value)} Star/con`), inline: true },
 			{ name: "🌌 Điểm Tinh Tú", value: blur(`${fmt(meta.points)} điểm/con (shiny ×5)`), inline: true },
 			{ name: "⭐ XP khi săn được", value: blur(`${fmt(animal.xp)} XP`), inline: true },
 		)

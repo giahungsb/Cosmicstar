@@ -4,6 +4,7 @@ const { createImageStudioAttachment } = require("../../utility/imageStudio");
 const { fmt, xpProgress, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 const { applyFrame, equippedColorHex, badgeLine, normalizeInventory } = require("../../utils/shopCatalog.js");
 const { companionProfileLine } = require("../../utils/companionCore.js");
+const { achievementBadgeLine, summarizeAchievements } = require("../../utils/achievementsCore.js");
 
 // Cosmicstar: hồ sơ người chơi — ảnh thẻ cấp độ như cũ + embed chi tiết
 // đợt 2 (danh hiệu/khung/màu đang đeo, huy hiệu, mảnh Tinh Tú, chuỗi
@@ -54,7 +55,7 @@ function profileEmbed(interaction, { displayName, userDB, partnerDB, balance, ra
 	const xpInfo = xpProgress(level, xp);
 	const badges = badgeLine(userDB);
 	const fields = [
-		{ name: "✨ Sao", value: balance, inline: true },
+		{ name: "✨ Star", value: balance, inline: true },
 		{ name: "💠 Mảnh Tinh Tú", value: `**${fmt(userDB?.starShards || 0)}**`, inline: true },
 		{ name: "🏆 Hạng cấp độ", value: `**#${fmt(rank)}**`, inline: true },
 		{ name: "🌟 Điểm Tinh Tú", value: `**${fmt(userDB?.starPoints || 0)}**`, inline: true },
@@ -73,6 +74,16 @@ function profileEmbed(interaction, { displayName, userDB, partnerDB, balance, ra
 		{ name: "💍 Nhẫn kết duyên", value: inv.rings ? `**${fmt(inv.rings)} chiếc**` : "Chưa có", inline: true },
 	];
 	if (badges) fields.push({ name: "🏅 Huy hiệu", value: badges, inline: false });
+	// v3.4.0: thành tựu sưu tập (suy từ hồ sơ, xem cs thanhtuu).
+	try {
+		const ach = summarizeAchievements(userDB);
+		const line = achievementBadgeLine(userDB);
+		fields.push({
+			name: `🏆 Thành tựu (${ach.unlockedCount}/${ach.total})`,
+			value: (line || "Chưa đạt thành tựu nào") + (ach.next ? `\n🎯 Gần nhất: **${ach.next.name}** — ${ach.next.current}/${ach.next.target} ${ach.next.unit}` : ""),
+			inline: false,
+		});
+	} catch {}
 
 	// Đợt 3: thú cưng đồng hành + người kết duyên (kèm thú của người ấy).
 	const companionLine = companionProfileLine(userDB);
@@ -135,7 +146,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const userLevel = userDB?.level ?? 1;
 	const userXp = userDB?.xp ?? 0;
 	const coinValue = userDB?.coin ?? 0;
-	const balance = coinValue < 0 ? `bạn nợ ngân hàng ${fmt(Math.abs(coinValue))} Sao` : `${fmt(coinValue)} Sao ✨`;
+	const balance = coinValue < 0 ? `bạn nợ ngân hàng ${fmt(Math.abs(coinValue))} Star` : `${fmt(coinValue)} Star ✨`;
 	const theme = isButton ? "ruby-poly" : interaction.options?.getString?.("theme") || "ruby-poly";
 	const displayName = member?.displayName || profileUser.displayName || profileUser.username;
 

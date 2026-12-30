@@ -2,7 +2,6 @@ const { useHooks } = require("zihooks");
 const config = useHooks.get("config");
 const path = require("path");
 const { ensureStarterGrant } = require("../../utils/starterGrant.js");
-const { applyLevelRolesForMember } = require("../../utils/levelRoles.js");
 
 // Cosmicstar v3.3.0: whitelist ngôn ngữ — lang trong DB/API không được
 // dùng thẳng làm đường dẫn require (vd "../../package" hay lang lạ làm
@@ -21,7 +20,7 @@ function getLang(lang) {
 }
 
 // XpADD chỉ nhận số hữu hạn không âm; CoinADD nhận cả âm (mini-game
-// thua trừ 100 Sao — applyRank đã clamp không âm số dư). NaN/Infinity/
+// thua trừ 100 Star — applyRank đã clamp không âm số dư). NaN/Infinity/
 // chuỗi lạ thành 0 để một caller lỗi không làm hỏng xp/coin.
 function sanitizeAdd(value) {
 	const amount = Number(value);
@@ -63,9 +62,9 @@ async function applyRank({ user, XpADD, CoinADD, member }) {
 	const DataBase = useHooks.get("db");
 	if (!DataBase || !user) return null;
 
-	// Cosmicstar v3.0.1: quà khởi đầu 1000 Sao xử lý tại đây vì mọi lệnh
+	// Cosmicstar v3.0.1: quà khởi đầu 1000 Star xử lý tại đây vì mọi lệnh
 	// đều qua ZiRank. Trước đây ZiRank upsert hồ sơ coin 0 trước khi hunt
-	// kịp tạo hồ sơ 1000 Sao, khiến người mới hunt bị báo không đủ Sao.
+	// kịp tạo hồ sơ 1000 Star, khiến người mới hunt bị báo không đủ Star.
 	// ensureStarterGrant tặng/bù đúng một lần (cờ starterGranted), tài
 	// khoản cũ đã chơi thật chỉ bị đánh dấu, không được tặng.
 	try {
@@ -104,13 +103,8 @@ async function applyRank({ user, XpADD, CoinADD, member }) {
 			{ new: true, upsert: !existing },
 		);
 		if (updated) {
-			// Cosmicstar v3.1: role thưởng cấp độ. Áp theo cấp hiện tại
-			// (không chỉ khi vừa lên cấp trong lượt này) để mốc đạt được
-			// từ lệnh game không truyền member vẫn được bù ở tương tác
-			// kế tiếp; applyLevelRoles chỉ thêm role còn thiếu.
-			if (member?.guild) {
-				await applyLevelRolesForMember(DataBase, member, newLevel).catch(() => {});
-			}
+			// Cosmicstar v3.4.0: role server KHÔNG tự cấp theo cấp độ nữa
+			// (chị Đặng chốt: kiếm Star rồi mua role qua /muarole).
 			return {
 				userData,
 				rank: {

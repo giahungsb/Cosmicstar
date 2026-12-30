@@ -1,5 +1,5 @@
 // Cosmicstar v3.0: tương tác xã hội vui — câu chữ tự viết 100%,
-// không ảnh/GIF ngoài. Thuần hiển thị, không đụng kinh tế Sao.
+// không ảnh/GIF ngoài. Thuần hiển thị, không đụng kinh tế Star.
 const { vnDateKey } = require("./vnTime.js");
 
 const SOCIAL_LINES = {

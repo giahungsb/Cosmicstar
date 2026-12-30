@@ -273,10 +273,10 @@ async function showInsufficientFunds(interaction, huntCost, userCoin) {
 		.setTitle(`❌ ${gemEmoji} Không đủ Star!`)
 		.setColor("#FF4757")
 		.setDescription(
-			`**Oops!** ${sparkleEmoji} Bạn cần **${huntCost.toLocaleString()}** ${zigoldEmoji} Star để hunt!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Hãy claim daily hoặc chơi games khác để kiếm thêm Star!`,
+			`**Oops!** ${sparkleEmoji} Bạn cần **${huntCost.toLocaleString()}** ${zigoldEmoji} Star để hunt!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Kiếm thêm Star miễn phí bằng \`/daily\`, \`/dilam\`, \`/dovui\`, \`/rutque\` hoặc \`/pray\` nha!`,
 		)
 		.setFooter({
-			text: `${huntEmoji} Sử dụng /daily để nhận Star miễn phí!`,
+			text: `${huntEmoji} Daily đang chờ thì đi làm/đố vui/rút quẻ/cầu may vẫn kiếm được Star!`,
 			iconURL: interaction.client.user.displayAvatarURL(),
 		})
 		.setTimestamp();

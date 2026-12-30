@@ -48,12 +48,15 @@ module.exports.execute = async ({ interaction }) => {
 	if (!result.ok) {
 		const waitMs = result.waitMs ?? DAILY_COOLDOWN_MS;
 		const streak = result.userDB?.dailyStreak || 0;
+		const balance = result.userDB?.coin || 0;
 		const embed = new EmbedBuilder()
 			.setTitle("⏰ Đã điểm danh rồi")
 			.setColor("#FFA500")
 			.setDescription(
 				`**${userName}** đã nhận Star điểm danh rồi nè.\nQuay lại sau **${waitText(waitMs)}** nữa nha!` +
-					(streak ? `\n\n🔥 Chuỗi hiện tại: **${fmt(streak)} ngày** — nhớ quay lại trong 48 giờ để giữ chuỗi.` : ""),
+					`\n\n💰 Số dư hiện tại: **${fmt(balance)} Star**` +
+					(streak ? `\n\n🔥 Chuỗi hiện tại: **${fmt(streak)} ngày** — nhớ quay lại trong 48 giờ để giữ chuỗi.` : "") +
+					`\n\n🔄 Trong lúc chờ, kiếm thêm Star miễn phí bằng \`/dilam\`, \`/dovui\`, \`/rutque\` hoặc \`/pray\` nha!`,
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 			.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })

@@ -1,1 +1,10 @@
 node_modules
+.git
+.env
+config.js
+jsons
+cache
+transcripts
+state
+.auto-update-backups
+*.log

@@ -16,6 +16,7 @@ const SENSITIVE_KEY_PATTERN = /(token|secret|password|cookie|authorization|auth)
 const MODEL_CONFIGS = {
 	ZiUser: {
 		delegate: "ziUser",
+		identityFields: ["userID"],
 		fields: [
 			"id",
 			"userID",
@@ -33,6 +34,8 @@ const MODEL_CONFIGS = {
 			"color",
 			"lastDaily",
 			"dailyStreak",
+			"lastDailyClaimId",
+			"lastDailyReward",
 			"lastHunt",
 			"totalAnimals",
 			"huntStats",
@@ -179,6 +182,7 @@ const MODEL_CONFIGS = {
 	},
 	ZiWelcome: {
 		delegate: "ziWelcome",
+		identityFields: ["guildId"],
 		fields: ["id", "guildId", "channel", "content", "Bchannel", "Bcontent", "createdAt", "updatedAt"],
 		indexedFields: ["id", "guildId"],
 		jsonFields: [],
@@ -187,6 +191,7 @@ const MODEL_CONFIGS = {
 	},
 	ZiGuild: {
 		delegate: "ziGuild",
+		identityFields: ["guildId"],
 		fields: [
 			"id",
 			"guildId",
@@ -271,6 +276,7 @@ const MODEL_CONFIGS = {
 	},
 	ZiData: {
 		delegate: "ziData",
+		identityFields: ["type", "key"],
 		fields: ["id", "type", "key", "value", "createdAt", "updatedAt"],
 		indexedFields: ["id", "type", "key"],
 		jsonFields: [],
@@ -279,6 +285,7 @@ const MODEL_CONFIGS = {
 	},
 	ZiGuildCommand: {
 		delegate: "ziGuildCommand",
+		identityFields: ["guildId", "name"],
 		fields: [
 			"id",
 			"guildId",
@@ -320,6 +327,8 @@ const SQLITE_SCHEMA_SQL = [
 		"color" TEXT,
 		"lastDaily" DATETIME,
 		"dailyStreak" INTEGER,
+		"lastDailyClaimId" TEXT,
+		"lastDailyReward" INTEGER,
 		"lastHunt" DATETIME,
 		"totalAnimals" INTEGER,
 		"huntStats" TEXT,
@@ -514,6 +523,8 @@ const SQLITE_ADDITIONAL_COLUMNS = {
 		["quizCorrect", "INTEGER"],
 		["lastWork", "DATETIME"],
 		["workCount", "INTEGER"],
+		["lastDailyClaimId", "TEXT"],
+		["lastDailyReward", "INTEGER"],
 	],
 	ziguilds: [
 		["noitu", "TEXT"],
@@ -1202,6 +1213,20 @@ const createTransactionShim = (prisma) => ({
 	},
 });
 
+const changedTopLevelFields = (update = {}) => {
+	const fields = new Set();
+	for (const [key, values] of Object.entries(update || {})) {
+		if (!key.startsWith("$")) {
+			fields.add(key.split(".")[0]);
+		} else if (isPlainObject(values)) {
+			for (const fieldPath of Object.keys(values)) fields.add(fieldPath.split(".")[0]);
+		}
+	}
+	fields.delete("id");
+	fields.delete("_id");
+	return [...fields];
+};
+
 const createPrismaModel = (prisma, provider, config, modelName = config.delegate) => {
 	const getDelegate = (options = {}) => (options.session?._tx || prisma)[config.delegate];
 
@@ -1281,7 +1306,25 @@ const createPrismaModel = (prisma, provider, config, modelName = config.delegate
 		static async _saveDocument(document, options = {}) {
 			const delegate = getDelegate(options);
 			const source = addDefaults(clone(document), config);
-			const data = prepareForPrisma(source, config, provider);
+			// Chống row trùng identity (ZiUser.userID...): create/upsert
+			// không id nhưng identity đã tồn tại thì ghi vào row cũ.
+			const identityFields = Array.isArray(config.identityFields) ? config.identityFields : [];
+			if (!source.id && identityFields.length && identityFields.every((field) => source[field] !== undefined && source[field] !== null)) {
+				const identityFilter = Object.fromEntries(identityFields.map((field) => [field, source[field]]));
+				const existing = (await PrismaModel._fetch(identityFilter, options))[0];
+				if (existing) {
+					if (!options.changedFields && !options.fromUpsert) return existing;
+					source.id = existing.id;
+				}
+			}
+			let data = prepareForPrisma(source, config, provider);
+			if (source.id && Array.isArray(options.changedFields) && options.changedFields.length) {
+				// Update có điều kiện chỉ ghi field thật sự thay đổi, không
+				// ghi lại toàn bộ document: bản sao cũ ở tiến trình khác
+				// không thể làm sống lại lastDaily/coin đã bị ghi đè.
+				const allowed = new Set([...options.changedFields, "updatedAt"]);
+				data = Object.fromEntries(Object.entries(data).filter(([field]) => allowed.has(field)));
+			}
 			let saved;
 			const startedAt = Date.now();
 			const operation = source.id ? "updateOrCreate" : "create";
@@ -1298,6 +1341,8 @@ const createPrismaModel = (prisma, provider, config, modelName = config.delegate
 					try {
 						saved = await delegate.update({ where: { id: source.id }, data });
 					} catch (updateError) {
+						const notFound = updateError?.code === "P2025" || /record.*not found|no record/i.test(updateError?.message || "");
+						if (!notFound) throw updateError;
 						const createData = prepareForPrisma(source, config, provider, true);
 						debugPrisma("[PrismaModel] update missed; falling back to create", {
 							provider,
@@ -1379,7 +1424,7 @@ const createPrismaModel = (prisma, provider, config, modelName = config.delegate
 				return result;
 			}
 
-			const saved = await PrismaModel._saveDocument(updateState.document, options);
+			const saved = await PrismaModel._saveDocument(updateState.document, { ...options, changedFields: matched ? changedTopLevelFields(update) : null, fromUpsert: !matched });
 			const result = {
 				acknowledged: true,
 				matchedCount: matched ? 1 : 0,
@@ -1422,7 +1467,7 @@ const createPrismaModel = (prisma, provider, config, modelName = config.delegate
 				filter,
 				isInsert: !matched,
 			});
-			const saved = await PrismaModel._saveDocument(updateState.document, options);
+			const saved = await PrismaModel._saveDocument(updateState.document, { ...options, changedFields: matched ? changedTopLevelFields(update) : null, fromUpsert: !matched });
 			debugPrisma("[PrismaModel] findOneAndUpdate done", {
 				provider,
 				model: modelName,
@@ -1608,6 +1653,7 @@ const createLocalDatabase = (filePath = "./jsons/ziDB.json") => {
 			defaults: config.defaults || {},
 			jsonFields: config.jsonFields || [],
 			dateFields: config.dateFields || [],
+			identityFields: config.identityFields || [],
 		});
 	}
 	return api;

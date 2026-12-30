@@ -25,12 +25,9 @@ const deepEqual = (a, b) => {
 		const right = b instanceof Date ? b.getTime() : typeof b === "string" ? new Date(b).getTime() : NaN;
 		return Number.isFinite(left) && left === right;
 	}
-	if (typeof a === "number" && typeof b === "string" && b.trim() !== "" && Number.isFinite(Number(b))) {
-		return a === Number(b);
-	}
-	if (typeof b === "number" && typeof a === "string" && a.trim() !== "" && Number.isFinite(Number(a))) {
-		return Number(a) === b;
-	}
+	// Không ép chuỗi số qua Number: Discord ID dài hơn 2^53, ép kiểu
+	// làm hai ID khác nhau va chạm thành một và đọc nhầm hồ sơ người
+	// khác. So sánh operator ($gte...) vẫn ép kiểu ở toComparable.
 	return JSON.stringify(a) === JSON.stringify(b);
 };
 
@@ -326,27 +323,38 @@ class Database {
 		return crypto.randomUUID();
 	}
 
-	async create(collection, document) {
-		return this.save(collection, document);
+	async create(collection, document, options = {}) {
+		return this.save(collection, document, options);
 	}
 
-	async save(collection, document) {
+	async save(collection, document, options = {}) {
 		return this._withLock(async () => {
 			const db = await this._readData();
 			if (!db[collection] || !isPlainObject(db[collection])) db[collection] = {};
 			const plain = { ...(document || {}) };
 			delete plain.save;
-			const id = String(plain._id || plain.id || this._newId());
+			let id = String(plain._id || plain.id || this._newId());
+			// Chống row trùng theo identity (vd ZiUser.userID): save một
+			// document chưa có id nhưng userID đã tồn tại thì ghi vào bản
+			// ghi cũ thay vì tạo bản sao khiến findOne đọc lúc này lúc kia.
+			const identityFields = Array.isArray(options.identityFields) ? options.identityFields : [];
+			if (identityFields.length && identityFields.every((field) => plain[field] !== undefined && plain[field] !== null)) {
+				const existingKey = Object.keys(db[collection]).find((key) =>
+					identityFields.every((field) => String(db[collection][key]?.[field] ?? "") === String(plain[field])),
+				);
+				if (existingKey) id = existingKey;
+			}
 			const stored = { ...clone(plain), _id: id, id: plain.id || id };
+			if (db[collection][id]?.id) stored.id = db[collection][id].id;
 			db[collection][id] = stored;
 			await this._writeData(db);
 			return clone(stored);
 		});
 	}
 
-	async insertMany(collection, documents = []) {
+	async insertMany(collection, documents = [], options = {}) {
 		const results = [];
-		for (const doc of documents) results.push(await this.save(collection, doc));
+		for (const doc of documents) results.push(await this.save(collection, doc, options));
 		return results;
 	}
 
@@ -488,6 +496,7 @@ const makeQuery = (executor) => {
 
 function createModel(db, name, options = {}) {
 	const defaults = options.defaults || {};
+	const identityFields = Array.isArray(options.identityFields) ? options.identityFields : [];
 	const jsonFields = new Set(options.jsonFields || []);
 	const dateFields = new Set(options.dateFields || []);
 
@@ -520,7 +529,7 @@ function createModel(db, name, options = {}) {
 			value: async () => {
 				const plain = { ...result };
 				delete plain.save;
-				const saved = await db.save(name, plain);
+				const saved = await db.save(name, plain, { identityFields });
 				Object.assign(result, addDefaults(clone(saved)));
 				return result;
 			},
@@ -531,8 +540,8 @@ function createModel(db, name, options = {}) {
 		Array.isArray(docs) ? docs.map((doc) => decorate(doc, withDefaults)) : decorate(docs, withDefaults);
 
 	return {
-		create: async (doc) => decorate(await db.create(name, addDefaults(doc))),
-		save: async (doc) => decorate(await db.save(name, addDefaults(doc))),
+		create: async (doc) => decorate(await db.create(name, addDefaults(doc), { identityFields })),
+		save: async (doc) => decorate(await db.save(name, addDefaults(doc), { identityFields })),
 		find: (query, projection) =>
 			makeQuery(async () => decorateMany(await db.find(name, query, projection), !projection)),
 		findOne: (query, projection) =>
@@ -540,7 +549,7 @@ function createModel(db, name, options = {}) {
 		findById: (id) => makeQuery(async () => decorate(await db.findById(name, id))),
 		exists: (query) => db.exists(name, query),
 		countDocuments: (query) => db.countDocuments(name, query),
-		insertMany: async (docs) => decorateMany(await db.insertMany(name, (docs || []).map(addDefaults))),
+		insertMany: async (docs) => decorateMany(await db.insertMany(name, (docs || []).map(addDefaults), { identityFields })),
 		updateOne: (query, update, updateOptions) => db.updateOne(name, query, update, updateOptions),
 		findOneAndUpdate: async (query, update, updateOptions) =>
 			decorate(await db.findOneAndUpdate(name, query, update, updateOptions)),

@@ -12,6 +12,16 @@ const BUTTON_STYLES = {
 	link: ButtonStyle.Link,
 };
 
+// Layout guild command do admin tự soạn, nhãn nút tùy ý. Nếu cho gắn
+// customId nội bộ (B_today_daily, confirm_sell_all, claim_quest...) thì
+// một nút nhãn "Nhận quà" có thể kích hoạt lệnh kinh tế trá hình —
+// người bấm tưởng chưa điểm danh mà bot đã claim. Chỉ cho customId
+// thuộc namespace guildcmd:/custom: (không handler nội bộ nào nhận),
+// còn lại từ chối khi tạo và vô hiệu hóa khi render layout cũ.
+const SAFE_CUSTOM_ID = /^(guildcmd|custom):[A-Za-z0-9:_-]{1,90}$/;
+const isSafeCustomId = (customId) => SAFE_CUSTOM_ID.test(String(customId || ""));
+const safeCustomId = (customId) => (isSafeCustomId(customId) ? customId : "guildcmd:disabled");
+
 const sanitizeText = (value, maxLength) => {
 	if (typeof value !== "string") return "";
 	return value.trim().slice(0, maxLength);
@@ -90,6 +100,7 @@ const validateComponentsLayout = (layout) => {
 				} else {
 					const customId = sanitizeText(block.button.customId, 100);
 					if (!customId) return { ok: false, error: "Button section cần customId." };
+					if (!isSafeCustomId(customId)) return { ok: false, error: "customId phải bắt đầu bằng guildcmd: hoặc custom:, không dùng customId nội bộ của bot." };
 					section.button = {
 						style: String(block.button.style || "secondary").toLowerCase(),
 						label: sanitizeText(block.button.label || "Button", 80) || "Button",
@@ -119,6 +130,7 @@ const validateComponentsLayout = (layout) => {
 				} else {
 					const customId = sanitizeText(button.customId, 100);
 					if (!customId) return { ok: false, error: "Button cần customId." };
+					if (!isSafeCustomId(customId)) return { ok: false, error: "customId phải bắt đầu bằng guildcmd: hoặc custom:, không dùng customId nội bộ của bot." };
 					normalizedButtons.push({
 						style: String(button.style || "secondary").toLowerCase(),
 						label: sanitizeText(button.label || "Button", 80) || "Button",
@@ -161,7 +173,7 @@ const buildButton = (button) => {
 	const style = BUTTON_STYLES[button.style] ?? ButtonStyle.Secondary;
 	const builder = new ButtonBuilder().setStyle(style).setLabel(button.label || "Button");
 	if (style === ButtonStyle.Link) builder.setURL(button.url);
-	else builder.setCustomId(button.customId);
+	else builder.setCustomId(safeCustomId(button.customId));
 	return builder;
 };
 
@@ -186,7 +198,7 @@ const buildContainerFromLayout = (layout, context = {}) => {
 						const style = BUTTON_STYLES[block.button.style] ?? ButtonStyle.Secondary;
 						button.setStyle(style).setLabel(block.button.label || "Button");
 						if (style === ButtonStyle.Link) button.setURL(block.button.url);
-						else button.setCustomId(block.button.customId);
+						else button.setCustomId(safeCustomId(block.button.customId));
 					});
 				}
 				return section;
@@ -222,6 +234,8 @@ module.exports = {
 	buildContainerFromLayout,
 	buildComponentsReply,
 	applyPlaceholders,
+	isSafeCustomId,
+	safeCustomId,
 	DEFAULT_LAYOUT,
 	data: {
 		name: "guildCommandComponents",

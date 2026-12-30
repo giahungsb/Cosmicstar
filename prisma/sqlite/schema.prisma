@@ -25,6 +25,8 @@ model ZiUser {
   color              String?
   lastDaily          DateTime?
   dailyStreak        Int?
+  lastDailyClaimId   String?
+  lastDailyReward    Int?
   lastHunt           DateTime?
   totalAnimals       Int?
   huntStats          String?

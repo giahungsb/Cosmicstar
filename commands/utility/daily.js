@@ -43,7 +43,10 @@ module.exports.execute = async ({ interaction }) => {
 
 	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
 	const now = new Date();
-	const result = await claimDaily(DataBase, interaction.user.id, now);
+	const result = await claimDaily(DataBase, interaction.user.id, now, {
+		claimId: interaction.id || interaction.message?.id || null,
+		source: interaction.commandName || String(interaction.customId || "daily").split(":")[0],
+	});
 
 	if (!result.ok) {
 		const waitMs = result.waitMs ?? DAILY_COOLDOWN_MS;

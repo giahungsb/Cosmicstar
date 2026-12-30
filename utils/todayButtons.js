@@ -9,7 +9,10 @@ function parseOwnerId(interaction) {
 
 async function rejectIfNotOwner(interaction) {
 	const ownerId = parseOwnerId(interaction);
-	if (ownerId && interaction.user.id !== ownerId) {
+	// Nút homnay hợp lệ luôn có :<userId>. Nút không owner thường là
+	// customId bị gắn vào layout guild command với nhãn tùy ý; cho qua
+	// sẽ biến nút "Nhận quà" bất kỳ thành nút điểm danh trá hình.
+	if (!ownerId || interaction.user.id !== ownerId) {
 		await interaction.reply({
 			content: "🌙 Đây là danh sách việc của người khác nè — gõ `cs homnay` để xem việc của mình nha!",
 			ephemeral: true,

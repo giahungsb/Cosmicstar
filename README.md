@@ -172,7 +172,7 @@ Không chạy hai bản bot cùng dùng một cơ sở dữ liệu.
 
 - Không chia sẻ `.env`, `config.js` chứa thông tin riêng, token hoặc khóa API.
 - Không mở cổng dashboard `2003` ra Internet nếu chưa có bảo vệ phù hợp.
-- `AUTO_UPDATE="true"` cho phép bot kiểm tra bản mới trên GitHub và tự cập nhật; đặt `AUTO_UPDATE="false"` nếu muốn cập nhật thủ công.
+- `AUTO_UPDATE="true"` cho phép bot kiểm tra bản mới trên GitHub và tự cập nhật; đặt `AUTO_UPDATE="false"` nếu muốn cập nhật thủ công. Chủ bot/admin gõ `/capnhat` để kiểm tra ngay, `/capnhat action:capnhat` để cập nhật ngay.
 - Sao lưu cơ sở dữ liệu trước khi nâng cấp.
 - Khi báo lỗi, gửi log đã che token và các khóa bí mật.
 

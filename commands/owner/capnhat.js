@@ -1,7 +1,7 @@
 // Cosmicstar v3.2: kiểm tra / cập nhật bot ngay từ GitHub chính
 // thức, không chờ lịch tự động. Chỉ chủ bot (OwnerID trong
 // config.js) hoặc admin server (quyền Administrator) dùng được.
-// Slash: /capnhat kiemtra|capnhat|trangthai
+// Slash: /capnhat · /capnhat action:capnhat · /capnhat action:trangthai
 // Prefix: cs capnhat · cs capnhat now · cs capnhat trangthai
 const { PermissionsBitField } = require("discord.js");
 const { useHooks } = require("zihooks");
@@ -13,13 +13,21 @@ module.exports.data = {
 	description: "Kiểm tra/cập nhật bot từ GitHub (chỉ chủ bot/admin)",
 	type: 1,
 	options: [
-		{ type: 1, name: "kiemtra", description: "Kiểm tra xem có bản mới không (chưa cập nhật)" },
-		{ type: 1, name: "capnhat", description: "Cập nhật ngay nếu có bản mới, bot sẽ khởi động lại" },
-		{ type: 1, name: "trangthai", description: "Xem trạng thái tự cập nhật hiện tại" },
+		{
+			type: 3,
+			name: "action",
+			description: "Mặc định kiểm tra bản mới",
+			required: false,
+			choices: [
+				{ name: "Kiểm tra bản mới", value: "kiemtra" },
+				{ name: "Cập nhật ngay", value: "capnhat" },
+				{ name: "Xem trạng thái", value: "trangthai" },
+			],
+		},
 	],
 	integration_types: [0],
 	contexts: [0, 1],
-	owner: true,
+	owner: false,
 	ephemeral: true,
 	cooldown: 0,
 };
@@ -43,7 +51,7 @@ function statusText() {
 		`• Nguồn: \`${config.repo}\` nhánh \`${config.branch}\``,
 		`• Bản đang chạy: v${version || "?"}${state.sha ? ` (\`${state.sha.slice(0, 7)}\`)` : " (chưa ghi mốc SHA)"}`,
 		state.updatedAt ? `• Cập nhật gần nhất: ${state.updatedAt}` : null,
-		`• Dùng \`/capnhat kiemtra\` để kiểm tra, \`/capnhat capnhat\` để cập nhật ngay.`,
+		`• Dùng \`/capnhat\` để kiểm tra, \`/capnhat action:capnhat\` để cập nhật ngay.`,
 	]
 		.filter(Boolean)
 		.join("\n");
@@ -53,7 +61,7 @@ module.exports.execute = async ({ interaction }) => {
 	if (!isAllowed(interaction)) {
 		return interaction.reply({ content: "❌ Chỉ chủ bot hoặc admin server mới dùng được lệnh này!", ephemeral: true });
 	}
-	const action = interaction._updateAction || interaction.options?.getSubcommand?.(false) || "kiemtra";
+	const action = interaction._updateAction || interaction.options?.getString?.("action") || "kiemtra";
 	if (action === "trangthai") {
 		return interaction.reply({ content: statusText(), ephemeral: true });
 	}
@@ -81,7 +89,7 @@ module.exports.execute = async ({ interaction }) => {
 	const messages = {
 		up_to_date: `✅ Bot đang ở bản mới nhất (\`${result.latest?.sha?.slice(0, 7) || "?"}\`), không cần cập nhật.`,
 		baseline: "✅ Đã ghi mốc phiên bản hiện tại. Từ nay có bản mới trên GitHub bot sẽ tự cập nhật.",
-		check_only: `🆕 Có bản mới \`${result.latest?.sha?.slice(0, 7)}\`${result.latest?.message ? ` — ${result.latest.message}` : ""}. Chạy \`/capnhat capnhat\` để cập nhật ngay, hoặc chờ bot tự cập nhật theo lịch.`,
+		check_only: `🆕 Có bản mới \`${result.latest?.sha?.slice(0, 7)}\`${result.latest?.message ? ` — ${result.latest.message}` : ""}. Chạy \`/capnhat action:capnhat\` để cập nhật ngay, hoặc chờ bot tự cập nhật theo lịch.`,
 		updated: `✅ Đã cập nhật lên \`${result.latest?.sha?.slice(0, 7)}\` (v${result.version}). ${result.restarted ? "Bot đang khởi động lại..." : "Chị chạy `bot2-start` trong Termux để dùng bản mới nha!"}`,
 		busy: "⏳ Bot đang cập nhật dở một lượt khác, chờ chút rồi thử lại nha.",
 		disabled:
@@ -91,8 +99,14 @@ module.exports.execute = async ({ interaction }) => {
 		error: `❌ Cập nhật thất bại: ${result.error || "lỗi không rõ"}. Bot vẫn chạy bản cũ bình thường.`,
 	};
 	const text = messages[result.status] || `Kết quả: ${result.status}`;
-	// Bot có thể đã khởi động lại; gửi followUp lỗi thì bỏ qua.
-	await interaction.followUp?.({ content: text, ephemeral: true }).catch(() => {});
+	// Slash đã defer ephemeral: followUp giữ riêng tư. Prefix message
+	// không có followUp nên reply kết quả như tin thường. Bot có thể
+	// đã khởi động lại; gửi lỗi thì bỏ qua.
+	if (typeof interaction.followUp === "function") {
+		await interaction.followUp({ content: text, ephemeral: true }).catch(() => {});
+	} else {
+		await interaction.reply({ content: text }).catch(() => {});
+	}
 	return result;
 };
 
@@ -104,7 +118,7 @@ module.exports.run = async ({ message, args }) => {
 	message._updateAction = action;
 	message._updateForce = tokens.includes("force") || tokens.includes("batbuoc");
 	message.user = message.author;
-	message.options = { getSubcommand: () => action };
+	message.options = { getString: () => action };
 	return module.exports.execute({ interaction: message });
 };
 

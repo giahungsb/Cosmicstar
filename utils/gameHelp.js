@@ -48,7 +48,7 @@ const GAME_HELP_LINES = [
 	"`cs poll` — tạo bình chọn bằng nút bấm",
 	"`cs gopy` — gửi góp ý, mọi người vote, admin duyệt",
 	"`cs starboard` — admin đặt kênh ghim tin nhắn được thả nhiều ⭐",
-	"`cs capnhat` — chủ bot/admin kiểm tra/cập nhật bot từ GitHub ngay (bot cũng tự cập nhật khi có bản mới)",
+	"`/capnhat` hoặc `cs capnhat` — chủ bot/admin kiểm tra bản mới; thêm `action:capnhat` để cập nhật ngay",
 	"",
 	"## 💞 Xã hội",
 	"`cs tuongtac` — ôm, xoa đầu, bắt tay, ghép đôi, bói vui (alias thẳng: `cs om`, `cs xoa`, `cs batay`, `cs ghepdoi`, `cs boi`)",

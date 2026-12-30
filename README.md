@@ -22,7 +22,7 @@ Bạn cần:
 
 - Một tài khoản Discord.
 - Một server Discord mà bạn có quyền quản trị để mời bot vào.
-- Node.js 20 trở lên, khuyến nghị Node.js 22 LTS.
+- Node.js 22.12.0 trở lên, khuyến nghị Node.js 22 LTS mới nhất.
 - Git, nếu bạn muốn tải mã nguồn bằng lệnh clone.
 
 Kiểm tra Node.js và npm:
@@ -235,7 +235,7 @@ Cảm ơn bạn đã quan tâm đến Cosmicstar.
 ### Bắt đầu
 
 1. Fork repository và clone bản fork về máy.
-2. Cài Node.js 22 LTS.
+2. Cài Node.js 22.12.0 trở lên (khuyến nghị bản 22 LTS mới nhất).
 3. Chạy `npm install`.
 4. Tạo `.env` và `config.js` từ các file mẫu để chạy thử trên server riêng.
 5. Không commit token, khóa API, file `.env` hoặc dữ liệu người dùng.

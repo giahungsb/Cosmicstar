@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require("discord.js");
+const sellCommand = require("../../commands/games/sell.js");
 
 module.exports.data = {
 	name: "B_sellAnimals",
@@ -6,21 +6,15 @@ module.exports.data = {
 };
 
 /**
+ * Nút Bán thú ở zoo mở thẳng menu sell của người bấm, dùng lại đúng
+ * logic /sell không tham số. Menu ephemeral để chỉ người bấm thấy và
+ * select vẫn gắn owner trong customId như menu mở bằng lệnh.
+ *
  * @param { object } button - object button
  * @param { import ("discord.js").ButtonInteraction } button.interaction - button interaction
  * @param { import('../../lang/vi.js') } button.lang - language
  * @returns
  */
-
 module.exports.execute = async ({ interaction, lang }) => {
-	const embed = new EmbedBuilder()
-		.setTitle("💰 Sell Animals")
-		.setColor("#4CAF50")
-		.setDescription(
-			"🎯 **Sử dụng lệnh `/sell` để bán animals!**\n\n💡 **Features:**\n🦁 Bán theo từng loại rarity\n💰 Tính giá tự động\n✨ Nhận XP bonus\n🎯 Menu interactive dễ sử dụng\n\n**Lệnh:** `/sell` hoặc `/sell [rarity] [amount]`",
-		)
-		.setFooter({ text: "Cosmicstar • Sell System Ready!", iconURL: interaction.client.user.displayAvatarURL() })
-		.setTimestamp();
-
-	return await interaction.reply({ embeds: [embed], ephemeral: true });
+	return sellCommand.execute({ interaction, lang, forceMenu: true, ephemeral: true });
 };

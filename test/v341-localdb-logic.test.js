@@ -112,9 +112,9 @@ test("LocalDB: hai update trừ tiền song song chỉ một lượt qua khi kh�
 	assert.equal((await ZiUser.findOne({ userID: "u1" })).coin, 100);
 });
 
-test("version 3.4.4 để auto update nhận bản vá", () => {
+test("version 3.4.5 để auto update nhận bản vá", () => {
 	const pkg = require("../package.json");
-	assert.equal(pkg.version, "3.4.4");
+	assert.equal(pkg.version, "3.4.5");
 	assert.equal(pkg.dependencies["@ziplayer/extension"], "1.0.1");
 	assert.equal(pkg.dependencies.cloudflared, "^0.9.0");
 });

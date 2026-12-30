@@ -71,8 +71,8 @@ function makeLocalDb() {
 	return { ZiUser };
 }
 
-test("version 3.4.4 để auto update nhận bản vá daily", () => {
-	assert.equal(pkg.version, "3.4.4");
+test("version 3.4.5 để auto update nhận bản vá daily", () => {
+	assert.equal(pkg.version, "3.4.5");
 	assert.equal(pkg.dependencies["@ziplayer/extension"], "1.0.1");
 	assert.equal(pkg.dependencies.cloudflared, "^0.9.0");
 });

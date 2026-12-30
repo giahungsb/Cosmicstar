@@ -51,7 +51,7 @@ module.exports.data = {
  * @param { import("discord.js").CommandInteraction } command.interaction - interaction
  * @param { import("../../lang/vi.js") } command.lang - language
  */
-module.exports.execute = async ({ interaction, lang }) => {
+module.exports.execute = async ({ interaction, lang, forceMenu = false, ephemeral = false }) => {
 	// Check if useHooks is available
 	if (!useHooks) {
 		console.error("useHooks is not available");
@@ -71,8 +71,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const userId = interaction.user.id;
 		const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
-		const rarity = interaction.options?.getString("rarity");
-		const amount = interaction.options?.getInteger("amount");
+		const rarity = forceMenu ? null : interaction.options?.getString("rarity");
+		const amount = forceMenu ? null : interaction.options?.getInteger("amount");
 		// Prefix: `cs sell common 0` trước đây amount=0 bị coi như không
 		// nhập và bán HẾT bậc đó. Số lượng nhập vào phải nguyên dương.
 		if (amount !== null && amount !== undefined && (!Number.isInteger(amount) || amount < 1 || amount > 1000)) {
@@ -100,7 +100,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			await sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRank);
 		} else {
 			// Show sell menu
-			await showSellMenu(interaction, userDB, userName);
+			await showSellMenu(interaction, userDB, userName, ephemeral);
 		}
 	} catch (error) {
 		console.error("Error in sell command:", error);
@@ -143,7 +143,7 @@ async function showEmptyCollection(interaction, userName) {
 	return await interaction.reply({ embeds: [emptyEmbed], ephemeral: true });
 }
 
-async function showSellMenu(interaction, userDB, userName) {
+async function showSellMenu(interaction, userDB, userName, ephemeral = false) {
 	const huntStats = userDB.huntStats || {};
 
 	// Calculate collection stats
@@ -255,6 +255,7 @@ async function showSellMenu(interaction, userDB, userName) {
 	await interaction.reply({
 		embeds: [embed],
 		components: [actionRow],
+		ephemeral,
 	});
 }
 

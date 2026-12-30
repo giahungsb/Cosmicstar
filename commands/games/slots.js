@@ -3,7 +3,7 @@ const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
 const maxBet = 250000;
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const slotEmojis = ["🍇", "🍊", "🍋", "🍌", "🍎", "🍓", "🥝", "🥥"];
 const spinEmoji = "🎰";
 
@@ -91,7 +91,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				)
 				.addFields({
 					name: "💡 Gợi ý",
-					value: "Sử dụng `/sao` để kiểm tra số dư hoặc `/daily` để nhận Star miễn phí!",
+					value: "Sử dụng `/star` để kiểm tra số dư hoặc `/daily` để nhận Star miễn phí!",
 				});
 			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 		}
@@ -101,7 +101,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setTitle(`${spinEmoji} Star Slots`)
 			.setColor("#FFD700")
 			.setDescription(
-				`**${userName}** đã cược **${zigoldEmoji} ${bet.toLocaleString()} Star**\n\n` +
+				`**${userName}** đã cược **${starCoinEmoji} ${bet.toLocaleString()} Star**\n\n` +
 					`${spinEmoji} ${spinEmoji} ${spinEmoji}\n` +
 					`🎰 Máy slots đang quay...`,
 			)
@@ -123,19 +123,19 @@ module.exports.execute = async ({ interaction, lang }) => {
 					winType = "triple";
 					multiplier = winningCombos.triple.multiplier;
 					winAmount = bet * multiplier;
-					resultText = `🎉 ${winningCombos.triple.description} Bạn thắng **${zigoldEmoji} ${(winAmount - bet).toLocaleString()} Star** (${multiplier}x)!`;
+					resultText = `🎉 ${winningCombos.triple.description} Bạn thắng **${starCoinEmoji} ${(winAmount - bet).toLocaleString()} Star** (${multiplier}x)!`;
 					embedColor = "#00FF00";
 				} else if (slot1 === slot2 || slot2 === slot3 || slot1 === slot3) {
 					winType = "double";
 					multiplier = winningCombos.double.multiplier;
 					winAmount = bet * multiplier;
-					resultText = `🎊 ${winningCombos.double.description} Bạn thắng **${zigoldEmoji} ${(winAmount - bet).toLocaleString()} Star** (${multiplier}x)!`;
+					resultText = `🎊 ${winningCombos.double.description} Bạn thắng **${starCoinEmoji} ${(winAmount - bet).toLocaleString()} Star** (${multiplier}x)!`;
 					embedColor = "#FFA500";
 				} else {
 					winType = "lose";
 					multiplier = 0;
 					winAmount = 0;
-					resultText = `😢 ${winningCombos.lose.description} Bạn thua **${zigoldEmoji} ${bet.toLocaleString()} Star**`;
+					resultText = `😢 ${winningCombos.lose.description} Bạn thua **${starCoinEmoji} ${bet.toLocaleString()} Star**`;
 					embedColor = "#FF0000";
 				}
 
@@ -187,7 +187,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 					.setTitle(`${spinEmoji} Star Slots - Kết quả`)
 					.setColor(embedColor)
 					.setDescription(
-						`**${userName}** đã cược **${zigoldEmoji} ${bet.toLocaleString()} Star**\n\n` +
+						`**${userName}** đã cược **${starCoinEmoji} ${bet.toLocaleString()} Star**\n\n` +
 							`${slot1} ${slot2} ${slot3}\n\n` +
 							`🎯 ${resultText}\n\n` +
 							`${calculationText}` +

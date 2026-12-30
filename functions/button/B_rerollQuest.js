@@ -39,7 +39,7 @@ module.exports.execute = async ({ interaction }) => {
 		.setTitle("🔄 Đã đổi quest!")
 		.setColor("#4ECDC4")
 		.setDescription(
-			`Quest cũ đã được thay bằng quest mới:\n\n${config.emoji} **${config.name}**\n${result.newQuest.description}\n🎁 Thưởng: **${fmt(result.newQuest.reward.zigold)} Star** + ${result.newQuest.reward.xp} XP\n\nGõ \`cs quests\` để xem toàn bộ quest hôm nay.`,
+			`Quest cũ đã được thay bằng quest mới:\n\n${config.emoji} **${config.name}**\n${result.newQuest.description}\n🎁 Thưởng: **${fmt(result.newQuest.reward.star)} Star** + ${result.newQuest.reward.xp} XP\n\nGõ \`cs quests\` để xem toàn bộ quest hôm nay.`,
 		)
 		.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client.user.displayAvatarURL() })
 		.setTimestamp();

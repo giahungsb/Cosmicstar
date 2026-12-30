@@ -9,7 +9,7 @@ const HAPPINESS_GAIN = 20; // Happiness gained from feeding
 const XP_REWARD = 15; // XP reward for feeding
 
 const feedEmoji = "🍖"; // Feed emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const happinessEmoji = "💖"; // Happiness emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const petEmoji = "🐾"; // Pet emoji
@@ -283,10 +283,10 @@ async function showFeedCooldown(interaction, hoursLeft) {
 
 async function showInsufficientFunds(interaction, cost, currentCoin) {
 	const embed = new EmbedBuilder()
-		.setTitle(`${zigoldEmoji} Không đủ Star`)
+		.setTitle(`${starCoinEmoji} Không đủ Star`)
 		.setColor("#FF6B6B")
 		.setDescription(
-			`💸 **Bạn không đủ Star để mua thức ăn!**\n\n${zigoldEmoji} **Cần:** ${cost} Star\n${zigoldEmoji} **Hiện có:** ${currentCoin} Star\n${zigoldEmoji} **Thiếu:** ${cost - currentCoin} Star\n\n🏹 Hãy đi săn thêm hoặc bán animals để kiếm Star!`,
+			`💸 **Bạn không đủ Star để mua thức ăn!**\n\n${starCoinEmoji} **Cần:** ${cost} Star\n${starCoinEmoji} **Hiện có:** ${currentCoin} Star\n${starCoinEmoji} **Thiếu:** ${cost - currentCoin} Star\n\n🏹 Hãy đi săn thêm hoặc bán animals để kiếm Star!`,
 		)
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setFooter({
@@ -314,7 +314,7 @@ async function showFeedSuccess(interaction, food, animal, oldHappiness, newHappi
 
 	let description = `${sparkleEmoji} **Pet feeding thành công!**\n\n`;
 	description += `${randomMessage}\n\n`;
-	description += `${zigoldEmoji} **-${food.cost} Star**\n`;
+	description += `${starCoinEmoji} **-${food.cost} Star**\n`;
 	description += `${happinessEmoji} **+${happinessGain} Happiness** (${oldHappiness} → ${newHappiness})\n`;
 	description += `✨ **+${food.xp} XP**\n\n`;
 	description += `${happinessEmoji} **Happiness:** ${happinessBar} ${newHappiness}/100\n`;

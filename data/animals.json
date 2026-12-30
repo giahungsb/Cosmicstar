@@ -535,7 +535,7 @@
   "lootbox": {
     "chance": 0.08,
     "rewards": {
-      "zigold": {
+      "star": {
         "min": 50,
         "max": 400
       },

@@ -9,7 +9,7 @@ class LootboxUtil {
 		this.rewardTypes = {
 			essence: { name: "Essence", emoji: "⚡" },
 			points: { name: "Points", emoji: "🔮" },
-			zigold: { name: "Star", emoji: "🪙" },
+			star: { name: "Star", emoji: "✨" },
 			xp: { name: "XP", emoji: "✨" },
 		};
 	}
@@ -29,7 +29,7 @@ class LootboxUtil {
 				// Cộng dồn thưởng THẬT của từng hộp: mỗi hộp quay số riêng
 				// (±25%), nhân đơn giá hộp đầu với count như trước làm
 				// tổng Star/XP lệch khỏi số đã quay.
-				existingReward.zigoldReward += reward.zigoldReward;
+				existingReward.starReward += reward.starReward;
 				existingReward.xpReward = (existingReward.xpReward || 0) + (reward.xpReward || 0);
 				existingReward.amount += reward.amount;
 			} else {
@@ -58,7 +58,7 @@ class LootboxUtil {
 				// Cộng dồn thưởng THẬT của từng hộp: mỗi hộp quay số riêng
 				// (±25%), nhân đơn giá hộp đầu với count như trước làm
 				// tổng Star/XP lệch khỏi số đã quay.
-				existingReward.zigoldReward += reward.zigoldReward;
+				existingReward.starReward += reward.starReward;
 				existingReward.xpReward = (existingReward.xpReward || 0) + (reward.xpReward || 0);
 				existingReward.amount += reward.amount;
 			} else {
@@ -136,7 +136,7 @@ class LootboxUtil {
 
 		if (!rank || !typeInfo) {
 			// Fallback to common Star reward
-			return this.createReward("common", "zigold", isFabled);
+			return this.createReward("common", "star", isFabled);
 		}
 
 		// Calculate base reward amount based on rank values
@@ -150,7 +150,7 @@ class LootboxUtil {
 			case "points":
 				baseAmount = rank.points || 1;
 				break;
-			case "zigold":
+			case "star":
 				baseAmount = rank.price || 1;
 				break;
 			case "xp":
@@ -175,13 +175,13 @@ class LootboxUtil {
 		if (xpReward < 1 && rewardType === "xp") xpReward = 1;
 
 		// Convert non-Star rewards to Star equivalent
-		let zigoldReward = baseAmount;
+		let starReward = baseAmount;
 		if (rewardType === "essence") {
-			zigoldReward = Math.floor(baseAmount * 0.8); // Essence worth 80% of Star
+			starReward = Math.floor(baseAmount * 0.8); // Essence worth 80% of Star
 		} else if (rewardType === "points") {
-			zigoldReward = Math.floor(baseAmount * 1.2); // Points worth 120% of Star
+			starReward = Math.floor(baseAmount * 1.2); // Points worth 120% of Star
 		} else if (rewardType === "xp") {
-			zigoldReward = Math.floor(xpReward * 10); // XP worth 10 Star per XP
+			starReward = Math.floor(xpReward * 10); // XP worth 10 Star per XP
 		}
 
 		return {
@@ -190,7 +190,7 @@ class LootboxUtil {
 			emoji: rank.emoji || typeInfo.emoji,
 			displayName: `${rank.emoji || typeInfo.emoji} ${this.capitalizeFirst(rankName)} ${typeInfo.name}`,
 			amount: Math.max(baseAmount, 1),
-			zigoldReward: Math.max(zigoldReward, 1),
+			starReward: Math.max(starReward, 1),
 			xpReward: xpReward,
 			isFabled: isFabled,
 		};

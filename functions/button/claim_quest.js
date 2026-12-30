@@ -3,7 +3,7 @@ const { useHooks } = require("zihooks");
 const { withLocks, userLockKey } = require("../../utils/keyedMutex.js");
 
 const questEmoji = "📋"; // Quest emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const checkEmoji = "✅"; // Check emoji
 const giftEmoji = "🎁"; // Gift emoji
@@ -109,7 +109,7 @@ async function claimQuestRewardLocked(DataBase, userId, questId, reward, isWeekl
 			},
 			{
 				$set: { [`${questField}.$.claimed`]: true },
-				$inc: { coin: reward.zigold },
+				$inc: { coin: reward.star ?? reward.zigold ?? 0 },
 			},
 			{ new: true },
 		);
@@ -163,7 +163,7 @@ async function showClaimSuccess(interaction, quest) {
 	description += `${questConfig.emoji} **${questConfig.name}**\n`;
 	description += `✅ ${quest.description}\n\n`;
 	description += `🎁 **Phần thưởng đã nhận:**\n`;
-	description += `💰 ${quest.reward.zigold.toLocaleString()} Star\n`;
+	description += `💰 ${(quest.reward.star ?? quest.reward.zigold ?? 0).toLocaleString()} Star\n`;
 	description += `⭐ ${quest.reward.xp} XP\n\n`;
 	description += `${fireEmoji} **Chúc mừng! Hãy tiếp tục hoàn thành các quest khác!**`;
 

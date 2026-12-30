@@ -6,7 +6,7 @@ const { isSameVnDay, startOfVnDay } = require("../../utils/vnTime.js");
 const { weekKey } = require("../../utils/weekly.js");
 
 const questEmoji = "📋"; // Biểu tượng nhiệm vụ
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const checkEmoji = "✅"; // Biểu tượng đánh dấu
 const clockEmoji = "⏰"; // Biểu tượng đồng hồ
@@ -137,7 +137,7 @@ async function resetWeeklyQuestsLocked(DataBase, userId, userDB = null, now = ne
 			emoji: "🏹",
 			type: "hunt",
 			target: 50,
-			reward: { zigold: 5000, xp: 200 },
+			reward: { star: 5000, xp: 200 },
 		},
 		pet_caretaker: {
 			name: "Pet Caretaker",
@@ -145,7 +145,7 @@ async function resetWeeklyQuestsLocked(DataBase, userId, userDB = null, now = ne
 			emoji: "🍖",
 			type: "feed",
 			target: 14,
-			reward: { zigold: 3000, xp: 120 },
+			reward: { star: 3000, xp: 120 },
 		},
 		gambling_champion: {
 			name: "Gambling Champion",
@@ -153,7 +153,7 @@ async function resetWeeklyQuestsLocked(DataBase, userId, userDB = null, now = ne
 			emoji: "🎰",
 			type: "gamble",
 			target: 15,
-			reward: { zigold: 8000, xp: 300 },
+			reward: { star: 8000, xp: 300 },
 		},
 		battle_legend: {
 			name: "Battle Legend",
@@ -161,7 +161,7 @@ async function resetWeeklyQuestsLocked(DataBase, userId, userDB = null, now = ne
 			emoji: "⚔️",
 			type: "battle",
 			target: 8,
-			reward: { zigold: 10000, xp: 400 },
+			reward: { star: 10000, xp: 400 },
 		},
 	};
 
@@ -239,7 +239,7 @@ async function showQuestMenu(interaction, userDB, userName) {
 			description += `${status} **${questConfig.name}** (${difficultyConfig.label})\n`;
 			description += `${questConfig.emoji} ${quest.description}\n`;
 			description += `📈 ${progressBar} ${quest.progress}/${quest.target}\n`;
-			description += `🎁 **Phần thưởng:** ${quest.reward.zigold.toLocaleString()} ${zigoldEmoji} + ${quest.reward.xp} XP\n`;
+			description += `🎁 **Phần thưởng:** ${(quest.reward.star ?? quest.reward.zigold ?? 0).toLocaleString()} ${starCoinEmoji} + ${quest.reward.xp} XP\n`;
 
 			if (quest.claimed) {
 				description += `✅ **Đã nhận phần thưởng**\n\n`;
@@ -267,7 +267,7 @@ async function showQuestMenu(interaction, userDB, userName) {
 			description += `${status} **${quest.name}** ${fireEmoji}\n`;
 			description += `${quest.emoji} ${quest.description}\n`;
 			description += `📈 ${progressBar} ${quest.progress}/${quest.target}\n`;
-			description += `🎁 **Phần thưởng:** ${quest.reward.zigold.toLocaleString()} ${zigoldEmoji} + ${quest.reward.xp} XP\n`;
+			description += `🎁 **Phần thưởng:** ${(quest.reward.star ?? quest.reward.zigold ?? 0).toLocaleString()} ${starCoinEmoji} + ${quest.reward.xp} XP\n`;
 
 			if (quest.claimed) {
 				description += `✅ **Đã nhận phần thưởng**\n\n`;

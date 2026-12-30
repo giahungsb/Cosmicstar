@@ -1,8 +1,8 @@
 const { EmbedBuilder, ApplicationCommandOptionType } = require("discord.js");
 const { useHooks } = require("zihooks");
-const { SaoManager, SaoTransactionLogger } = require("../../utils/zigoldManager");
+const { StarManager, StarTransactionLogger } = require("../../utils/starManager");
 
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 
 module.exports.data = {
 	name: "remove-coin",
@@ -76,14 +76,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 	try {
 		// Validate user và amount
-		await SaoManager.validateUser(targetUser);
-		await SaoManager.validateAmount(amount);
+		await StarManager.validateUser(targetUser);
+		await StarManager.validateAmount(amount);
 
 		// Defer reply để có thời gian xử lý
 		await interaction.deferReply();
 
 		// Log transaction bắt đầu
-		await SaoTransactionLogger.logTransaction(targetUser.id, amount, "SUBTRACT_START", interaction.user.id, reason, {
+		await StarTransactionLogger.logTransaction(targetUser.id, amount, "SUBTRACT_START", interaction.user.id, reason, {
 			command: "remove-coin",
 			force: force,
 			guildId: interaction.guild?.id,
@@ -140,7 +140,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				} else {
 					const currentBalance = existingUser.coin || 0;
 					throw new Error(
-						`❌ **${targetUser.username}** không có đủ Star để trừ! Số dư hiện tại: **${zigoldEmoji} ${currentBalance.toLocaleString()} Star**`,
+						`❌ **${targetUser.username}** không có đủ Star để trừ! Số dư hiện tại: **${starCoinEmoji} ${currentBalance.toLocaleString()} Star**`,
 					);
 				}
 			}
@@ -156,7 +156,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const userLevel = finalUser.level || 1;
 
 		// Log transaction thành công
-		await SaoTransactionLogger.logTransaction(targetUser.id, amount, "SUBTRACT_SUCCESS", interaction.user.id, reason, {
+		await StarTransactionLogger.logTransaction(targetUser.id, amount, "SUBTRACT_SUCCESS", interaction.user.id, reason, {
 			command: "remove-coin",
 			force: force,
 			guildId: interaction.guild?.id,
@@ -165,7 +165,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		});
 
 		// Tạo embed thành công
-		const successEmbed = await SaoManager.createSubtractSuccessEmbed(
+		const successEmbed = await StarManager.createSubtractSuccessEmbed(
 			targetUser,
 			amount,
 			newBalance,
@@ -184,7 +184,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		}
 
 		// Gửi thông báo cho user (nếu có thể)
-		const dmSent = await SaoManager.sendSubtractUserNotification(
+		const dmSent = await StarManager.sendSubtractUserNotification(
 			targetUser,
 			amount,
 			newBalance,
@@ -212,7 +212,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		console.error("[REMOVE-COIN-ERROR]", error);
 
 		// Log transaction thất bại
-		await SaoTransactionLogger.logTransaction(targetUser.id, amount, "SUBTRACT_FAILED", interaction.user.id, reason, {
+		await StarTransactionLogger.logTransaction(targetUser.id, amount, "SUBTRACT_FAILED", interaction.user.id, reason, {
 			command: "remove-coin",
 			force: force,
 			error: error.message,
@@ -225,7 +225,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setDescription(error.message || "Có lỗi xảy ra khi trừ Star!")
 			.addFields([
 				{ name: "👤 Target User", value: `${targetUser.username} (${targetUser.id})`, inline: true },
-				{ name: "💸 Amount", value: `${zigoldEmoji} ${amount.toLocaleString()} Star`, inline: true },
+				{ name: "💸 Amount", value: `${starCoinEmoji} ${amount.toLocaleString()} Star`, inline: true },
 				{ name: "⚡ Force Mode", value: force ? "Enabled" : "Disabled", inline: true },
 				{ name: "🔍 Reason", value: reason, inline: false },
 			])

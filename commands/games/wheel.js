@@ -3,7 +3,7 @@ const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests");
 
 const maxBet = 250000;
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const wheelEmoji = "🎡"; // Biểu tượng bánh xe
 const fireEmoji = "🔥"; // Biểu tượng lửa
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh

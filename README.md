@@ -149,7 +149,7 @@ Thử lần lượt trong server:
 cs daily
 cs hunt
 cs zoo
-cs sao
+cs star
 cs taikhoan
 /help
 ```

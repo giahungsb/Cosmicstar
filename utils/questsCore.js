@@ -11,7 +11,7 @@ const questTypes = {
 		description: "Hunt {target} animals",
 		emoji: "🏹",
 		baseTarget: 10,
-		baseReward: { zigold: 500, xp: 25 },
+		baseReward: { star: 500, xp: 25 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -23,7 +23,7 @@ const questTypes = {
 		description: "Feed your pets {target} times",
 		emoji: "🍖",
 		baseTarget: 1,
-		baseReward: { zigold: 300, xp: 15 },
+		baseReward: { star: 300, xp: 15 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -35,7 +35,7 @@ const questTypes = {
 		description: "Play with pets {target} times",
 		emoji: "🎾",
 		baseTarget: 1,
-		baseReward: { zigold: 300, xp: 15 },
+		baseReward: { star: 300, xp: 15 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -47,7 +47,7 @@ const questTypes = {
 		description: "Win {target} gambling games",
 		emoji: "🎰",
 		baseTarget: 3,
-		baseReward: { zigold: 800, xp: 35 },
+		baseReward: { star: 800, xp: 35 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -59,7 +59,7 @@ const questTypes = {
 		description: "Win {target} battles",
 		emoji: "⚔️",
 		baseTarget: 2,
-		baseReward: { zigold: 600, xp: 30 },
+		baseReward: { star: 600, xp: 30 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -73,7 +73,7 @@ const questTypes = {
 		description: "Cầu may cho bạn bè {target} lần",
 		emoji: "🍀",
 		baseTarget: 2,
-		baseReward: { zigold: 300, xp: 15 },
+		baseReward: { star: 300, xp: 15 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -85,7 +85,7 @@ const questTypes = {
 		description: "Tặng cookie cho bạn bè {target} lần",
 		emoji: "🍪",
 		baseTarget: 2,
-		baseReward: { zigold: 250, xp: 12 },
+		baseReward: { star: 250, xp: 12 },
 		difficulty: {
 			easy: { multiplier: 1, label: "Easy" },
 			medium: { multiplier: 2, label: "Medium" },
@@ -105,7 +105,7 @@ function makeDailyQuest(type, difficulty, now = new Date()) {
 		target,
 		progress: 0,
 		reward: {
-			zigold: Math.ceil(questConfig.baseReward.zigold * difficultyConfig.multiplier),
+			star: Math.ceil(questConfig.baseReward.star * difficultyConfig.multiplier),
 			xp: Math.ceil(questConfig.baseReward.xp * difficultyConfig.multiplier),
 		},
 		completed: false,

@@ -5,7 +5,7 @@ const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm 
 const { consumeSellSnapshot } = require("../../utils/shopCore.js");
 
 const sellEmoji = "💰"; // Sell emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const gemEmoji = "💎"; // Gem emoji
 const starEmoji = "⭐"; // Star emoji
@@ -153,7 +153,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.addFields(
 				{
 					name: `${sellEmoji} Sale Summary`,
-					value: `🦁 **${saleResult.totalAnimals}** ${rarity} animals\n${zigoldEmoji} **+${saleResult.totalValue.toLocaleString()}** Star`,
+					value: `🦁 **${saleResult.totalAnimals}** ${rarity} animals\n${starCoinEmoji} **+${saleResult.totalValue.toLocaleString()}** Star`,
 					inline: true,
 				},
 				{
@@ -163,7 +163,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				},
 				{
 					name: `${sparkleEmoji} New Balance`,
-					value: `${zigoldEmoji} **${saleResult.newBalance.toLocaleString()}** Star`,
+					value: `${starCoinEmoji} **${saleResult.newBalance.toLocaleString()}** Star`,
 					inline: true,
 				},
 			)
@@ -177,7 +177,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		if (saleResult.animalsSold && saleResult.animalsSold.length <= 6) {
 			let soldDetails = "";
 			for (const animal of saleResult.animalsSold) {
-				soldDetails += `${animal.emoji} **${animal.count}x** ${animal.name} - ${animal.value.toLocaleString()} ${zigoldEmoji}\n`;
+				soldDetails += `${animal.emoji} **${animal.count}x** ${animal.name} - ${animal.value.toLocaleString()} ${starCoinEmoji}\n`;
 			}
 			successEmbed.addFields({
 				name: `${sparkleEmoji} Animals Sold`,

@@ -55,7 +55,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		reason: `TTS command by ${user.tag}`,
 	});
 
-	Msg = await thread.send({
+	await thread.send({
 		content: `🎤 **TTS Started**  
 		🔊 Voice Channel: ${voiceChannel.name}  
 		👤 User: ${user.tag}  

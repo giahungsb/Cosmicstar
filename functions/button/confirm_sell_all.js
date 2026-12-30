@@ -5,7 +5,7 @@ const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm 
 const { consumeSellSnapshot } = require("../../utils/shopCore.js");
 
 const sellEmoji = "💰"; // Sell emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const gemEmoji = "💎"; // Gem emoji
 const starEmoji = "⭐"; // Star emoji
@@ -114,7 +114,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.addFields(
 				{
 					name: `${sellEmoji} Total Sale`,
-					value: `🦁 **${saleResult.totalAnimals.toLocaleString()}** animals sold\n${zigoldEmoji} **+${saleResult.totalValue.toLocaleString()}** Star earned`,
+					value: `🦁 **${saleResult.totalAnimals.toLocaleString()}** animals sold\n${starCoinEmoji} **+${saleResult.totalValue.toLocaleString()}** Star earned`,
 					inline: true,
 				},
 				{
@@ -124,7 +124,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				},
 				{
 					name: `${sparkleEmoji} New Balance`,
-					value: `${zigoldEmoji} **${saleResult.newBalance.toLocaleString()}** Star`,
+					value: `${starCoinEmoji} **${saleResult.newBalance.toLocaleString()}** Star`,
 					inline: true,
 				},
 			)

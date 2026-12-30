@@ -19,7 +19,7 @@ function claimGiveXp(senderId, receiverId) {
 	return true;
 }
 
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const giftEmoji = "🎁"; // Gift emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const heartEmoji = "💖"; // Heart emoji
@@ -112,10 +112,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Check if sender has enough Star
 		if (senderBalance < amount) {
 			const insufficientEmbed = new EmbedBuilder()
-				.setTitle(`${zigoldEmoji} Không đủ Star`)
+				.setTitle(`${starCoinEmoji} Không đủ Star`)
 				.setColor("#FF6B6B")
 				.setDescription(
-					`Bạn không có đủ Star để tặng!\n\n${zigoldEmoji} **Số dư hiện tại:** ${senderBalance.toLocaleString()} Star\n${giftEmoji} **Số tiền muốn tặng:** ${amount.toLocaleString()} Star\n${sparkleEmoji} **Cần thêm:** ${(amount - senderBalance).toLocaleString()} Star`,
+					`Bạn không có đủ Star để tặng!\n\n${starCoinEmoji} **Số dư hiện tại:** ${senderBalance.toLocaleString()} Star\n${giftEmoji} **Số tiền muốn tặng:** ${amount.toLocaleString()} Star\n${sparkleEmoji} **Cần thêm:** ${(amount - senderBalance).toLocaleString()} Star`,
 				)
 				.addFields({
 					name: "💡 Gợi ý",
@@ -187,13 +187,13 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setTitle(`${giftEmoji} Tặng Star thành công! ${heartEmoji}`)
 			.setColor("#00D4AA")
 			.setDescription(
-				`**${senderName}** đã tặng **${amount.toLocaleString()} Star** ${zigoldEmoji} cho **${receiverName}**!` +
+				`**${senderName}** đã tặng **${amount.toLocaleString()} Star** ${starCoinEmoji} cho **${receiverName}**!` +
 					(message ? `\n\n${sparkleEmoji} **Lời nhắn:** *"${message}"*` : ""),
 			)
 			.addFields(
 				{
 					name: `${handshakeEmoji} Giao dịch`,
-					value: `**${amount.toLocaleString()}** Star ${zigoldEmoji}`,
+					value: `**${amount.toLocaleString()}** Star ${starCoinEmoji}`,
 					inline: true,
 				},
 				{
@@ -326,12 +326,12 @@ async function sendReceiverNotification(receiver, sender, amount, message, newBa
 			.setTitle(`${giftEmoji} Bạn nhận được Star! ${heartEmoji}`)
 			.setColor("#00D4AA")
 			.setDescription(
-				`**${senderName}** đã tặng bạn **${amount.toLocaleString()} Star** ${zigoldEmoji}!` +
+				`**${senderName}** đã tặng bạn **${amount.toLocaleString()} Star** ${starCoinEmoji}!` +
 					(message ? `\n\n${sparkleEmoji} **Lời nhắn:** *"${message}"*` : ""),
 			)
 			.addFields(
 				{
-					name: `${zigoldEmoji} Số tiền nhận được`,
+					name: `${starCoinEmoji} Số tiền nhận được`,
 					value: `${amount.toLocaleString()} Star`,
 					inline: true,
 				},

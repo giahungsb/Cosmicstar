@@ -5,7 +5,7 @@ const { updateQuestProgress } = require("./quests.js");
 const maxBet = 250000;
 const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
 const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
-const zigold = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const spin = "🔄"; // Spinning emoji for animation
 const heads = "🟦"; // Blue square for heads
 const tails = "🟥"; // Red square for tails
@@ -103,7 +103,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				)
 				.addFields({
 					name: "💡 Gợi ý",
-					value: "Sử dụng `/sao` để kiểm tra số dư hoặc chơi các trò chơi khác để kiếm Star!",
+					value: "Sử dụng `/star` để kiểm tra số dư hoặc chơi các trò chơi khác để kiếm Star!",
 				});
 			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 		}
@@ -112,10 +112,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		// Initial embed with spinning animation
 		const spinningEmbed = new EmbedBuilder()
-			.setTitle(`${zigold} Star Coinflip`)
+			.setTitle(`${starCoinEmoji} Star Coinflip`)
 			.setColor("#FFD700")
 			.setDescription(
-				`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n${spin} Đồng xu đang quay...`,
+				`**${userName}** đã cược **${starCoinEmoji} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n${spin} Đồng xu đang quay...`,
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
@@ -157,8 +157,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 				committed = true;
 				const newBalance = Number(updateResult.coin || 0);
 				const resultText = win
-					? `${resultEmoji} **${displayResult}** - Bạn thắng **${zigold} ${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`
-					: `${resultEmoji} **${displayResult}** - Bạn thua **${zigold} ${bet.toLocaleString()} Star**... 😢`;
+					? `${resultEmoji} **${displayResult}** - Bạn thắng **${starCoinEmoji} ${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`
+					: `${resultEmoji} **${displayResult}** - Bạn thua **${starCoinEmoji} ${bet.toLocaleString()} Star**... 😢`;
 				const embedColor = win ? "#00FF00" : "#FF0000";
 
 				if (win) {
@@ -168,10 +168,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 				}
 
 				const finalEmbed = new EmbedBuilder()
-					.setTitle(`${zigold} Star Coinflip - Kết quả`)
+					.setTitle(`${starCoinEmoji} Star Coinflip - Kết quả`)
 					.setColor(embedColor)
 					.setDescription(
-						`**${userName}** đã cược **${zigold} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n` +
+						`**${userName}** đã cược **${starCoinEmoji} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n` +
 							`🎯 ${words.result ?? "Kết quả"}: ${resultText}\n\n` +
 							`💰 Số dư mới: **${newBalance.toLocaleString()} Star**`,
 					)

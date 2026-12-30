@@ -6,10 +6,10 @@ const { updateQuestProgress } = require("./quests.js");
 const PLAY_COOLDOWN = 6 * 60 * 60 * 1000; // 6 hours
 const HAPPINESS_GAIN = 15; // Happiness gained from playing
 const XP_REWARD = 20; // XP reward for playing
-const ZIGOLD_REWARD = 30; // Star reward for playing
+const STAR_REWARD = 30; // Star reward for playing
 
 const playEmoji = "🎾"; // Play emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const happinessEmoji = "💖"; // Happiness emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const petEmoji = "🐾"; // Pet emoji
@@ -23,7 +23,7 @@ const PLAY_ACTIVITIES = [
 		emoji: "🎾",
 		happiness: 15,
 		xp: 20,
-		zigold: 30,
+		star: 30,
 		messages: [
 			"đang chạy theo quả bóng một cách háo hức!",
 			"đã bắt được quả bóng và mang về cho bạn!",
@@ -36,7 +36,7 @@ const PLAY_ACTIVITIES = [
 		emoji: "🤸",
 		happiness: 12,
 		xp: 15,
-		zigold: 25,
+		star: 25,
 		messages: [
 			"đang lăn lộn trên sàn một cách vui vẻ!",
 			"nhảy lên nhảy xuống rất hào hứng!",
@@ -49,7 +49,7 @@ const PLAY_ACTIVITIES = [
 		emoji: "🔍",
 		happiness: 18,
 		xp: 25,
-		zigold: 40,
+		star: 40,
 		messages: [
 			"đang ngửi tìm kiếm khắp nơi!",
 			"đã tìm thấy thứ gì đó thú vị!",
@@ -62,7 +62,7 @@ const PLAY_ACTIVITIES = [
 		emoji: "🤗",
 		happiness: 20,
 		xp: 10,
-		zigold: 20,
+		star: 20,
 		messages: [
 			"đang nằm trong lòng bạn thật ấm áp!",
 			"cọ sát vào bạn một cách âu yếm!",
@@ -142,7 +142,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const rarityMultiplier = getRarityMultiplier(randomAnimal.rarity);
 		const finalHappiness = Math.floor(randomActivity.happiness * rarityMultiplier);
 		const finalXP = Math.floor(randomActivity.xp * rarityMultiplier);
-		const finalSao = Math.floor(randomActivity.zigold * rarityMultiplier);
+		const finalSao = Math.floor(randomActivity.star * rarityMultiplier);
 
 		// Calculate new happiness (max 100)
 		const newHappiness = Math.min(100, currentHappiness + finalHappiness);
@@ -318,7 +318,7 @@ async function showPlaySuccess(
 	newHappiness,
 	happinessGain,
 	xpGain,
-	zigoldGain,
+	starGain,
 	userName,
 ) {
 	const happinessBar = getHappinessBar(newHappiness);
@@ -329,7 +329,7 @@ async function showPlaySuccess(
 	description += `${animal.emoji} **${animal.name}** ${randomMessage}\n\n`;
 	description += `${happinessEmoji} **+${happinessGain} Happiness** (${oldHappiness} → ${newHappiness})\n`;
 	description += `✨ **+${xpGain} XP**\n`;
-	description += `${zigoldEmoji} **+${zigoldGain} Star**\n\n`;
+	description += `${starCoinEmoji} **+${starGain} Star**\n\n`;
 	description += `${happinessEmoji} **Happiness:** ${happinessBar} ${newHappiness}/100\n`;
 
 	// Add rarity bonus message

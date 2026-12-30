@@ -26,7 +26,7 @@ const HUNT_COOLDOWN = 0; // Cosmicstar: bỏ cooldown hunt theo yêu cầu (săn
 const LOOTBOX_CHANCE = animals.lootbox.chance;
 
 const huntEmoji = "🏹"; // Biểu tượng săn bắn
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const gemEmoji = "💎"; // Biểu tượng đá quý
 const crownEmoji = "👑"; // Biểu tượng vương miện
@@ -273,7 +273,7 @@ async function showInsufficientFunds(interaction, huntCost, userCoin) {
 		.setTitle(`❌ ${gemEmoji} Không đủ Star!`)
 		.setColor("#FF4757")
 		.setDescription(
-			`**Oops!** ${sparkleEmoji} Bạn cần **${huntCost.toLocaleString()}** ${zigoldEmoji} Star để hunt!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Kiếm thêm Star miễn phí bằng \`/daily\`, \`/dilam\`, \`/dovui\`, \`/rutque\` hoặc \`/pray\` nha!`,
+			`**Oops!** ${sparkleEmoji} Bạn cần **${huntCost.toLocaleString()}** ${starCoinEmoji} Star để hunt!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${starCoinEmoji}\n\n🔄 Kiếm thêm Star miễn phí bằng \`/daily\`, \`/dilam\`, \`/dovui\`, \`/rutque\` hoặc \`/pray\` nha!`,
 		)
 		.setFooter({
 			text: `${huntEmoji} Daily đang chờ thì đi làm/đố vui/rút quẻ/cầu may vẫn kiếm được Star!`,
@@ -364,7 +364,7 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 		// Prepare lootbox rewards if found
 		const lootboxRewards = {};
 		if (lootboxResult && lootboxResult.found) {
-			lootboxRewards.coin = lootboxResult.zigoldReward;
+			lootboxRewards.coin = lootboxResult.starReward;
 			lootboxRewards.lootboxes = 1; // Give 1 lootbox
 		}
 
@@ -493,12 +493,12 @@ function checkLevelUp(oldUserData, newUserData) {
 function checkLootbox(userDB, huntResult) {
 	if (Math.random() <= LOOTBOX_CHANCE) {
 		const rewards = animals.lootbox.rewards;
-		const zigoldReward = Math.floor(Math.random() * (rewards.zigold.max - rewards.zigold.min + 1)) + rewards.zigold.min;
+		const starReward = Math.floor(Math.random() * (rewards.star.max - rewards.star.min + 1)) + rewards.star.min;
 		const xpReward = Math.floor(Math.random() * (rewards.bonus_xp.max - rewards.bonus_xp.min + 1)) + rewards.bonus_xp.min;
 
 		return {
 			found: true,
-			zigoldReward,
+			starReward,
 			xpReward,
 		};
 	}
@@ -599,7 +599,7 @@ async function sendHuntSuccessMessage(interaction, huntResult, xpReward, huntCos
 	if (lootboxResult.found) {
 		embed.addFields({
 			name: "📦 Nhặt được hộp quà sao!",
-			value: `\`+1\` hộp · \`+${fmt(lootboxResult.zigoldReward)}\` Star · \`+${fmt(lootboxResult.xpReward)}\` XP — mở bằng \`/lootbox\` nha!`,
+			value: `\`+1\` hộp · \`+${fmt(lootboxResult.starReward)}\` Star · \`+${fmt(lootboxResult.xpReward)}\` XP — mở bằng \`/lootbox\` nha!`,
 			inline: false,
 		});
 	}

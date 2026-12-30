@@ -129,6 +129,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				let GuildSetting = await DataBase.ZiGuild.findOne({ guildId });
 				if (!GuildSetting) GuildSetting = new DataBase.ZiGuild({ guildId });
 				if (!GuildSetting.joinToCreate) GuildSetting.joinToCreate = {};
+				const wasEnabled = Boolean(GuildSetting.joinToCreate.enabled);
 				GuildSetting.joinToCreate.enabled = false;
 				if (typeof GuildSetting.markModified === "function") GuildSetting.markModified("joinToCreate");
 				await GuildSetting.save();
@@ -143,10 +144,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 				}
 
 				if (guildSettings?.has(guildId)) {
-					guildSettings.get(guildId).joinToCreate.enabled = false;
+					const cached = guildSettings.get(guildId).joinToCreate;
+					if (cached) cached.enabled = false;
 				}
 
-				if (updatedGuild) {
+				if (wasEnabled) {
 					await interaction.followUp({
 						content: `Join-to-create has been disabled.`,
 						ephemeral: true,

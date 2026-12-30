@@ -1,8 +1,8 @@
 const { EmbedBuilder, ApplicationCommandOptionType } = require("discord.js");
 const { useHooks } = require("zihooks");
-const { SaoManager, SaoTransactionLogger } = require("../../utils/zigoldManager");
+const { StarManager, StarTransactionLogger } = require("../../utils/starManager");
 
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 
 module.exports.data = {
 	name: "add-coin",
@@ -69,14 +69,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 	try {
 		// Validate user và amount
-		await SaoManager.validateUser(targetUser);
-		await SaoManager.validateAmount(amount);
+		await StarManager.validateUser(targetUser);
+		await StarManager.validateAmount(amount);
 
 		// Defer reply để có thời gian xử lý
 		await interaction.deferReply();
 
 		// Log transaction bắt đầu
-		await SaoTransactionLogger.logTransaction(targetUser.id, amount, "ADD_START", interaction.user.id, reason, {
+		await StarTransactionLogger.logTransaction(targetUser.id, amount, "ADD_START", interaction.user.id, reason, {
 			command: "add-coin",
 			guildId: interaction.guild?.id,
 		});
@@ -108,7 +108,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const userLevel = updatedUser.level || 1;
 
 		// Log transaction thành công
-		await SaoTransactionLogger.logTransaction(targetUser.id, amount, "ADD_SUCCESS", interaction.user.id, reason, {
+		await StarTransactionLogger.logTransaction(targetUser.id, amount, "ADD_SUCCESS", interaction.user.id, reason, {
 			command: "add-coin",
 			guildId: interaction.guild?.id,
 			newBalance: newBalance,
@@ -116,10 +116,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 		});
 
 		// Tạo embed thành công
-		const successEmbed = await SaoManager.createSuccessEmbed(targetUser, amount, newBalance, userLevel, interaction.user);
+		const successEmbed = await StarManager.createSuccessEmbed(targetUser, amount, newBalance, userLevel, interaction.user);
 
 		// Gửi thông báo cho user (nếu có thể)
-		const dmSent = await SaoManager.sendUserNotification(targetUser, amount, newBalance, userLevel, interaction.client.user);
+		const dmSent = await StarManager.sendUserNotification(targetUser, amount, newBalance, userLevel, interaction.client.user);
 
 		// Thêm thông tin về DM status
 		if (dmSent) {
@@ -141,7 +141,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		console.error("[ADD-COIN-ERROR]", error);
 
 		// Log transaction thất bại
-		await SaoTransactionLogger.logTransaction(targetUser.id, amount, "ADD_FAILED", interaction.user.id, reason, {
+		await StarTransactionLogger.logTransaction(targetUser.id, amount, "ADD_FAILED", interaction.user.id, reason, {
 			command: "add-coin",
 			error: error.message,
 			guildId: interaction.guild?.id,
@@ -153,7 +153,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setDescription(error.message || "Có lỗi xảy ra khi thêm Star!")
 			.addFields([
 				{ name: "👤 Target User", value: `${targetUser.username} (${targetUser.id})`, inline: true },
-				{ name: "💎 Amount", value: `${zigoldEmoji} ${amount.toLocaleString()} Star`, inline: true },
+				{ name: "💎 Amount", value: `${starCoinEmoji} ${amount.toLocaleString()} Star`, inline: true },
 				{ name: "🔍 Reason", value: reason, inline: false },
 			])
 			.setFooter({

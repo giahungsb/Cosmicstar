@@ -3,14 +3,14 @@ const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
 const cookieEmoji = "🍪"; // Biểu tượng cookie
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const heartEmoji = "💖"; // Biểu tượng trái tim
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const giftEmoji = "🎁"; // Biểu tượng quà tặng
 const starEmoji = "⭐"; // Biểu tượng ngôi sao
 
 const COOKIE_COOLDOWN = 5 * 60 * 1000; // Cosmicstar: 5 phút (bản gốc 10 giây = farm ~1800 Star/giờ)
-const COOKIE_ZIGOLD_REWARD = 5; // Phần thưởng Star cho việc tặng cookie
+const COOKIE_STAR_REWARD = 5; // Phần thưởng Star cho việc tặng cookie
 const COOKIE_XP_REWARD = 2; // Phần thưởng XP cho việc tặng cookie
 const SPECIAL_COOKIE_CHANCE = 0.05; // 5% cơ hội cho cookie đặc biệt
 
@@ -148,7 +148,7 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 
 	// Determine if special cookie
 	const isSpecialCookie = Math.random() < SPECIAL_COOKIE_CHANCE;
-	const zigoldBonus = isSpecialCookie ? COOKIE_ZIGOLD_REWARD * 3 : COOKIE_ZIGOLD_REWARD;
+	const starBonus = isSpecialCookie ? COOKIE_STAR_REWARD * 3 : COOKIE_STAR_REWARD;
 	const xpBonus = isSpecialCookie ? COOKIE_XP_REWARD * 2 : COOKIE_XP_REWARD;
 
 	// Đảm bảo hồ sơ người tặng tồn tại TRƯỚC (upsert theo userID thuần).
@@ -259,7 +259,7 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 	try {
 		rewardResult = await DataBase.ZiUser.findOneAndUpdate(
 			{ userID: userId },
-			{ $inc: { coin: zigoldBonus } },
+			{ $inc: { coin: starBonus } },
 			{ new: true },
 		);
 	} catch (error) {
@@ -301,7 +301,7 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 		.addFields(
 			{
 				name: `${giftEmoji} Giver Rewards`,
-				value: `${zigoldEmoji} **+${zigoldBonus}** Star\n${starEmoji} **+${xpBonus}** XP`,
+				value: `${starCoinEmoji} **+${starBonus}** Star\n${starEmoji} **+${xpBonus}** XP`,
 				inline: true,
 			},
 			{
@@ -427,7 +427,7 @@ async function showCookieStats(interaction, DataBase) {
 	if (cookiesGiven === 0) {
 		statsEmbed.addFields({
 			name: `${sparkleEmoji} Tip`,
-			value: `Hãy tặng cookie đầu tiên cho ai đó để nhận ${zigoldEmoji} Star và ${starEmoji} XP!`,
+			value: `Hãy tặng cookie đầu tiên cho ai đó để nhận ${starCoinEmoji} Star và ${starEmoji} XP!`,
 			inline: false,
 		});
 	} else if (cookiesGiven < 5) {

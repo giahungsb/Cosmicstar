@@ -154,7 +154,7 @@ function simulateBattle(userDB, rng = Math.random) {
 		const winMultiplier = Math.min(powerRatio, 1.6);
 		return {
 			victory: true,
-			zigoldReward: Math.floor(BATTLE_ENTRY_COST * (1.1 + winMultiplier * 0.25)),
+			starReward: Math.floor(BATTLE_ENTRY_COST * (1.1 + winMultiplier * 0.25)),
 			xpReward: Math.floor(baseXP * (1.2 + winMultiplier * 0.3)),
 			userTeam,
 			aiTeam,
@@ -168,7 +168,7 @@ function simulateBattle(userDB, rng = Math.random) {
 	}
 	return {
 		victory: false,
-		zigoldReward: Math.floor(BATTLE_ENTRY_COST * 0.2),
+		starReward: Math.floor(BATTLE_ENTRY_COST * 0.2),
 		xpReward: Math.floor(baseXP * 0.5),
 		userTeam,
 		aiTeam,

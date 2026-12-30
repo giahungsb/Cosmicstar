@@ -117,8 +117,8 @@ module.exports.create = async ({ interaction, lang, db }) => {
 		createdBy: interaction.user.id,
 	});
 
-	syncToCache(record);
-	await deployGuildCommands(interaction.client, interaction.guild.id);
+	await manager?.execute({ action: "syncToCache", record: record });
+	await manager?.execute({ action: "deployGuildCommands", client: interaction.client, guildId: interaction.guild.id });
 
 	const proxyHint =
 		type === "proxy" && payloadCheck.value.proxyMeta?.subcommand ?

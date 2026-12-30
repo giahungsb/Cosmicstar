@@ -18,7 +18,7 @@ module.exports.data = {
 			options: [
 				{ type: 3, name: "tieude", description: "Tiêu đề thông báo", required: true, max_length: 100 },
 				{ type: 3, name: "noidung", description: "Nội dung thông báo", required: true, max_length: 1000 },
-				{ type: 4, name: "sao", description: "Quà Star mỗi người (0 = không quà)", required: false, min_value: 0, max_value: 100000 },
+				{ type: 4, name: "star", description: "Quà Star mỗi người (0 = không quà)", required: false, min_value: 0, max_value: 100000 },
 				{ type: 4, name: "hop", description: "Quà hộp lootbox mỗi người", required: false, min_value: 0, max_value: 100 },
 			],
 		},
@@ -70,7 +70,7 @@ module.exports.execute = async ({ interaction }) => {
 	if (sub === "tao") {
 		const title = interaction.options.getString("tieude")?.trim();
 		const message = interaction.options.getString("noidung")?.trim();
-		const giftCoin = interaction.options.getInteger("sao") || 0;
+		const giftCoin = interaction.options.getInteger("star") || 0;
 		const giftLootbox = interaction.options.getInteger("hop") || 0;
 		if (!title || !message) {
 			return interaction.reply({ content: "❌ Cần đủ tiêu đề và nội dung nha!", ephemeral: true });

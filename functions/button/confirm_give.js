@@ -8,7 +8,7 @@ const GIVE_COOLDOWN = 30 * 1000;
 const MAX_GIVE_PER_DAY = 10;
 
 const giveEmoji = "🎁"; // Give emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const heartEmoji = "💖"; // Heart emoji
 const arrowEmoji = "➡️"; // Arrow emoji

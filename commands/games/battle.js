@@ -9,7 +9,7 @@ const BATTLE_COOLDOWN = 25 * 1000; // 25 giây
 const BATTLE_ENTRY_COST = 150; // Chi phí Star để tham gia chiến đấu
 
 const battleEmoji = "⚔️"; // Biểu tượng chiến đấu
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const gemEmoji = "💎"; // Biểu tượng đá quý
 const crownEmoji = "👑"; // Biểu tượng vương miện
@@ -279,7 +279,7 @@ async function showInsufficientFunds(interaction, battleCost, userCoin) {
 		.setTitle(`❌ ${gemEmoji} Không đủ Star!`)
 		.setColor("#FF4757")
 		.setDescription(
-			`**Oops!** ${sparkleEmoji} Bạn cần **${battleCost.toLocaleString()}** ${zigoldEmoji} Star để battle!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${zigoldEmoji}\n\n🔄 Hãy claim daily hoặc hunt để kiếm thêm Star!`,
+			`**Oops!** ${sparkleEmoji} Bạn cần **${battleCost.toLocaleString()}** ${starCoinEmoji} Star để battle!\n\n💰 **Số dư hiện tại:** ${userCoin.toLocaleString()} ${starCoinEmoji}\n\n🔄 Hãy claim daily hoặc hunt để kiếm thêm Star!`,
 		)
 		.setFooter({
 			text: `${battleEmoji} Sử dụng /daily để nhận Star miễn phí!`,
@@ -307,7 +307,7 @@ async function updateUserBattle(DataBase, userId, now, battleResult, ZiRank, old
 					lastBattle: now,
 				},
 				$inc: {
-					coin: battleResult.zigoldReward - battleResult.battleCost,
+					coin: battleResult.starReward - battleResult.battleCost,
 					[`battleStats.${battleResult.victory ? "wins" : "losses"}`]: 1,
 					"battleStats.total": 1,
 				},
@@ -357,7 +357,7 @@ async function showBattleResult(interaction, battleResult, userDB) {
 	const wins = battleStats.wins + (victory ? 1 : 0);
 	const losses = battleStats.losses + (victory ? 0 : 1);
 	const winRate = wins + losses > 0 ? Math.round((wins / (wins + losses)) * 100) : 0;
-	const netSao = battleResult.zigoldReward - battleResult.battleCost;
+	const netSao = battleResult.starReward - battleResult.battleCost;
 
 	const embed = new EmbedBuilder()
 		.setTitle(victory ? `⚔️ CHIẾN THẮNG! 🎉` : `⚔️ Thua rồi... 💔`)

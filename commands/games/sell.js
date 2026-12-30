@@ -4,7 +4,7 @@ const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
 
 const sellEmoji = "💰"; // Sell emoji
-const zigoldEmoji = "✨"; // Star emoji
+const starCoinEmoji = "✨"; // Star emoji
 const sparkleEmoji = "✨"; // Sparkle emoji
 const gemEmoji = "💎"; // Gem emoji
 const crownEmoji = "👑"; // Crown emoji
@@ -193,7 +193,7 @@ async function showSellMenu(interaction, userDB, userName, ephemeral = false) {
 		.setColor("#4CAF50")
 		.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
 		.setDescription(
-			`${sparkleEmoji} **Chọn rarity để bán animals!**\n\n**${crownEmoji} Collection Overview:**\n${zigoldEmoji} **Total Value:** \`${totalValue.toLocaleString()}\` Star\n🦁 **Total Animals:** \`${totalAnimals.toLocaleString()}\``,
+			`${sparkleEmoji} **Chọn rarity để bán animals!**\n\n**${crownEmoji} Collection Overview:**\n${starCoinEmoji} **Total Value:** \`${totalValue.toLocaleString()}\` Star\n🦁 **Total Animals:** \`${totalAnimals.toLocaleString()}\``,
 		)
 		.setFooter({
 			text: "💡 Chọn một option để bán toàn bộ animals của rarity đó!",
@@ -217,7 +217,7 @@ async function showSellMenu(interaction, userDB, userName, ephemeral = false) {
 		if (rarityStats[rarity].count > 0) {
 			embed.addFields({
 				name: `${rarityEmojis[rarity]} ${rarity.charAt(0).toUpperCase() + rarity.slice(1)}`,
-				value: `**Count:** ${rarityStats[rarity].count}\n**Value:** ${zigoldEmoji} ${rarityStats[rarity].value.toLocaleString()}`,
+				value: `**Count:** ${rarityStats[rarity].count}\n**Value:** ${starCoinEmoji} ${rarityStats[rarity].value.toLocaleString()}`,
 				inline: true,
 			});
 		}
@@ -289,15 +289,15 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 
 		if (sellCount <= 0) continue;
 
-		const zigoldEarned = animalData.value * sellCount;
-		totalSaoEarned += zigoldEarned;
+		const starEarned = animalData.value * sellCount;
+		totalSaoEarned += starEarned;
 		totalAnimalsSold += sellCount;
 
 		animalsSold.push({
 			name: animalData.displayName || animalData.name,
 			emoji: animalData.emoji,
 			count: sellCount,
-			value: zigoldEarned,
+			value: starEarned,
 			huntKey: huntKey,
 		});
 
@@ -382,7 +382,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 				inline: true,
 			},
 			{
-				name: `${zigoldEmoji} Star Earned`,
+				name: `${starCoinEmoji} Star Earned`,
 				value: `**+${totalSaoEarned.toLocaleString()}** Star`,
 				inline: true,
 			},
@@ -402,7 +402,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 	if (animalsSold.length <= 5) {
 		let soldDetails = "";
 		for (const animal of animalsSold) {
-			soldDetails += `${animal.emoji} **${animal.count}x** ${animal.name} - ${animal.value.toLocaleString()} ${zigoldEmoji}\n`;
+			soldDetails += `${animal.emoji} **${animal.count}x** ${animal.name} - ${animal.value.toLocaleString()} ${starCoinEmoji}\n`;
 		}
 		successEmbed.addFields({
 			name: `${sparkleEmoji} Sale Details`,

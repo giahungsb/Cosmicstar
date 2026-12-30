@@ -7,7 +7,7 @@ const GIVE_COOLDOWN = 30 * 1000; // 30 giây giữa các lần tặng
 const MAX_GIVE_PER_DAY = 10; // Tối đa 10 lần tặng mỗi ngày
 
 const giveEmoji = "🎁"; // Biểu tượng tặng
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const sparkleEmoji = "✨"; // Biểu tượng lấp lánh
 const heartEmoji = "💖"; // Biểu tượng trái tim
 const petEmoji = "🐾"; // Biểu tượng thú cưng

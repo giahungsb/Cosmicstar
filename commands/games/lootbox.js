@@ -12,12 +12,12 @@ const fboxShake = "💫"; // Hộp huyền thoại lắc
 const fboxOpen = "🎆"; // Hộp huyền thoại đã mở
 
 const maxBoxes = 100;
-const zigoldEmoji = "✨"; // Biểu tượng Star
+const starCoinEmoji = "✨"; // Biểu tượng Star
 const gemEmoji = "💎"; // Biểu tượng đá quý
 
 module.exports.data = {
 	name: "lootbox",
-	description: "Mở lootbox để nhận rewards ngẫu nhiên! Kiểm tra inventory bằng /sao",
+	description: "Mở lootbox để nhận rewards ngẫu nhiên! Kiểm tra inventory bằng /star",
 	type: 1,
 	options: [
 		{
@@ -136,7 +136,7 @@ async function openBox(interaction, DataBase, ZiRank) {
 
 	// Create animated messages
 	const text1 = `${blank} **| ${userName}** mở một lootbox\n${boxShake} **|** và tìm thấy...`;
-	const text2 = `${firstReward.emoji} **| ${userName}** mở một lootbox\n${boxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Star${weaponDropText(weaponDrop)}${failureText(failures)}`;
+	const text2 = `${firstReward.emoji} **| ${userName}** mở một lootbox\n${boxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.starReward.toLocaleString()} ${starCoinEmoji} Star${weaponDropText(weaponDrop)}${failureText(failures)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -199,7 +199,7 @@ async function openMultiple(interaction, count, DataBase, ZiRank) {
 	const totalSao = totals.totalSao;
 
 	const text1 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxShake} **|** và tìm thấy...`;
-	const text2 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxOpen} **|** và tìm thấy: ${rewardText}\n\n💰 **Tổng Star:** +${totalSao.toLocaleString()} ${zigoldEmoji}${weaponDropText(weaponDrop)}${failureText(failures)}`;
+	const text2 = `${blank} **| ${userName}** mở ${count} lootboxes\n${boxOpen} **|** và tìm thấy: ${rewardText}\n\n💰 **Tổng Star:** +${totalSao.toLocaleString()} ${starCoinEmoji}${weaponDropText(weaponDrop)}${failureText(failures)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -265,7 +265,7 @@ async function openFabledBox(interaction, DataBase, ZiRank) {
 
 	// Create animated messages for fabled box
 	const text1 = `${blank} **| ${userName}** mở một Fabled lootbox\n${fboxShake} **|** và tìm thấy...`;
-	const text2 = `${firstReward.emoji} **| ${userName}** mở một Fabled lootbox\n${fboxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.zigoldReward.toLocaleString()} ${zigoldEmoji} Star\n✨ **XP:** +${firstReward.xpReward || 0}${weaponDropText(weaponDrop)}${failureText(failures)}`;
+	const text2 = `${firstReward.emoji} **| ${userName}** mở một Fabled lootbox\n${fboxOpen} **|** và tìm thấy **${firstReward.displayName}**!\n\n💰 **Reward:** +${firstReward.starReward.toLocaleString()} ${starCoinEmoji} Star\n✨ **XP:** +${firstReward.xpReward || 0}${weaponDropText(weaponDrop)}${failureText(failures)}`;
 
 	await interaction.reply(text1);
 	setTimeout(async () => {
@@ -288,13 +288,13 @@ function weaponDropText(drop) {
 	return lines.length ? `\n${lines.join("\n")}` : "";
 }
 
-// Tổng thưởng: lootboxUtil đã cộng dồn zigoldReward/xpReward của
+// Tổng thưởng: lootboxUtil đã cộng dồn starReward/xpReward của
 // từng hộp vào nhóm, nên ở đây cộng thẳng, không nhân count nữa.
 function rewardTotals(reward) {
 	let totalSao = 0;
 	let totalXP = 0;
 	for (const rewardItem of reward.rewards) {
-		totalSao += rewardItem.zigoldReward || 0;
+		totalSao += rewardItem.starReward || 0;
 		totalXP += rewardItem.xpReward || 0;
 	}
 	return { totalSao, totalXP };

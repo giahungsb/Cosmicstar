@@ -102,7 +102,7 @@ module.exports.execute = async ({ interaction, lang, player }) => {
 			return;
 		}
 		case "unmute": {
-			const volumd = config?.PlayerConfig.volume ?? 100;
+			let volumd = config?.PlayerConfig.volume ?? 100;
 			if (volumd === "auto") {
 				volumd = DataBase ? ((await DataBase.ZiUser.findOne({ userID: user.id }))?.volume ?? 100) : 100;
 			}

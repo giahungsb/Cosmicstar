@@ -111,7 +111,7 @@ function lootboxOpenExpectedValue() {
 
 // EV lootbox mỗi hunt: 8% trúng -> thưởng ngay TB + 1 hộp để mở sau.
 function lootboxExpectedValue() {
-	const rewards = animals.lootbox.rewards.zigold;
+	const rewards = animals.lootbox.rewards.star;
 	const immediate = (rewards.min + rewards.max) / 2;
 	return animals.lootbox.chance * (immediate + lootboxOpenExpectedValue());
 }

@@ -28,7 +28,7 @@ Module._load = function (request, ...args) {
 	return originalLoad.call(this, request, ...args);
 };
 
-const { claimDaily, DAILY_COOLDOWN_MS } = require("../utils/dailyStreak.js");
+const { claimDaily, dailyResetWaitMs } = require("../utils/dailyStreak.js");
 const { waitText } = require("../utils/todayChecklist.js");
 const dailyCommand = require("../commands/utility/daily.js");
 const prayCommand = require("../commands/games/pray.js");
@@ -142,7 +142,7 @@ function embedText(payload) {
 	return [data.title, data.description, ...(data.fields || []).map((f) => `${f.name} ${f.value}`)].join("\n");
 }
 
-test("claimDaily: lastDaily chuỗi ISO cũ hơn 24h vẫn nhận được Sao", async () => {
+test("claimDaily: lastDaily chuỗi ISO ngày VN trước vẫn nhận được Sao", async () => {
 	const db = makeDB([
 		{
 			userID: "u1",
@@ -160,14 +160,14 @@ test("claimDaily: lastDaily chuỗi ISO cũ hơn 24h vẫn nhận được Sao",
 	assert.equal(db._users[0].coin, 1000 + result.totalReward);
 });
 
-test("claimDaily: bấm lần hai báo thời gian chờ thật, không tròn 24 giờ", async () => {
+test("claimDaily: bấm lần hai cùng ngày VN báo chờ tới 00:00 ngày mai", async () => {
 	const db = makeDB([{ userID: "u1", level: 1, coin: 1000, starterGranted: true, dailyStreak: 0, bestDailyStreak: 0 }]);
 	const first = await claimDaily(db, "u1", NOW);
 	assert.equal(first.ok, true);
 	const second = await claimDaily(db, "u1", new Date(NOW.getTime() + 60 * 1000));
 	assert.equal(second.ok, false);
-	assert.equal(second.waitMs, DAILY_COOLDOWN_MS - 60 * 1000);
-	assert.equal(waitText(second.waitMs), "23 giờ 59 phút");
+	assert.equal(second.waitMs, dailyResetWaitMs(new Date(NOW.getTime() + 60 * 1000)));
+	assert.equal(waitText(second.waitMs), "19 giờ 10 phút");
 	assert.equal(db._users[0].coin, 1000 + first.totalReward);
 });
 

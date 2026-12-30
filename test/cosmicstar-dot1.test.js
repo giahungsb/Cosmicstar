@@ -127,12 +127,12 @@ const DAY = 24 * HOUR;
 // 2026-12-27 10:00 giờ VN = 03:00 UTC
 const NOW = new Date("2026-12-27T03:00:00.000Z");
 
-test("chuỗi điểm danh: tăng khi nhận lại trong 48h, thưởng +10/ngày trần 200", async () => {
+test("chuỗi điểm danh: tăng khi claim ngày lịch VN liên tiếp, thưởng +10/ngày trần 200", async () => {
 	assert.equal(streakBonus(1), 10);
 	assert.equal(streakBonus(20), 200);
 	assert.equal(streakBonus(50), 200);
 	assert.equal(computeStreak({ dailyStreak: 3, lastDaily: new Date(NOW - 25 * HOUR) }, NOW), 4);
-	assert.equal(computeStreak({ dailyStreak: 3, lastDaily: new Date(NOW - 47 * HOUR) }, NOW), 4);
+	assert.equal(computeStreak({ dailyStreak: 3, lastDaily: new Date(NOW - 47 * HOUR) }, NOW), 1);
 
 	const db = makeDB([{ userID: "u1", level: 2, coin: 0, starterGranted: true, dailyStreak: 3, bestDailyStreak: 3, lastDaily: new Date(NOW - 25 * HOUR).toISOString() }]);
 	const res = await claimDaily(db, "u1", NOW);
@@ -144,7 +144,7 @@ test("chuỗi điểm danh: tăng khi nhận lại trong 48h, thưởng +10/ngà
 	assert.equal(db._users[0].dailyStreak, 4);
 });
 
-test("chuỗi điểm danh: đứt khi cách >= 48h, cooldown 24h chặn nhận sớm", async () => {
+test("chuỗi điểm danh: bỏ lỡ ngày lịch thì đứt, cùng ngày VN chặn nhận lại", async () => {
 	const db = makeDB([{ userID: "u1", level: 1, coin: 0, starterGranted: true, dailyStreak: 9, bestDailyStreak: 9, lastDaily: new Date(NOW - 49 * HOUR).toISOString() }]);
 	const res = await claimDaily(db, "u1", NOW);
 	assert.equal(res.ok, true);
@@ -169,7 +169,7 @@ test("mốc 7 ngày: tặng 1 hộp, chỉ nhận 1 lần trọn đời", async 
 
 	// Giả lập đứt chuỗi rồi leo lại tới 7: không tặng hộp lần hai.
 	db._users[0].dailyStreak = 6;
-	db._users[0].lastDaily = new Date(NOW.getTime() + DAY - 25 * HOUR).toISOString();
+	db._users[0].lastDaily = NOW.toISOString();
 	const res2 = await claimDaily(db, "u1", new Date(NOW.getTime() + DAY));
 	assert.equal(res2.streak, 7);
 	assert.equal(res2.milestonesHit.length, 0);

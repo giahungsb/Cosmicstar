@@ -634,13 +634,17 @@ test("daily mốc 30 ngày: thêm title bằng $addToSet, không ghi đè invent
 	assert.equal(titleUpdate.update.$set.inventory, undefined, "không $set toàn bộ inventory");
 });
 
-// ---- 8. Streak homnay theo cửa sổ 48h
-test("todayChecklist: nghỉ quá 48h hiện streak 0, trong 48h giữ nguyên", () => {
+// ---- 8. Streak homnay theo ngày lịch VN
+test("todayChecklist: claim hôm qua/hôm nay giữ streak, bỏ lỡ ngày lịch hiện 0", () => {
 	const now = new Date("2026-12-28T12:00:00+07:00");
 	const HOUR = 60 * 60 * 1000;
 	const base = { dailyStreak: 10, bestDailyStreak: 12 };
 	assert.equal(
 		buildChecklist({ ...base, lastDaily: new Date(now.getTime() - 47 * HOUR).toISOString() }, [], now).streak,
+		0,
+	);
+	assert.equal(
+		buildChecklist({ ...base, lastDaily: "2026-12-27T23:59:00+07:00" }, [], now).streak,
 		10,
 	);
 	assert.equal(

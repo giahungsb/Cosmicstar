@@ -1,6 +1,6 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
-const { claimDaily, DAILY_COOLDOWN_MS, STREAK_BONUS_CAP } = require("../../utils/dailyStreak.js");
+const { claimDaily, dailyResetWaitMs, STREAK_BONUS_CAP } = require("../../utils/dailyStreak.js");
 const { latestActiveAnnouncement, hasGift } = require("../../utils/announcements.js");
 const { progressBar, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 const { waitText } = require("../../utils/todayChecklist.js");
@@ -49,16 +49,16 @@ module.exports.execute = async ({ interaction }) => {
 	});
 
 	if (!result.ok) {
-		const waitMs = result.waitMs ?? DAILY_COOLDOWN_MS;
+		const waitMs = result.waitMs ?? dailyResetWaitMs(now);
 		const streak = result.userDB?.dailyStreak || 0;
 		const balance = result.userDB?.coin || 0;
 		const embed = new EmbedBuilder()
 			.setTitle("⏰ Đã điểm danh rồi")
 			.setColor("#FFA500")
 			.setDescription(
-				`**${userName}** đã nhận Star điểm danh rồi nè.\nQuay lại sau **${waitText(waitMs)}** nữa nha!` +
+				`**${userName}** đã nhận Star điểm danh hôm nay rồi nè.\nDaily reset lúc **00:00 ngày mai giờ Việt Nam**, quay lại sau **${waitText(waitMs)}** nữa nha!` +
 					`\n\n💰 Số dư hiện tại: **${fmt(balance)} Star**` +
-					(streak ? `\n\n🔥 Chuỗi hiện tại: **${fmt(streak)} ngày** — nhớ quay lại trong 48 giờ để giữ chuỗi.` : "") +
+					(streak ? `\n\n🔥 Chuỗi hiện tại: **${fmt(streak)} ngày** — nhớ điểm danh ngày mai để giữ chuỗi.` : "") +
 					`\n\n🔄 Trong lúc chờ, kiếm thêm Star miễn phí bằng \`/dilam\`, \`/dovui\`, \`/rutque\` hoặc \`/pray\` nha!`,
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))

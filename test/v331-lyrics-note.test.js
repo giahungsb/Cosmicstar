@@ -37,7 +37,7 @@ test("lyrics.js đưa headerNote lên đầu trang 1, không giấu ở footer",
 	assert.doesNotMatch(src, /result\.note/);
 });
 
-test("version 3.4.3 để auto update nhận bản mới", () => {
+test("version 3.4.4 để auto update nhận bản mới", () => {
 	const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8"));
-	assert.strictEqual(pkg.version, "3.4.3");
+	assert.strictEqual(pkg.version, "3.4.4");
 });

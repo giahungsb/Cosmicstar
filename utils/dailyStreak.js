@@ -1,11 +1,15 @@
 const { ensureStarterGrant } = require("./starterGrant.js");
+const { startOfVnDay } = require("./vnTime.js");
 
 // Cosmicstar v3.0: chuỗi điểm danh (daily streak) + mốc thưởng trọn đời.
 // Ý tưởng học từ cơ chế giữ chân của các bot săn thú, số liệu tự cân bằng:
 // thưởng gốc giữ nguyên 500 + level*50, chuỗi cộng tối đa +200 Star/ngày
 // để không lạm phát (daily là tiền cho không).
-const DAILY_COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24h giữa hai lần nhận
-const STREAK_WINDOW_MS = 48 * 60 * 60 * 1000; // nhận lại trong 48h thì chuỗi nối tiếp
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Tương thích export cũ; daily không còn cooldown lăn 24 giờ mà reset
+// lúc 00:00 giờ Việt Nam, chuỗi nối tiếp khi claim hai ngày lịch liên tiếp.
+const DAILY_COOLDOWN_MS = DAY_MS;
+const STREAK_WINDOW_MS = 2 * DAY_MS;
 const BASE_DAILY_REWARD = 500;
 const LEVEL_BONUS_PER_LEVEL = 50;
 const STREAK_BONUS_PER_DAY = 10;
@@ -21,11 +25,10 @@ const MILESTONES = [
 	{ days: 30, title: "Ngôi Sao Bền Bỉ", label: "30 ngày liên tục" },
 ];
 
-// Tính chuỗi mới từ hồ sơ hiện tại. Giả định đã qua cooldown 24h.
+// Tính chuỗi theo ngày lịch Việt Nam:
 // - Chưa từng điểm danh: chuỗi = 1.
-// - Lần trước cách < 48h: chuỗi + 1 (người dùng cũ chưa có dailyStreak
-//   sẽ bắt đầu từ 1 vì không biết lịch sử thật).
-// - Cách >= 48h: đứt chuỗi, về 1.
+// - Claim trước vào hôm qua giờ VN: chuỗi + 1.
+// - Bỏ lỡ từ một ngày lịch trở lên (cách từ 2 ngày lịch): reset 1.
 function parseDailyTime(value) {
 	if (!value) return 0;
 	const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
@@ -37,10 +40,25 @@ function safeNonNegativeInt(value, fallback = 0) {
 	return Number.isFinite(number) && number >= 0 ? Math.floor(number) : fallback;
 }
 
+function vnDayDiff(lastDaily, now) {
+	if (!lastDaily) return null;
+	return Math.round((startOfVnDay(now).getTime() - startOfVnDay(new Date(lastDaily)).getTime()) / DAY_MS);
+}
+
+function dailyResetWaitMs(now) {
+	return Math.max(0, startOfVnDay(now).getTime() + DAY_MS - now.getTime());
+}
+
+function hasClaimedTodayVn(lastDaily, now) {
+	return Boolean(lastDaily) && vnDayDiff(lastDaily, now) === 0;
+}
+
 function computeStreak(userDB, now) {
 	const lastDaily = parseDailyTime(userDB?.lastDaily);
 	if (!lastDaily) return 1;
-	if (now.getTime() - lastDaily < STREAK_WINDOW_MS) return safeNonNegativeInt(userDB.dailyStreak) + 1;
+	const diff = vnDayDiff(lastDaily, now);
+	if (diff === 1) return safeNonNegativeInt(userDB.dailyStreak) + 1;
+	if (diff === 0) return Math.max(1, safeNonNegativeInt(userDB.dailyStreak, 1));
 	return 1;
 }
 
@@ -98,8 +116,8 @@ function nextMilestone(streak) {
 }
 
 // Nhận daily nguyên tử: một findOneAndUpdate có điều kiện trên lastDaily.
-// Hai lần bấm cùng lúc: lần đầu ghi lastDaily = now, lần sau không còn
-// khớp điều kiện (lastDaily <= now - 24h) nên bị chặn, không nhận đôi.
+// Hai lần bấm cùng ngày VN: lần đầu ghi lastDaily = now, lần sau không còn
+// khớp điều kiện (lastDaily < 00:00 hôm nay giờ VN) nên bị chặn.
 async function claimDaily(DataBase, userId, now = new Date(), options = {}) {
 	const claimId = options?.claimId ? String(options.claimId) : null;
 	const claimSource = options?.source ? String(options.source) : "daily";
@@ -133,8 +151,8 @@ async function claimDaily(DataBase, userId, now = new Date(), options = {}) {
 		);
 		userDB = await resolveExactUserRecord(DataBase, userId, userDB);
 	}
-	// Thử nhận tối đa 3 vòng. Vòng đầu dùng điều kiện lastDaily <=
-	// now-24h như cũ; nếu update trượt (backend lưu ngày dạng chuỗi
+	// Thử nhận tối đa 3 vòng. Vòng đầu dùng điều kiện lastDaily trước
+	// 00:00 hôm nay giờ VN; nếu update trượt (backend lưu ngày dạng chuỗi
 	// khiến so sánh $lte sai, hoặc vừa có luồng khác nhận), đọc lại
 	// hồ sơ và retry bằng CAS đúng giá trị lastDaily vừa đọc — không
 	// ghi vô điều kiện theo userID nữa (hai luồng cùng fallback trước
@@ -143,11 +161,11 @@ async function claimDaily(DataBase, userId, now = new Date(), options = {}) {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		if (!isExactUserRecord(current, userId)) {
 			current = await resolveExactUserRecord(DataBase, userId, null);
-			if (!current) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: null };
+			if (!current) return { ok: false, reason: "race", waitMs: dailyResetWaitMs(now), userDB: null };
 		}
 		const lastDaily = parseDailyTime(current?.lastDaily);
 		const repairInconsistent = hasInconsistentDailyState(current, now);
-		if (lastDaily && now.getTime() - lastDaily < DAILY_COOLDOWN_MS && !repairInconsistent) {
+		if (hasClaimedTodayVn(lastDaily, now) && !repairInconsistent) {
 			// Cùng một interaction bị execute hai lần (hai tiến trình bot/
 			// dispatcher trùng): lần hai trả lại kết quả thành công của
 			// chính lần bấm đó, không báo "đã điểm danh" như bấm mới.
@@ -171,7 +189,7 @@ async function claimDaily(DataBase, userId, now = new Date(), options = {}) {
 					nextMilestone: nextMilestone(streak),
 				};
 			}
-			return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - lastDaily), userDB: current };
+			return { ok: false, reason: "cooldown", waitMs: dailyResetWaitMs(now), userDB: current };
 		}
 		const level = Math.max(1, safeNonNegativeInt(current?.level, 1));
 		const levelBonus = level * LEVEL_BONUS_PER_LEVEL;
@@ -208,7 +226,7 @@ async function claimDaily(DataBase, userId, now = new Date(), options = {}) {
 					$or: [
 						{ lastDaily: { $exists: false } },
 						{ lastDaily: null },
-						{ lastDaily: { $lte: new Date(now.getTime() - DAILY_COOLDOWN_MS) } },
+						{ lastDaily: { $lt: startOfVnDay(now) } },
 					],
 				}
 			: current?.lastDaily ?
@@ -235,14 +253,14 @@ async function claimDaily(DataBase, userId, now = new Date(), options = {}) {
 			};
 		}
 		const fresh = await resolveExactUserRecord(DataBase, userId, await DataBase.ZiUser.findOne({ userID: userId }));
-		if (!fresh) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: current };
+		if (!fresh) return { ok: false, reason: "race", waitMs: dailyResetWaitMs(now), userDB: current };
 		current = fresh;
 	}
 	const finalLast = parseDailyTime(current?.lastDaily);
-	if (finalLast && now.getTime() - finalLast < DAILY_COOLDOWN_MS) {
-		return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - finalLast), userDB: current };
+	if (hasClaimedTodayVn(finalLast, now)) {
+		return { ok: false, reason: "cooldown", waitMs: dailyResetWaitMs(now), userDB: current };
 	}
-	return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: current };
+	return { ok: false, reason: "race", waitMs: dailyResetWaitMs(now), userDB: current };
 }
 
 module.exports = {
@@ -254,6 +272,9 @@ module.exports = {
 	PARTNER_DAILY_BONUS,
 	MILESTONES,
 	computeStreak,
+	vnDayDiff,
+	dailyResetWaitMs,
+	hasClaimedTodayVn,
 	parseDailyTime,
 	hasInconsistentDailyState,
 	isExactUserRecord,

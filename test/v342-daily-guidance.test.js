@@ -4,8 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const pkg = require("../package.json");
 
-test("version 3.4.3 để auto update nhận bản vá daily", () => {
-	assert.equal(pkg.version, "3.4.3");
+test("version 3.4.4 để auto update nhận bản vá daily", () => {
+	assert.equal(pkg.version, "3.4.4");
 });
 
 test("hunt thiếu Star chỉ sang các cách kiếm Star miễn phí khác", () => {

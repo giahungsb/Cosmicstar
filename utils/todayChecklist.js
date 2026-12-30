@@ -1,7 +1,7 @@
 // Cosmicstar v3.0: checklist "Hôm nay làm gì?" — gom mọi việc hằng ngày
 // vào một chỗ. Hàm thuần: nhận hồ sơ + quà sự kiện chưa nhận, trả trạng thái.
 const { isSameVnDay } = require("./vnTime.js");
-const { DAILY_COOLDOWN_MS, STREAK_WINDOW_MS } = require("./dailyStreak.js");
+const { dailyResetWaitMs, hasClaimedTodayVn, vnDayDiff } = require("./dailyStreak.js");
 
 const COOKIE_COOLDOWN_MS = 5 * 60 * 1000;
 const PRAY_COOLDOWN_MS = 5 * 60 * 1000;
@@ -30,16 +30,16 @@ function buildChecklist(userDB, unclaimedAnnouncements = [], now = new Date()) {
 	const user = userDB || {};
 	const items = [];
 
-	// 1. Điểm danh (cooldown 24h)
+	// 1. Điểm danh: 1 lần/ngày lịch Việt Nam, reset 00:00 giờ VN.
 	const lastDaily = user.lastDaily ? new Date(user.lastDaily).getTime() : 0;
-	const dailyWait = lastDaily ? DAILY_COOLDOWN_MS - (now.getTime() - lastDaily) : 0;
+	const dailyWait = hasClaimedTodayVn(lastDaily, now) ? dailyResetWaitMs(now) : 0;
 	items.push({
 		key: "daily",
 		label: "✨ Điểm danh nhận Star",
 		done: dailyWait > 0,
 		detail:
 			dailyWait > 0 ?
-				`đã nhận, quay lại sau ${waitText(dailyWait)}`
+				`đã nhận hôm nay, reset 00:00 ngày mai (sau ${waitText(dailyWait)})`
 			:	"sẵn sàng nhận — đừng để đứt chuỗi nha!",
 	});
 
@@ -98,10 +98,10 @@ function buildChecklist(userDB, unclaimedAnnouncements = [], now = new Date()) {
 			:	`${gifts.length} quà chưa nhận: ${gifts.map((a) => a.title).join(", ")}`,
 	});
 
-	// Chuỗi chỉ còn sống trong cửa sổ 48h kể từ lần điểm danh cuối
-	// (khớp computeStreak ở dailyStreak.js): nghỉ quá 48h thì chuỗi đã
-	// đứt, hiện 0/chưa bắt đầu thay vì số cũ trong DB.
-	const streakAlive = lastDaily > 0 && now.getTime() - lastDaily < STREAK_WINDOW_MS;
+	// Chuỗi còn sống nếu claim hôm nay hoặc hôm qua giờ VN; bỏ lỡ từ
+	// một ngày lịch trở lên thì hiện 0 thay vì số cũ trong DB.
+	const dayDiff = vnDayDiff(lastDaily, now);
+	const streakAlive = dayDiff === 0 || dayDiff === 1;
 	return {
 		items,
 		doneCount: items.filter((i) => i.done).length,

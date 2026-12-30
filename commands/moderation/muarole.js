@@ -22,6 +22,7 @@ const {
 const { validateAssignableRole, reasonText } = require("../../utils/roleSafetyCore.js");
 const { roleShopPayload } = require("../../utils/serverUi.js");
 const { fmtNum } = require("../../utils/serverStoreCore.js");
+const { withLocks } = require("../../utils/keyedMutex.js");
 
 module.exports.data = {
 	name: "muarole",
@@ -94,6 +95,8 @@ function buyResultText(result, roleId) {
 			return `💸 Chưa đủ Star ✨ nè: role này giá **${fmtNum(result.need)} Star ✨**, bạn đang có **${fmtNum(result.balance)} Star ✨** (thiếu **${fmtNum(result.need - result.balance)}**). Kiếm thêm bằng điểm danh/săn thú rồi quay lại nha!`;
 		case "not_listed":
 			return "Role này không còn trong gian hàng nữa. Gõ `/muarole xem` để xem danh sách hiện tại nha.";
+		case "transaction_failed":
+			return `⚠️ Giao dịch mua <@&${roleId}> bị lỗi hệ thống nên bot **không trừ Star ✨** nào (số dư **${fmtNum(result.balance)} Star ✨**). Thử lại sau vài giây nha.`;
 		case "grant_failed":
 			if (!result.refunded) {
 				return `😢 Bot chưa cấp được <@&${roleId}> nên **không trừ Star ✨** nào của bạn (số dư **${fmtNum(result.balance)} Star ✨**). Báo admin kiểm tra quyền Quản lý role + vị trí role của bot nha.`;
@@ -152,6 +155,10 @@ module.exports.execute = async ({ interaction }) => {
 	}
 	const role = interaction.options?.getRole?.("role");
 	if (!role) return interaction.reply({ content: "Chọn role nè, vd `cs muarole them @Role 500`", ephemeral: true });
+	// Hai admin sửa gian hàng cùng lúc phải xếp hàng quanh đoạn
+	// đọc -> sửa -> ghi toàn bộ, nếu không người ghi sau xóa mất
+	// thay đổi của người ghi trước.
+	return withLocks([`roleshop-config:${interaction.guild.id}`], async () => {
 	const shop = await getRoleShop(DataBase, interaction.guild.id);
 
 	if (action === "them") {
@@ -212,6 +219,7 @@ module.exports.execute = async ({ interaction }) => {
 	}
 
 	return interaction.reply({ content: "Dùng `/muarole xem` để xem gian hàng nha.", ephemeral: true });
+	});
 };
 
 module.exports.run = async ({ message, args }) => {

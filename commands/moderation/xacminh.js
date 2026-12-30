@@ -13,6 +13,7 @@ const { getVerifyConfig, saveVerifyConfig } = require("../../utils/verifyCore.js
 const { validateAssignableRole, reasonText } = require("../../utils/roleSafetyCore.js");
 const { verifyPanelPayload } = require("../../utils/serverUi.js");
 const { BRAND_FOOTER } = require("../../utils/gameEmbed.js");
+const { withLocks } = require("../../utils/keyedMutex.js");
 
 module.exports.data = {
 	name: "xacminh",
@@ -57,7 +58,7 @@ async function deleteOldPanel(guild, config) {
 	}
 }
 
-module.exports.execute = async ({ interaction }) => {
+async function executeLocked({ interaction }) {
 	if (!interaction.guild) return interaction.reply({ content: "Lệnh này chỉ dùng trong server nha.", ephemeral: true });
 	if (!canManageGuild(interaction)) {
 		return interaction.reply({
@@ -128,6 +129,13 @@ module.exports.execute = async ({ interaction }) => {
 	}
 
 	return interaction.reply({ content: "Dùng `/xacminh xem` để xem hướng dẫn nha.", ephemeral: true });
+}
+
+// Khóa cấu hình theo server quanh toàn bộ đoạn đọc -> sửa -> ghi:
+// hai admin thao tác cùng lúc không ghi đè mất thay đổi của nhau.
+module.exports.execute = async ({ interaction }) => {
+	if (!interaction.guild) return executeLocked({ interaction });
+	return withLocks([`verify-config:${interaction.guild.id}`], () => executeLocked({ interaction }));
 };
 
 module.exports.run = async ({ message, args }) => {

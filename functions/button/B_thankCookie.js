@@ -49,99 +49,90 @@ module.exports.execute = async ({ interaction, lang }) => {
 			});
 		}
 
-		// Parse cookieId from embed footer
-		const embed = interaction.message.embeds[0];
-		if (!embed || !embed.footer || !embed.footer.text) {
-			console.error("Thank cookie - No embed or footer found");
-			return await interaction.followUp({
-				content: "❌ Không thể tìm thấy thông tin cookie!",
-				ephemeral: true,
-			});
+		// Nhận diện cookie: ưu tiên customId đủ giver/receiver ID
+		// (thank_cookie:<giverId>:<receiverId>:<cookieId>); nút cũ chỉ có
+		// "thank_cookie" thì đọc cookieId ở footer như trước (hậu tố ID).
+		const customParts = String(interaction.customId || "").split(":");
+		let cookieId = null;
+		let giverId = null;
+		let receiverId = null;
+		if (customParts.length >= 4 && customParts[1] && customParts[2]) {
+			giverId = customParts[1];
+			receiverId = customParts[2];
+			cookieId = customParts.slice(3).join(":");
+		} else {
+			const embed = interaction.message.embeds[0];
+			const footerMatch = embed?.footer?.text?.match(/ID:([^•]+)/);
+			if (!footerMatch) {
+				return await interaction.followUp({
+					content: "❌ Không thể tìm thấy thông tin cookie!",
+					ephemeral: true,
+				});
+			}
+			cookieId = footerMatch[1].trim();
 		}
-
-		// Extract cookieId from footer text: "... • ID:cookieId • Cosmicstar"
-		const footerMatch = embed.footer.text.match(/ID:([^•]+)/);
-		if (!footerMatch) {
-			console.error("Thank cookie - No cookie ID found in footer");
-			return await interaction.followUp({
-				content: "❌ Cookie ID không hợp lệ!",
-				ephemeral: true,
-			});
-		}
-
-		const cookieId = footerMatch[1].trim();
 		const thankerId = user.id;
 
-		// Parse cookieId format: timestamp_giverIdSuffix_receiverIdSuffix
-		const cookieParts = cookieId.split("_");
-		if (cookieParts.length !== 3) {
-			console.error("Thank cookie - Invalid cookie ID format");
-			return await interaction.followUp({
-				content: "❌ Format cookie ID không đúng!",
-				ephemeral: true,
-			});
-		}
-
-		const [timestamp, giverIdSuffix, receiverIdSuffix] = cookieParts;
-
-		// Verify receiver by checking if their ID ends with the suffix
-		if (!thankerId.endsWith(receiverIdSuffix)) {
+		if (receiverId && thankerId !== receiverId) {
 			return await interaction.followUp({
 				content: "❌ Bạn không phải người nhận cookie này!",
 				ephemeral: true,
 			});
 		}
 
-		// Find the giver - simplified approach
-		let giverId = null;
-
-		// Try to get all guild members and find the giver
-		try {
-			const guild = interaction.guild;
-			if (guild) {
-				await guild.members.fetch(); // Fetch all members
-				const members = guild.members.cache;
-
-				// Find member whose ID ends with giverIdSuffix
-				const possibleGivers = members.filter(
-					(member) => member.id.endsWith(giverIdSuffix) && !member.user.bot && member.id !== thankerId,
-				);
-
-				if (possibleGivers.size === 1) {
-					giverId = possibleGivers.first().id;
-				} else if (possibleGivers.size > 1) {
-					// If multiple matches, pick the first one (rare case)
-					giverId = possibleGivers.first().id;
+		if (!giverId) {
+			// Đường cũ: cookieId = timestamp_giverSuffix_receiverSuffix
+			// (hoặc bản mới timestamp_giverId_receiverId ở footer).
+			const cookieParts = cookieId.split("_");
+			if (cookieParts.length !== 3) {
+				return await interaction.followUp({
+					content: "❌ Format cookie ID không đúng!",
+					ephemeral: true,
+				});
+			}
+			const [, giverPart, receiverPart] = cookieParts;
+			if (receiverPart.length >= 15) {
+				if (thankerId !== receiverPart) {
+					return await interaction.followUp({
+						content: "❌ Bạn không phải người nhận cookie này!",
+						ephemeral: true,
+					});
+				}
+			} else if (!thankerId.endsWith(receiverPart)) {
+				return await interaction.followUp({
+					content: "❌ Bạn không phải người nhận cookie này!",
+					ephemeral: true,
+				});
+			}
+			if (giverPart.length >= 15) {
+				giverId = giverPart;
+			} else {
+				// Hậu tố ngắn: chỉ nhận khi khớp DUY NHẤT một người, không
+				// lấy đại người đầu tiên khi trùng hậu tố.
+				try {
+					const guild = interaction.guild;
+					if (guild) {
+						await guild.members.fetch();
+						const possible = guild.members.cache.filter(
+							(member) => member.id.endsWith(giverPart) && !member.user.bot && member.id !== thankerId,
+						);
+						if (possible.size === 1) giverId = possible.first().id;
+					}
+				} catch {}
+				if (!giverId && /^\d+$/.test(giverPart)) {
+					const rows = await DataBase.ZiUser.find({ userID: { $regex: giverPart + "$" } }).catch(() => []);
+					const valid = (Array.isArray(rows) ? rows : []).filter((row) => row.userID !== thankerId);
+					if (valid.length === 1) giverId = valid[0].userID;
 				}
 			}
-		} catch (guildError) {
-			// Guild member fetch failed, will try database fallback
-		}
-
-		// Fallback: search database if guild lookup failed
-		if (!giverId) {
-			const possibleGivers = await DataBase.ZiUser.find({
-				userID: { $regex: giverIdSuffix + "$" },
-			}).limit(5);
-
-			if (possibleGivers.length > 0) {
-				// Filter out the thanker and find most likely giver
-				const validGivers = possibleGivers.filter((user) => user.userID !== thankerId);
-				if (validGivers.length > 0) {
-					giverId = validGivers[0].userID;
-				}
-			}
 		}
 
 		if (!giverId) {
-			console.error("Thank cookie - Could not find giver");
 			return await interaction.followUp({
 				content: "❌ Không thể tìm thấy người tặng cookie! Có thể cookie đã quá cũ.",
 				ephemeral: true,
 			});
 		}
-
-		// Check if trying to thank themselves (shouldn't happen but safety check)
 		if (giverId === thankerId) {
 			return await interaction.followUp({
 				content: "❌ Bạn không thể cảm ơn chính mình!",
@@ -149,69 +140,76 @@ module.exports.execute = async ({ interaction, lang }) => {
 			});
 		}
 
-		// Give small reward to both giver and thanker for positive interaction (atomic check)
-		const THANK_REWARD = 2; // Small Star reward
-		const THANK_XP = 1; // Small XP reward
+		const THANK_REWARD = 2;
+		const THANK_XP = 1;
 
-		// First, ensure thanker exists in database
-		await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: thankerId },
-			{
-				$setOnInsert: {
-					userID: thankerId,
-					name: user.username,
-					xp: 1,
-					level: 1,
-					coin: 1,
-					thankedCookies: [],
+		// Đảm bảo hồ sơ hai phía tồn tại trước bước có điều kiện.
+		for (const [uid, name] of [
+			[thankerId, user.username],
+			[giverId, "Unknown User"],
+		]) {
+			await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: uid },
+				{
+					$setOnInsert: { userID: uid, name, xp: 1, level: 1, coin: 0, thankedCookies: [] },
 				},
-			},
-			{ upsert: true },
-		);
+				{ upsert: true, new: true },
+			);
+		}
 
-		// Atomic check: only add to thankedCookies if not already present
-		const thankResult = await DataBase.ZiUser.updateOne(
-			{
-				userID: thankerId,
-				thankedCookies: { $ne: cookieId },
-			},
-			{
-				$addToSet: { thankedCookies: cookieId },
-			},
-		);
-
-		// If no document was modified, user already thanked this cookie
-		if (thankResult.modifiedCount === 0) {
+		// Đánh dấu thanked + cộng thưởng thanker trong MỘT update có
+		// điều kiện chưa thanked: trượt thì đọc lại phân biệt đã cảm ơn
+		// thật với lỗi ghi (không báo "đã cảm ơn" oan, không mất thưởng).
+		let thankResult = null;
+		try {
+			thankResult = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: thankerId, thankedCookies: { $ne: cookieId } },
+				{ $addToSet: { thankedCookies: cookieId }, $inc: { coin: THANK_REWARD } },
+				{ new: true },
+			);
+		} catch (error) {
+			console.error("Thank cookie mark error:", error);
+		}
+		if (!thankResult) {
+			const fresh = await DataBase.ZiUser.findOne({ userID: thankerId }).catch(() => null);
+			const already = Array.isArray(fresh?.thankedCookies) && fresh.thankedCookies.map(String).includes(String(cookieId));
 			return await interaction.followUp({
-				content: "❌ Bạn đã cảm ơn cookie này rồi!",
+				content: already
+					? "❌ Bạn đã cảm ơn cookie này rồi!"
+					: "❌ Chưa ghi được lời cảm ơn, bạn bấm lại sau vài giây nha!",
 				ephemeral: true,
 			});
 		}
 
-		// Award Star to both users (only after successful thank recording)
-		await DataBase.ZiUser.updateOne({ userID: thankerId }, { $inc: { coin: THANK_REWARD } });
+		// Thưởng giver, kiểm kết quả: lỗi thì hoàn dấu thanked + thưởng
+		// thanker để bấm cảm ơn lại được, không mất thưởng giữa chừng.
+		let giverResult = null;
+		try {
+			giverResult = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: giverId },
+				{ $inc: { coin: THANK_REWARD } },
+				{ new: true },
+			);
+		} catch (error) {
+			console.error("Thank cookie giver reward error:", error);
+		}
+		if (!giverResult) {
+			await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: thankerId, thankedCookies: cookieId },
+				{ $pull: { thankedCookies: cookieId }, $inc: { coin: -THANK_REWARD } },
+				{ new: true },
+			).catch(() => null);
+			return await interaction.followUp({
+				content: "❌ Chưa gửi được thưởng cảm ơn nên đã hoàn lại — bạn bấm cảm ơn lại sau nha!",
+				ephemeral: true,
+			});
+		}
 
-		// Ensure giver exists and reward them
-		await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: giverId },
-			{
-				$inc: { coin: THANK_REWARD },
-				$setOnInsert: {
-					userID: giverId,
-					name: "Unknown User", // Will be updated when they use the bot
-					xp: 1,
-					level: 1,
-				},
-			},
-			{ upsert: true },
-		);
-
-		// Apply XP to thanker
 		await ZiRank.execute({
 			user: user,
 			XpADD: THANK_XP,
 			CoinADD: 0,
-		});
+		}).catch((error) => console.error("Thank cookie XP error:", error));
 
 		// Get giver's user object
 		let giverUser;

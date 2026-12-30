@@ -133,7 +133,11 @@ async function rerollDailyQuest(DataBase, userId, questId, now = new Date(), rng
 
 async function rerollDailyQuestLocked(DataBase, userId, questId, now = new Date(), rng = Math.random) {
 	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
-	const quests = Array.isArray(userDB?.dailyQuests) ? userDB.dailyQuests : [];
+	// Nút của ngày cũ: quest trong DB đã qua ngày VN thì từ chối ngay,
+	// không tốn lượt đổi của hôm nay.
+	if (!userDB) return { ok: false, reason: "not_found" };
+	if (userDB.lastQuestReset && !isSameVnDay(userDB.lastQuestReset, now)) return { ok: false, reason: "stale_quest" };
+	const quests = Array.isArray(userDB.dailyQuests) ? userDB.dailyQuests : [];
 	const index = quests.findIndex((q) => q.id === questId);
 	if (index === -1) return { ok: false, reason: "not_found" };
 	const oldQuest = quests[index];
@@ -159,7 +163,10 @@ async function rerollDailyQuestLocked(DataBase, userId, questId, now = new Date(
 		{ $set: { dailyQuests: newQuests, lastQuestReroll: now } },
 		{ new: true },
 	);
-	if (!updated) return { ok: false, reason: "already_rerolled_today" };
+	if (!updated) {
+		const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+		return { ok: false, reason: fresh && !canRerollToday(fresh, now) ? "already_rerolled_today" : "update_failed" };
+	}
 	return { ok: true, oldQuest, newQuest, user: updated };
 }
 

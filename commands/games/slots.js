@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { updateQuestProgress } = require("./quests.js");
 
 const maxBet = 250000;
 const zigoldEmoji = "✨"; // Star emoji
@@ -110,54 +111,27 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		// Simulate slot machine delay
 		setTimeout(async () => {
+			let committed = false;
 			try {
-				// First, atomically deduct the bet amount
-				const deductResult = await DataBase.ZiUser.findOneAndUpdate(
-					{ userID: interaction.user.id, coin: { $gte: bet } },
-					{ $inc: { coin: -bet, xp: 1 } },
-					{ new: true, upsert: false },
-				);
-
-				if (!deductResult) {
-					const errorEmbed = new EmbedBuilder()
-						.setTitle("❌ Không đủ Star")
-						.setColor("#FF0000")
-						.setDescription("Bạn không còn đủ Star để thực hiện cược này!");
-					return await message.edit({ embeds: [errorEmbed] });
-				}
-
-				// Generate random slot results
 				const slot1 = slotEmojis[Math.floor(Math.random() * slotEmojis.length)];
 				const slot2 = slotEmojis[Math.floor(Math.random() * slotEmojis.length)];
 				const slot3 = slotEmojis[Math.floor(Math.random() * slotEmojis.length)];
 
-				// Determine win condition and multiplier
 				let winType, multiplier, resultText, embedColor;
 				let winAmount = 0;
-				let newBalance = deductResult.coin;
-
 				if (slot1 === slot2 && slot2 === slot3) {
-					// Triple match - biggest win
 					winType = "triple";
 					multiplier = winningCombos.triple.multiplier;
-					// Total payout = bet * multiplier (already deducted bet, so add full payout)
 					winAmount = bet * multiplier;
-					const totalPayout = winAmount;
-					const profit = winAmount - bet;
-					resultText = `🎉 ${winningCombos.triple.description} Bạn thắng **${zigoldEmoji} ${profit.toLocaleString()} Star** (${multiplier}x)!`;
+					resultText = `🎉 ${winningCombos.triple.description} Bạn thắng **${zigoldEmoji} ${(winAmount - bet).toLocaleString()} Star** (${multiplier}x)!`;
 					embedColor = "#00FF00";
 				} else if (slot1 === slot2 || slot2 === slot3 || slot1 === slot3) {
-					// Double match - medium win
 					winType = "double";
 					multiplier = winningCombos.double.multiplier;
-					// Total payout = bet * multiplier (already deducted bet, so add full payout)
 					winAmount = bet * multiplier;
-					const totalPayout = winAmount;
-					const profit = winAmount - bet;
-					resultText = `🎊 ${winningCombos.double.description} Bạn thắng **${zigoldEmoji} ${profit.toLocaleString()} Star** (${multiplier}x)!`;
+					resultText = `🎊 ${winningCombos.double.description} Bạn thắng **${zigoldEmoji} ${(winAmount - bet).toLocaleString()} Star** (${multiplier}x)!`;
 					embedColor = "#FFA500";
 				} else {
-					// No match - lose
 					winType = "lose";
 					multiplier = 0;
 					winAmount = 0;
@@ -165,25 +139,43 @@ module.exports.execute = async ({ interaction, lang }) => {
 					embedColor = "#FF0000";
 				}
 
-				// Award winnings if applicable
-				if (winAmount > 0) {
-					const winResult = await DataBase.ZiUser.findOneAndUpdate(
-						{ userID: interaction.user.id },
-						{ $inc: { coin: winAmount } },
-						{ new: true },
+				// MỘT update ròng có điều kiện số dư (như dice/wheel):
+				// hai update trừ-rồi-cộng trước đây làm mất tiền thắng
+				// khi bước cộng thưởng trượt/ném lỗi.
+				const updateResult = await DataBase.ZiUser.findOneAndUpdate(
+					{ userID: interaction.user.id, coin: { $gte: bet } },
+					{ $inc: { coin: winAmount - bet, xp: 1 } },
+					{ new: true, upsert: false },
+				);
+				if (!updateResult) {
+					const fresh = await DataBase.ZiUser.findOne({ userID: interaction.user.id }).catch(() => null);
+					const stillEnough = fresh && Number(fresh.coin || 0) >= bet;
+					const errorEmbed = new EmbedBuilder()
+						.setTitle(stillEnough ? "❌ Lỗi giao dịch" : "❌ Không đủ Star")
+						.setColor("#FF0000")
+						.setDescription(
+							stillEnough
+								? "Số dư vẫn đủ nhưng giao dịch chưa ghi được. Bạn thử lại sau vài giây nha!"
+								: "Bạn không còn đủ Star để thực hiện cược này!",
+						);
+					return await message.edit({ embeds: [errorEmbed] });
+				}
+				committed = true;
+				const newBalance = Number(updateResult.coin || 0);
+
+				if (winAmount > bet) {
+					await updateQuestProgress(DataBase, interaction.user.id, "gamble", 1).catch((error) =>
+						console.error("Slots quest error:", error),
 					);
-					newBalance = winResult?.coin ?? newBalance + winAmount;
 				}
 
-				// Create detailed calculation text
 				let calculationText = "";
 				if (winAmount > 0) {
-					const profit = winAmount - bet;
 					calculationText =
 						`📊 **Cách tính tiền:**\n` +
 						`• Tiền cược: -${bet.toLocaleString()} Star\n` +
 						`• Payout (${multiplier}x): +${winAmount.toLocaleString()} Star\n` +
-						`• Lợi nhuận: +${profit.toLocaleString()} Star\n\n`;
+						`• Lợi nhuận: +${(winAmount - bet).toLocaleString()} Star\n\n`;
 				} else {
 					calculationText =
 						`📊 **Cách tính tiền:**\n` +
@@ -191,7 +183,6 @@ module.exports.execute = async ({ interaction, lang }) => {
 						`• Không có combo nào → Thua toàn bộ\n\n`;
 				}
 
-				// Create result embed
 				const resultEmbed = new EmbedBuilder()
 					.setTitle(`${spinEmoji} Star Slots - Kết quả`)
 					.setColor(embedColor)
@@ -219,11 +210,12 @@ module.exports.execute = async ({ interaction, lang }) => {
 				await message.edit({ embeds: [resultEmbed] });
 			} catch (error) {
 				console.error("Slots error:", error);
+				if (committed) return;
 				const errorEmbed = new EmbedBuilder()
 					.setTitle("❌ Lỗi")
 					.setColor("#FF0000")
 					.setDescription("Có lỗi xảy ra khi thực hiện lệnh. Vui lòng thử lại!");
-				await message.edit({ embeds: [errorEmbed] });
+				await message.edit({ embeds: [errorEmbed] }).catch(() => {});
 			}
 		}, 2500); // 2.5 second delay for suspense
 	} catch (error) {

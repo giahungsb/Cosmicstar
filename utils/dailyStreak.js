@@ -80,108 +80,85 @@ async function claimDaily(DataBase, userId, now = new Date()) {
 			{ new: true, upsert: true },
 		);
 	}
-	const lastDaily = userDB?.lastDaily ? new Date(userDB.lastDaily).getTime() : 0;
-	if (lastDaily && now.getTime() - lastDaily < DAILY_COOLDOWN_MS) {
-		return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - lastDaily), userDB };
-	}
-
-	const level = userDB?.level || 1;
-	const levelBonus = level * LEVEL_BONUS_PER_LEVEL;
-	const streak = computeStreak(userDB, now);
-	const bonus = streakBonus(streak);
-	const partnerBonus = userDB?.partnerID ? PARTNER_DAILY_BONUS : 0;
-	const totalReward = BASE_DAILY_REWARD + levelBonus + bonus + partnerBonus;
-	const bestDailyStreak = Math.max(userDB?.bestDailyStreak || 0, streak);
-	const hit = milestonesHit(userDB, streak);
-
-	const set = {
-		lastDaily: now,
-		dailyStreak: streak,
-		bestDailyStreak,
-	};
-	const inc = { coin: totalReward, xp: DAILY_XP };
-	const addToSet = {};
-
-	if (hit.length) {
-		const claimed = new Set((Array.isArray(userDB?.dailyMilestones) ? userDB.dailyMilestones : []).map(Number));
-		for (const m of hit) claimed.add(m.days);
-		set.dailyMilestones = [...claimed].sort((a, b) => a - b);
-		for (const m of hit) {
-			if (m.lootboxes) inc.lootboxes = (inc.lootboxes || 0) + m.lootboxes;
-			if (m.title) {
-				// $addToSet trên inventory.titles (lớp DB hỗ trợ dotted
-				// path, như shopCore) thay vì $set toàn bộ inventory từ
-				// bản đọc cũ — tránh ghi đè món vừa mua/nhận song song.
-				addToSet["inventory.titles"] = m.title;
-				if (!userDB?.equippedTitle) set.equippedTitle = m.title;
+	// Thử nhận tối đa 3 vòng. Vòng đầu dùng điều kiện lastDaily <=
+	// now-24h như cũ; nếu update trượt (backend lưu ngày dạng chuỗi
+	// khiến so sánh $lte sai, hoặc vừa có luồng khác nhận), đọc lại
+	// hồ sơ và retry bằng CAS đúng giá trị lastDaily vừa đọc — không
+	// ghi vô điều kiện theo userID nữa (hai luồng cùng fallback trước
+	// đây nhận đôi). Kế hoạch thưởng tính lại từ hồ sơ mới mỗi vòng.
+	let current = userDB;
+	for (let attempt = 0; attempt < 3; attempt++) {
+		const lastDaily = current?.lastDaily ? new Date(current.lastDaily).getTime() : 0;
+		if (lastDaily && now.getTime() - lastDaily < DAILY_COOLDOWN_MS) {
+			return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - lastDaily), userDB: current };
+		}
+		const level = current?.level || 1;
+		const levelBonus = level * LEVEL_BONUS_PER_LEVEL;
+		const streak = computeStreak(current, now);
+		const bonus = streakBonus(streak);
+		const partnerBonus = current?.partnerID ? PARTNER_DAILY_BONUS : 0;
+		const totalReward = BASE_DAILY_REWARD + levelBonus + bonus + partnerBonus;
+		const bestDailyStreak = Math.max(current?.bestDailyStreak || 0, streak);
+		const hit = milestonesHit(current, streak);
+		const set = { lastDaily: now, dailyStreak: streak, bestDailyStreak };
+		const inc = { coin: totalReward, xp: DAILY_XP };
+		const addToSet = {};
+		if (hit.length) {
+			const claimed = new Set((Array.isArray(current?.dailyMilestones) ? current.dailyMilestones : []).map(Number));
+			for (const m of hit) claimed.add(m.days);
+			set.dailyMilestones = [...claimed].sort((a, b) => a - b);
+			for (const m of hit) {
+				if (m.lootboxes) inc.lootboxes = (inc.lootboxes || 0) + m.lootboxes;
+				if (m.title) {
+					// $addToSet dotted path thay $set toàn bộ inventory.
+					addToSet["inventory.titles"] = m.title;
+					if (!current?.equippedTitle) set.equippedTitle = m.title;
+				}
 			}
 		}
-	}
-	const dailyUpdate = { $set: set, $inc: inc };
-	if (Object.keys(addToSet).length) dailyUpdate.$addToSet = addToSet;
-
-	const updated = await DataBase.ZiUser.findOneAndUpdate(
-		{
-			userID: userId,
-			$or: [
-				{ lastDaily: { $exists: false } },
-				{ lastDaily: null },
-				{ lastDaily: { $lte: new Date(now.getTime() - DAILY_COOLDOWN_MS) } },
-			],
-		},
-		dailyUpdate,
-		{ new: true },
-	);
-	if (!updated) {
-		// Cosmicstar v3.2.2: update có điều kiện trượt có thể do backend
-		// lưu ngày dạng chuỗi (LocalDB JSON) khiến matcher so sánh sai,
-		// không phải do vừa có người nhận xong. Đọc lại hồ sơ: nếu thật
-		// sự chưa tới hạn thì báo thời gian chờ thật; nếu vẫn đủ điều
-		// kiện nhận thì ghi thẳng theo userID (một tiến trình bot, khóa
-		// ghi của lớp DB vẫn xếp hàng) để không chặn oan người chơi.
-		const fresh = await DataBase.ZiUser.findOne({ userID: userId });
-		const freshLast = fresh?.lastDaily ? new Date(fresh.lastDaily).getTime() : 0;
-		if (freshLast && now.getTime() - freshLast < DAILY_COOLDOWN_MS) {
-			return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - freshLast), userDB: fresh };
+		const dailyUpdate = { $set: set, $inc: inc };
+		if (Object.keys(addToSet).length) dailyUpdate.$addToSet = addToSet;
+		const filter =
+			attempt === 0 ?
+				{
+					userID: userId,
+					$or: [
+						{ lastDaily: { $exists: false } },
+						{ lastDaily: null },
+						{ lastDaily: { $lte: new Date(now.getTime() - DAILY_COOLDOWN_MS) } },
+					],
+				}
+			: current?.lastDaily ?
+				{ userID: userId, lastDaily: current.lastDaily }
+			:	{ userID: userId, $or: [{ lastDaily: { $exists: false } }, { lastDaily: null }] };
+		const updated = await DataBase.ZiUser.findOneAndUpdate(filter, dailyUpdate, { new: true });
+		if (updated) {
+			return {
+				ok: true,
+				user: updated,
+				level,
+				levelBonus,
+				baseReward: BASE_DAILY_REWARD,
+				streak,
+				streakBonus: bonus,
+				partnerBonus,
+				partnerID: current?.partnerID || null,
+				totalReward,
+				xp: DAILY_XP,
+				bestDailyStreak,
+				milestonesHit: hit,
+				nextMilestone: nextMilestone(streak),
+			};
 		}
-		if (!fresh) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB };
-		await DataBase.ZiUser.updateOne({ userID: userId }, dailyUpdate);
-		const retried = await DataBase.ZiUser.findOne({ userID: userId });
-		if (!retried) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: fresh };
-		return {
-			ok: true,
-			user: retried,
-			level,
-			levelBonus,
-			baseReward: BASE_DAILY_REWARD,
-			streak,
-			streakBonus: bonus,
-			partnerBonus,
-			partnerID: userDB?.partnerID || null,
-			totalReward,
-			xp: DAILY_XP,
-			bestDailyStreak,
-			milestonesHit: hit,
-			nextMilestone: nextMilestone(streak),
-		};
+		const fresh = await DataBase.ZiUser.findOne({ userID: userId });
+		if (!fresh) return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: current };
+		current = fresh;
 	}
-
-	return {
-		ok: true,
-		user: updated,
-		level,
-		levelBonus,
-		baseReward: BASE_DAILY_REWARD,
-		streak,
-		streakBonus: bonus,
-		partnerBonus,
-		partnerID: userDB?.partnerID || null,
-		totalReward,
-		xp: DAILY_XP,
-		bestDailyStreak,
-		milestonesHit: hit,
-		nextMilestone: nextMilestone(streak),
-	};
+	const finalLast = current?.lastDaily ? new Date(current.lastDaily).getTime() : 0;
+	if (finalLast && now.getTime() - finalLast < DAILY_COOLDOWN_MS) {
+		return { ok: false, reason: "cooldown", waitMs: DAILY_COOLDOWN_MS - (now.getTime() - finalLast), userDB: current };
+	}
+	return { ok: false, reason: "race", waitMs: DAILY_COOLDOWN_MS, userDB: current };
 }
 
 module.exports = {

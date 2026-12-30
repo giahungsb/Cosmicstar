@@ -1,5 +1,6 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { updateQuestProgress } = require("./quests.js");
 
 const maxBet = 250000;
 const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
@@ -57,6 +58,15 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const words = lang?.Coinflip ?? {};
 	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
 
+	// Mặt đồng xu lạ (ngoài choices) báo lỗi, không tự tính thua.
+	if (choice !== "heads" && choice !== "tails") {
+		const errorEmbed = new EmbedBuilder()
+			.setTitle("❌ Lỗi")
+			.setColor("#FF0000")
+			.setDescription("Bạn chỉ chọn được **Ngửa (heads)** hoặc **Sấp (tails)** thôi nha!");
+		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
+	}
+
 	// Validate bet amount
 	if (bet < minBet) {
 		const errorEmbed = new EmbedBuilder()
@@ -113,45 +123,48 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		// Simulate coin flip delay for suspense
 		setTimeout(async () => {
+			let committed = false;
 			try {
-				// First, atomically deduct the bet amount
-				const deductResult = await DataBase.ZiUser.findOneAndUpdate(
-					{ userID: interaction.user.id, coin: { $gte: bet } },
-					{ $inc: { coin: -bet, xp: 1 } },
-					{ new: true, upsert: false },
-				);
-
-				if (!deductResult) {
-					const errorEmbed = new EmbedBuilder()
-						.setTitle("❌ Không đủ Star")
-						.setColor("#FF0000")
-						.setDescription("Bạn không còn đủ Star để thực hiện cược này!");
-					return await message.edit({ embeds: [errorEmbed] });
-				}
-
 				const result = Math.random() < 0.5 ? "heads" : "tails";
 				const win = choice === result;
 				const displayResult = result === "heads" ? (words.head ?? "Ngửa") : (words.tail ?? "Sấp");
 				const resultEmoji = result === "heads" ? heads : tails;
+				const payout = win ? Math.floor(bet * payoutMultiplier) : 0;
+				const netGain = payout - bet;
 
-				let resultText = "";
-				let embedColor = "";
-				let newBalance = deductResult.coin;
+				// MỘT update ròng có điều kiện số dư (như dice/wheel):
+				// trước đây trừ cược rồi cộng thưởng là hai update, bước
+				// cộng thưởng trượt/ném lỗi là mất tiền thắng mà vẫn báo thắng.
+				const updateResult = await DataBase.ZiUser.findOneAndUpdate(
+					{ userID: interaction.user.id, coin: { $gte: bet } },
+					{ $inc: { coin: netGain, xp: 1 } },
+					{ new: true, upsert: false },
+				);
+
+				if (!updateResult) {
+					const fresh = await DataBase.ZiUser.findOne({ userID: interaction.user.id }).catch(() => null);
+					const stillEnough = fresh && Number(fresh.coin || 0) >= bet;
+					const errorEmbed = new EmbedBuilder()
+						.setTitle(stillEnough ? "❌ Lỗi giao dịch" : "❌ Không đủ Star")
+						.setColor("#FF0000")
+						.setDescription(
+							stillEnough
+								? "Số dư vẫn đủ nhưng giao dịch chưa ghi được. Bạn thử lại sau vài giây nha!"
+								: "Bạn không còn đủ Star để thực hiện cược này!",
+						);
+					return await message.edit({ embeds: [errorEmbed] });
+				}
+				committed = true;
+				const newBalance = Number(updateResult.coin || 0);
+				const resultText = win
+					? `${resultEmoji} **${displayResult}** - Bạn thắng **${zigold} ${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`
+					: `${resultEmoji} **${displayResult}** - Bạn thua **${zigold} ${bet.toLocaleString()} Star**... 😢`;
+				const embedColor = win ? "#00FF00" : "#FF0000";
 
 				if (win) {
-					// Total payout 1.95x bet (bet already deducted above)
-					const payout = Math.floor(bet * payoutMultiplier);
-					const winResult = await DataBase.ZiUser.findOneAndUpdate(
-						{ userID: interaction.user.id },
-						{ $inc: { coin: payout } },
-						{ new: true },
+					await updateQuestProgress(DataBase, interaction.user.id, "gamble", 1).catch((error) =>
+						console.error("Coinflip quest error:", error),
 					);
-					newBalance = winResult?.coin ?? newBalance + payout;
-					resultText = `${resultEmoji} **${displayResult}** - Bạn thắng **${zigold} ${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`;
-					embedColor = "#00FF00";
-				} else {
-					resultText = `${resultEmoji} **${displayResult}** - Bạn thua **${zigold} ${bet.toLocaleString()} Star**... 😢`;
-					embedColor = "#FF0000";
 				}
 
 				const finalEmbed = new EmbedBuilder()
@@ -167,11 +180,13 @@ module.exports.execute = async ({ interaction, lang }) => {
 				await message.edit({ embeds: [finalEmbed] });
 			} catch (error) {
 				console.error("Coinflip error:", error);
+				// Tiền đã chốt thì không ghi đè kết quả bằng embed lỗi.
+				if (committed) return;
 				const errorEmbed = new EmbedBuilder()
 					.setTitle("❌ Lỗi")
 					.setColor("#FF0000")
 					.setDescription("Có lỗi xảy ra khi thực hiện lệnh. Vui lòng thử lại!");
-				await message.edit({ embeds: [errorEmbed] });
+				await message.edit({ embeds: [errorEmbed] }).catch(() => {});
 			}
 		}, 2500); // 2.5 second delay for suspense
 	} catch (error) {

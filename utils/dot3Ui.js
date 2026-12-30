@@ -134,6 +134,8 @@ function companionResultEmbed(interaction, result, userDB, userName) {
 			left_garden: "Bạn đồng hành đã rời vườn rồi (loài đó không còn con nào). Gõ `cs thucung` để chọn bạn mới nha!",
 			insufficient_coin: `Chưa đủ Star cho ăn: cần **${fmt(result.need)} Star**, bạn có **${fmt(result.have)} Star**.`,
 			cooldown: `Bạn đồng hành đang no/đang nghỉ — quay lại sau **${waitText(result.waitMs || 0)}** nữa nha!`,
+			confirm_stale: "Bạn đồng hành hiện tại đã khác lúc bấm nút xác nhận — gõ lại `cs thucung` để xác nhận lại nha!",
+			confirm_expired: "Nút xác nhận đã hết hạn — gõ lại `cs thucung` để xác nhận lại nha!",
 			race: "Dữ liệu vừa thay đổi ở nơi khác — gõ lại `cs thucung` để xem trạng thái mới nhất nha!",
 		};
 		return new EmbedBuilder()
@@ -179,9 +181,14 @@ function companionResultEmbed(interaction, result, userDB, userName) {
 	return companionEmbed(interaction, result.user || userDB, userName);
 }
 
-// Cảnh báo đổi loài khi đã có thân thiết (reset về 0).
+// Cảnh báo đổi loài khi đã có thân thiết (reset về 0). customId kèm
+// snapshot loài cũ + thân thiết cũ + expiry để nút cũ không reset nhầm
+// bạn đồng hành hiện tại (handler đối chiếu lại DB trước khi forceReset).
+const COMPANION_CHANGE_TTL_MS = 5 * 60 * 1000;
+
 function companionChangeConfirm(interaction, result, userId) {
 	const encodedName = Buffer.from(result.name || "", "utf8").toString("base64url");
+	const expiresAt = Date.now() + COMPANION_CHANGE_TTL_MS;
 	const embed = new EmbedBuilder()
 		.setTitle("⚠️ Đổi bạn đồng hành?")
 		.setColor("#FFA500")
@@ -193,7 +200,9 @@ function companionChangeConfirm(interaction, result, userId) {
 		.setTimestamp();
 	const row = new ActionRowBuilder().addComponents(
 		new ButtonBuilder()
-			.setCustomId(`B_companion:change:${userId}:${result.speciesKey}:${encodedName}`)
+			.setCustomId(
+				`B_companion:change:${userId}:${result.speciesKey}:${encodedName}:${result.existing.speciesKey}:${result.existing.affection}:${expiresAt}`,
+			)
 			.setLabel("Đổi, tính lại thân thiết")
 			.setStyle(ButtonStyle.Danger),
 		new ButtonBuilder().setCustomId(`B_companion:cancel:${userId}`).setLabel("Giữ bạn cũ").setStyle(ButtonStyle.Secondary),
@@ -246,14 +255,30 @@ function proposalRow(proposerId, targetId, ringCode, expiresAt) {
 }
 
 function marriageErrorText(result) {
+	// Chỉ khẳng định nhẫn đã hoàn khi rollback thật sự thành công
+	// (rolledBack/refund === true); rollback null/throw thì nói rõ chưa
+	// chắc và hướng kiểm tra lại, không hứa suông.
+	const refunded = result.rolledBack === true || result.refund === true;
+	const refundUnknown =
+		"⚠️ Hệ thống trục trặc giữa chừng và chưa xác nhận được nhẫn đã hoàn hay chưa — gõ `cs ketduyen xem` kiểm tra lại túi đồ, nếu mất nhẫn thì báo admin kèm thời gian này nha!";
 	const messages = {
 		self: "Không tự kết duyên với chính mình được đâu 😄",
 		proposer_has_partner: "Bạn đã có người kết duyên rồi — muốn đổi ý thì `cs lyhon` trước đã.",
-		target_has_partner: "Người ấy đã có đôi rồi, tiếc quá 💔",
+		target_has_partner:
+			"Người ấy đã có đôi rồi, tiếc quá 💔" + (result.rolledBack === false ? `\n${refundUnknown}` : ""),
 		no_ring: "Bạn chưa có nhẫn kết duyên. Mua ở `cs shop` (Nhẫn Bạc Ánh Sao 10.000 Star) rồi quay lại nha!",
-		db_error: "Hệ thống trục trặc giữa chừng, nhẫn đã được hoàn lại — thử lại sau nha!",
+		db_error:
+			// Ly hôn lỗi DB: restored cho biết cặp có được khôi phục không,
+			// không liên quan nhẫn.
+			result.restored !== undefined ?
+				result.restored ?
+					"Hệ thống trục trặc giữa chừng khi ly hôn, hai bạn vẫn là một cặp như cũ — thử lại sau nha!"
+				:	"⚠️ Hệ thống trục trặc giữa chừng khi ly hôn và chưa xác nhận được trạng thái cặp đôi — gõ `cs ketduyen xem` kiểm tra lại, nếu lệch thì báo admin nha!"
+			: refunded ? "Hệ thống trục trặc giữa chừng, nhẫn đã được hoàn lại — thử lại sau nha!"
+			: refundUnknown,
 		no_partner: "Bạn đang độc thân, chưa có ai để ly hôn cả 🌙",
-		partner_changed: "Trạng thái kết duyên vừa thay đổi — gõ `cs ketduyen xem` kiểm tra lại nha!",
+		partner_changed:
+			"Trạng thái kết duyên vừa thay đổi (không còn đúng người trong nút xác nhận) — gõ `cs ketduyen xem` kiểm tra lại, muốn ly hôn thì gõ `cs lyhon` xác nhận lại nha!",
 	};
 	return messages[result.reason] || "Có lỗi xảy ra, thử lại sau nha!";
 }
@@ -308,7 +333,10 @@ function lotteryBuyResultText(result) {
 			cap_reached: `Bạn đã có **${fmt(result.mine)} vé** kỳ này, trần là ${MAX_TICKETS_PER_DAY} vé/ngày nên chỉ mua thêm được **${fmt(result.remaining)} vé** nữa.`,
 			insufficient_coin: `Chưa đủ Star: cần **${fmt(result.need)} Star**, bạn có **${fmt(result.have)} Star**.`,
 			already_drawn: "Kỳ này vừa xổ xong — mua lại để vào kỳ ngày mai nha!",
-			db_error: "Hệ thống trục trặc khi ghi quỹ, Star đã được hoàn lại — thử lại sau nha!",
+			db_error: result.refunded
+				? "Hệ thống trục trặc khi ghi quỹ, Star đã được hoàn lại — thử lại sau nha!"
+				: "Hệ thống trục trặc khi ghi quỹ và chưa hoàn được Star tự động — báo admin kiểm tra giúp nha!",
+			charge_failed: "Số dư vẫn đủ nhưng giao dịch mua vé chưa ghi được — thử lại sau vài giây nha!",
 			no_db: "Hệ thống đang khởi tạo, đợi vài giây rồi thử lại nha!",
 		};
 		return messages[result.reason] || "Có lỗi xảy ra, thử lại sau nha!";
@@ -424,7 +452,12 @@ function tradeErrorText(result) {
 		empty_trade: "Cả hai bàn đều trống thì chốt làm gì nè — đặt thú hoặc Star lên bàn trước đã!",
 		deduct_failed: `${who}vừa thay đổi số thú/Star ở nơi khác nên chốt không được — phiên vẫn mở, kiểm tra lại bàn rồi xác nhận lại nha. Không ai mất gì.`,
 		credit_failed: "Hệ thống trục trặc khi chuyển đồ, phần đã trừ đã được hoàn lại — thử xác nhận lại nha!",
-		db_error: "Hệ thống trục trặc khi chốt, các bước đã làm đã được hoàn lại — thử lại sau nha!",
+		refund_failed:
+			"⚠️ Hệ thống trục trặc khi chốt và hoàn lại cũng chưa thành công — kiểm tra lại vườn thú/số Star của hai bạn, nếu lệch thì báo admin kèm thời gian này nha!",
+		db_error:
+			result.rolledBack ?
+				"Hệ thống trục trặc khi chốt, các bước đã làm đã được hoàn lại — thử lại sau nha!"
+			:	"Hệ thống trục trặc khi chốt nên chưa trao đổi được — kiểm tra lại bàn rồi thử lại sau nha!",
 	};
 	return messages[result.reason] || "Có lỗi xảy ra, thử lại sau nha!";
 }

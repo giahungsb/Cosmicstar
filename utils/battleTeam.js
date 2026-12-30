@@ -182,17 +182,22 @@ function simulateBattle(userDB, rng = Math.random) {
 }
 
 // Lưu đội đã chọn: kiểm tra sở hữu ngay trước khi ghi; ghi $set battleTeam.
+// Quá 3 loài thì từ chối rõ ràng (không cắt im lặng), hồ sơ chưa tồn tại
+// thì báo no_user (không upsert hồ sơ trống), update trượt báo thất bại.
 async function saveTeam(DataBase, userId, keys) {
-	const unique = [...new Set((keys || []).map(String))].slice(0, MAX_TEAM_SPECIES);
+	const unique = [...new Set((keys || []).map(String))];
+	if (unique.length > MAX_TEAM_SPECIES) return { ok: false, reason: "too_many", max: MAX_TEAM_SPECIES };
 	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
+	if (!userDB) return { ok: false, reason: "no_user" };
 	const owned = new Set(ownedSpecies(userDB).map((row) => row.key));
 	const invalid = unique.filter((key) => !owned.has(key));
 	if (invalid.length) return { ok: false, reason: "not_owned", invalid };
 	const updated = await DataBase.ZiUser.findOneAndUpdate(
 		{ userID: userId },
 		{ $set: { battleTeam: unique } },
-		{ new: true, upsert: true },
+		{ new: true },
 	);
+	if (!updated) return { ok: false, reason: "update_failed" };
 	return { ok: true, keys: unique, user: updated };
 }
 

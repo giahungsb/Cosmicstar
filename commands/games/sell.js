@@ -73,6 +73,20 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
 		const rarity = interaction.options?.getString("rarity");
 		const amount = interaction.options?.getInteger("amount");
+		// Prefix: `cs sell common 0` trước đây amount=0 bị coi như không
+		// nhập và bán HẾT bậc đó. Số lượng nhập vào phải nguyên dương.
+		if (amount !== null && amount !== undefined && (!Number.isInteger(amount) || amount < 1 || amount > 1000)) {
+			return await interaction.reply({
+				content: "💰 Số lượng bán phải là số nguyên từ **1 đến 1000**, hoặc bỏ trống để bán hết bậc đó nha!",
+				ephemeral: true,
+			});
+		}
+		if (rarity && !["common", "uncommon", "rare", "epic", "legendary", "mythical", "seasonal"].includes(rarity)) {
+			return await interaction.reply({
+				content: "💰 Bậc hiếm không hợp lệ — dùng common/uncommon/rare/epic/legendary/mythical/seasonal hoặc gõ `cs sell` mở menu nha!",
+				ephemeral: true,
+			});
+		}
 
 		// Get user data
 		const userDB = await DataBase.ZiUser.findOne({ userID: userId });
@@ -161,6 +175,7 @@ async function showSellMenu(interaction, userDB, userName) {
 			const count = huntData.count - shinyCount;
 			const value = animalData.value * count;
 
+			if (!rarityStats[rarity]) continue;
 			rarityStats[rarity].count += count;
 			rarityStats[rarity].value += value;
 			totalAnimals += count;
@@ -210,7 +225,7 @@ async function showSellMenu(interaction, userDB, userName) {
 
 	// Create select menu for selling
 	const selectMenu = new StringSelectMenuBuilder()
-		.setCustomId("S_sell_select")
+		.setCustomId(`S_sell_select:${interaction.user.id}`)
 		.setPlaceholder("🎯 Chọn rarity để bán...")
 		.setMinValues(1)
 		.setMaxValues(1);
@@ -337,13 +352,21 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 	}
 
-	// Apply XP bonus through ZiRank (10% of Star earned as XP)
+	// Apply XP bonus through ZiRank (10% of Star earned as XP).
+	// Bán đã commit ở trên: ZiRank/XP lỗi chỉ mất phần XP, không được
+	// báo cả lệnh bán thất bại.
 	const xpReward = Math.floor(totalSaoEarned * 0.1);
-	await ZiRank.execute({
-		user: interaction.user,
-		XpADD: xpReward,
-		CoinADD: 0, // We already handled coins above
-	});
+	let xpApplied = true;
+	try {
+		await ZiRank.execute({
+			user: interaction.user,
+			XpADD: xpReward,
+			CoinADD: 0, // We already handled coins above
+		});
+	} catch (rankError) {
+		xpApplied = false;
+		console.error("ZiRank error in sell:", rankError);
+	}
 
 	// Create success embed
 	const successEmbed = new EmbedBuilder()
@@ -364,7 +387,7 @@ async function sellByRarity(interaction, userDB, rarity, amount, DataBase, ZiRan
 			},
 			{
 				name: `${starEmoji} XP Bonus`,
-				value: `**+${xpReward}** XP`,
+				value: xpApplied ? `**+${xpReward}** XP` : "XP chưa cộng được (bán vẫn thành công)",
 				inline: true,
 			},
 		)

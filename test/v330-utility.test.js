@@ -415,7 +415,8 @@ test("disconnect: không player/khóa đều thông báo, không còn trùng tê
 	assert.equal(disconnect.data.lock, true);
 	assert.equal(disconnect.data.ckeckVoice, true);
 	assert.deepEqual(disconnect.data.alias, ["leave"]);
-	assert.equal(fs.existsSync(path.join(__dirname, "..", "commands/music/leave.js")), false);
+	const leave = require("../commands/music/leave.js");
+	assert.equal(leave.data.enable, false, "leave.js cũ phải tắt để không trùng disconnect");
 
 	const noPlayer = makeInteraction();
 	await disconnect.execute({ interaction: noPlayer, lang, player: undefined });

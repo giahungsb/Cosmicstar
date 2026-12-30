@@ -88,6 +88,13 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
 		const foodType = interaction.options?.getString("food_type") || "basic";
 		const currentTime = new Date();
+		const food = FOOD_TYPES[foodType];
+		if (!food) {
+			return await interaction.reply({
+				content: "🍖 Loại thức ăn không hợp lệ — chọn basic, premium hoặc deluxe nha!",
+				ephemeral: true,
+			});
+		}
 
 		// Get user data
 		const userDB = await DataBase.ZiUser.findOne({ userID: userId });
@@ -113,11 +120,9 @@ module.exports.execute = async ({ interaction, lang }) => {
 			}
 		}
 
-		const food = FOOD_TYPES[foodType];
-
 		// Check if user has enough Star
-		if ((userDB.coin || 0) < food.cost) {
-			return await showInsufficientFunds(interaction, food.cost, userDB.coin);
+		if (Number(userDB.coin || 0) < food.cost) {
+			return await showInsufficientFunds(interaction, food.cost, Number(userDB.coin || 0));
 		}
 
 		// Calculate current happiness (decreases over time)
@@ -133,13 +138,23 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Điều kiện cooldown LUÔN gắn, kể cả khi chưa từng feed (lastFeed
 		// null/thiếu): trước đây bỏ qua khi lastFeed trống nên hai lệnh
 		// đầu tiên chạy song song đều qua được.
+		// Sở hữu thú gắn luôn vào filter nguyên tử: bán/tặng hết thú
+		// chen giữa lúc đọc và ghi thì update không khớp, không trừ tiền.
+		const ownedKeys = Object.entries(userDB.huntStats || {})
+			.filter(([, data]) => data && data.count > 0)
+			.map(([key]) => key);
 		const feedFilter = {
 			userID: userId,
 			coin: { $gte: food.cost },
-			$or: [
-				{ "petCare.lastFeed": { $lte: new Date(currentTime.getTime() - FEED_COOLDOWN) } },
-				{ "petCare.lastFeed": null },
-				{ "petCare.lastFeed": { $exists: false } },
+			$and: [
+				{
+					$or: [
+						{ "petCare.lastFeed": { $lte: new Date(currentTime.getTime() - FEED_COOLDOWN) } },
+						{ "petCare.lastFeed": null },
+						{ "petCare.lastFeed": { $exists: false } },
+					],
+				},
+				{ $or: ownedKeys.map((key) => ({ [`huntStats.${key}.count`]: { $gte: 1 } })) },
 			],
 		};
 		const feedResult = await DataBase.ZiUser.findOneAndUpdate(
@@ -157,21 +172,34 @@ module.exports.execute = async ({ interaction, lang }) => {
 			{ new: true },
 		);
 		if (!feedResult) {
-			return await showFeedCooldown(interaction, 1);
+			const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+			if (fresh && !Object.values(fresh.huntStats || {}).some((data) => data && data.count > 0)) {
+				return await showNoAnimalsError(interaction);
+			}
+			const freshLastFeed = fresh?.petCare?.lastFeed ? new Date(fresh.petCare.lastFeed) : null;
+			if (freshLastFeed && Number.isFinite(freshLastFeed.getTime()) && currentTime - freshLastFeed < FEED_COOLDOWN) {
+				const hoursLeft = Math.ceil((FEED_COOLDOWN - (currentTime - freshLastFeed)) / (1000 * 60 * 60));
+				return await showFeedCooldown(interaction, hoursLeft);
+			}
+			if (fresh && Number(fresh.coin || 0) < food.cost) {
+				return await showInsufficientFunds(interaction, food.cost, Number(fresh.coin || 0));
+			}
+			return await handleCommandError(interaction, new Error("Feed update missed"));
 		}
 
-		// Update quest progress for feeding
-		await updateQuestProgress(DataBase, userId, "feed", 1);
-
-		// Give XP
+		// Tiền/cooldown đã chốt: quest/XP/hiện kết quả lỗi sau commit
+		// chỉ ghi log, không ghi đè thành lỗi lệnh.
+		await updateQuestProgress(DataBase, userId, "feed", 1).catch((error) =>
+			console.error("Feed quest error:", error),
+		);
 		await ZiRank.execute({
 			user: interaction.user,
 			XpADD: food.xp,
 			CoinADD: 0,
-		});
-
-		// Show success message
-		await showFeedSuccess(interaction, food, randomAnimal, currentHappiness, newHappiness, userName);
+		}).catch((error) => console.error("Feed XP error:", error));
+		await showFeedSuccess(interaction, food, randomAnimal, currentHappiness, newHappiness, userName).catch((error) =>
+			console.error("Feed result display error:", error),
+		);
 	} catch (error) {
 		console.error("Error in feed command:", error);
 		await handleCommandError(interaction, error);
@@ -180,7 +208,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 function calculateCurrentHappiness(petCare) {
 	if (!petCare || (!petCare.lastFeed && !petCare.lastPlay)) {
-		return petCare?.happiness || 100;
+		return Number.isFinite(Number(petCare?.happiness)) && petCare?.happiness != null ? Math.max(0, Math.min(100, Number(petCare.happiness))) : 100;
 	}
 
 	const lastActivity = Math.max(
@@ -193,7 +221,8 @@ function calculateCurrentHappiness(petCare) {
 
 	// Happiness decreases by 2 per hour, minimum 0
 	const happinessDecay = Math.floor(hoursSinceLastActivity * 2);
-	const currentHappiness = Math.max(0, (petCare.happiness || 100) - happinessDecay);
+	const baseHappiness = Number.isFinite(Number(petCare.happiness)) && petCare.happiness != null ? Number(petCare.happiness) : 100;
+	const currentHappiness = Math.max(0, Math.min(100, baseHappiness) - happinessDecay);
 
 	return currentHappiness;
 }

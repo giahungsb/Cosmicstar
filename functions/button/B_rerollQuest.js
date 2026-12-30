@@ -15,7 +15,7 @@ module.exports.execute = async ({ interaction }) => {
 	const parts = String(interaction.customId || "").split(":");
 	const ownerId = parts[1];
 	const questId = parts.slice(2).join(":");
-	if (ownerId && interaction.user.id !== ownerId) {
+	if (!ownerId || interaction.user.id !== ownerId) {
 		return interaction.reply({ content: "📋 Đây là quest của người khác nè — gõ `cs quests` để xem quest của mình nha!", ephemeral: true });
 	}
 	const DataBase = useHooks.get("db");
@@ -27,6 +27,7 @@ module.exports.execute = async ({ interaction }) => {
 	if (!result.ok) {
 		const messages = {
 			not_found: "Quest này không còn nữa (có thể đã qua ngày mới). Gõ `cs quests` để xem quest hiện tại nha!",
+			stale_quest: "Nút này là của quest hôm qua rồi — gõ `cs quests` để xem quest hôm nay nha (chưa tốn lượt đổi đâu)!",
 			already_completed: "Quest đã hoàn thành rồi thì không đổi được nữa — nhận thưởng thôi!",
 			already_rerolled_today: "Hôm nay bạn đã đổi quest một lần rồi, mai lại được đổi tiếp nha!",
 		};

@@ -1,9 +1,11 @@
 // Cosmicstar v3.0 đợt 3: nút chấp nhận/từ chối cầu hôn + xác nhận ly hôn.
 // customId:
 //   B_marry:accept|reject:<proposerId>:<targetId>:<ringCode|any>:<expiresAt>
-//   B_marry:divorce:<userId>:<partnerId>
-//   B_marry:divorce_cancel:<userId>
+//   B_marry:divorce:<userId>:<partnerId>[:<expiresAt>]
+//   B_marry:divorce_cancel:<userId>[:<expiresAt>]
 // Chỉ người được cầu hôn bấm được accept/reject; lời cầu hết hạn 5 phút.
+// Nút ly hôn đối chiếu snapshot partnerId (nút cũ thiếu expiry vẫn đối
+// chiếu) để nút cũ không ly hôn nhầm bạn đời mới.
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { acceptMarriage, divorce } = require("../../utils/marriageCore.js");
@@ -81,13 +83,44 @@ module.exports.execute = async ({ interaction }) => {
 		if (interaction.user.id !== userId) {
 			return interaction.reply({ content: "💔 Đây là chuyện của người khác nè.", ephemeral: true });
 		}
+		// divorce: parts[3] = snapshot partner, parts[4] = expiry (nút mới).
+		// divorce_cancel: parts[3] = expiry (nút mới). Nút cũ thiếu expiry
+		// vẫn qua đối chiếu partner bên dưới.
+		const partnerSnapshot = action === "divorce" ? parts[3] : null;
+		const expiresAtRaw = action === "divorce" ? parts[4] : parts[3];
+		if (expiresAtRaw && Date.now() > Number(expiresAtRaw)) {
+			return interaction.update({
+				embeds: [
+					resultEmbed(
+						interaction,
+						"⏰ Xác nhận đã hết hạn",
+						"#95A5A6",
+						"Nút xác nhận này đã quá 5 phút nên không còn hiệu lực. Muốn ly hôn thì gõ lại `cs lyhon` để xác nhận lại nha!",
+					),
+				],
+				components: [],
+			});
+		}
 		if (action === "divorce_cancel") {
 			return interaction.update({
 				embeds: [resultEmbed(interaction, "💞 Vẫn ở lại bên nhau", "#FF9FB2", "Quyết định sáng suốt! Hai bạn vẫn là một cặp như cũ.")],
 				components: [],
 			});
 		}
-		const result = await divorce(DataBase, userId);
+		if (!partnerSnapshot) {
+			return interaction.update({
+				embeds: [
+					resultEmbed(
+						interaction,
+						"💔 Nút xác nhận đã cũ",
+						"#FF6B9D",
+						"Nút này không ghi rõ ly hôn với ai nên mình không dám xử lý. Gõ lại `cs lyhon` để xác nhận lại nha!",
+					),
+				],
+				components: [],
+			});
+		}
+		const result = await divorce(DataBase, userId, partnerSnapshot);
 		if (!result.ok) {
 			return interaction.update({
 				embeds: [resultEmbed(interaction, "💔 Chưa ly hôn được", "#FF6B9D", marriageErrorText(result))],

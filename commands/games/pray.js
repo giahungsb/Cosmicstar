@@ -49,59 +49,63 @@ module.exports.execute = async ({ interaction }) => {
 	}
 
 	const now = new Date();
-	let giverDB = await DataBase.ZiUser.findOne({ userID: giver.id });
-	if (!giverDB) {
-		giverDB = await DataBase.ZiUser.create({ userID: giver.id, level: 1, xp: 1, coin: 1000, starterGranted: true, luckPoints: 0 });
-	}
+	// Tạo hồ sơ bằng upsert thay check-then-create.
+	const ensureProfile = (userId) =>
+		DataBase.ZiUser.findOneAndUpdate(
+			{ userID: userId },
+			{ $setOnInsert: { userID: userId, level: 1, xp: 1, coin: 1000, starterGranted: true, luckPoints: 0 } },
+			{ new: true, upsert: true },
+		);
+	let giverDB = await ensureProfile(giver.id);
 
-	const lastPray = giverDB.lastPray ? new Date(giverDB.lastPray).getTime() : 0;
-	const waitMs = PRAY_COOLDOWN_MS - (now.getTime() - lastPray);
-	if (waitMs > 0) {
-		const totalSeconds = Math.max(1, Math.floor(waitMs / 1000));
-		const minutes = Math.floor(totalSeconds / 60);
-		const seconds = totalSeconds % 60;
-		return interaction.reply({
-			content: `🍀 Ngôi sao đang nghỉ một lát... cầu tiếp sau **${minutes} phút ${seconds} giây** nữa nha!`,
-			ephemeral: true,
-		});
-	}
-
-	// Ghi cooldown cho người cầu (có điều kiện để hai lần bấm cùng lúc không qua mặt nhau)
-	const claimed = await DataBase.ZiUser.findOneAndUpdate(
-		{
-			userID: giver.id,
-			$or: [{ lastPray: { $lt: new Date(now.getTime() - PRAY_COOLDOWN_MS) } }, { lastPray: { $exists: false } }, { lastPray: null }],
-		},
-		{ $set: { lastPray: now } },
-		{ new: true },
-	);
-	if (!claimed) {
-		// Cosmicstar v3.2.2: như daily — update có điều kiện có thể
-		// trượt do backend lưu ngày dạng chuỗi. Đọc lại: còn cooldown
-		// thật thì báo thời gian còn lại cụ thể; đủ điều kiện thì ghi
-		// thẳng mốc cầu may rồi đi tiếp, không chặn oan.
-		const fresh = await DataBase.ZiUser.findOne({ userID: giver.id });
-		const freshLast = fresh?.lastPray ? new Date(fresh.lastPray).getTime() : 0;
-		const freshWaitMs = PRAY_COOLDOWN_MS - (now.getTime() - freshLast);
-		if (freshLast && freshWaitMs > 0) {
-			const totalSeconds = Math.max(1, Math.floor(freshWaitMs / 1000));
+	// Claim cooldown: vòng đầu điều kiện lastPray < now-5phút; trượt
+	// thì đọc lại và retry CAS đúng giá trị lastPray vừa đọc, không
+	// ghi vô điều kiện (hai lần cầu song song cùng fallback trước đây
+	// đều qua). Tối đa 3 vòng.
+	let claimed = null;
+	for (let attempt = 0; attempt < 3 && !claimed; attempt++) {
+		const lastPray = giverDB?.lastPray ? new Date(giverDB.lastPray).getTime() : 0;
+		const waitMs = lastPray ? PRAY_COOLDOWN_MS - (now.getTime() - lastPray) : 0;
+		if (waitMs > 0) {
+			const totalSeconds = Math.max(1, Math.floor(waitMs / 1000));
 			const minutes = Math.floor(totalSeconds / 60);
 			const seconds = totalSeconds % 60;
 			return interaction.reply({
-				content: `🍀 Vừa cầu xong mà, đợi ngôi sao nghỉ chút đã! Cầu tiếp sau **${minutes} phút ${seconds} giây** nữa nha!`,
+				content: `🍀 Ngôi sao đang nghỉ một lát... cầu tiếp sau **${minutes} phút ${seconds} giây** nữa nha!`,
 				ephemeral: true,
 			});
 		}
-		await DataBase.ZiUser.updateOne({ userID: giver.id }, { $set: { lastPray: now } });
+		const filter =
+			attempt === 0 ?
+				{
+					userID: giver.id,
+					$or: [{ lastPray: { $lt: new Date(now.getTime() - PRAY_COOLDOWN_MS) } }, { lastPray: { $exists: false } }, { lastPray: null }],
+				}
+			: giverDB?.lastPray ?
+				{ userID: giver.id, lastPray: giverDB.lastPray }
+			:	{ userID: giver.id, $or: [{ lastPray: { $exists: false } }, { lastPray: null }] };
+		claimed = await DataBase.ZiUser.findOneAndUpdate(filter, { $set: { lastPray: now } }, { new: true });
+		if (!claimed) {
+			giverDB = await DataBase.ZiUser.findOne({ userID: giver.id });
+			if (!giverDB) break;
+		}
+	}
+	if (!claimed) {
+		return interaction.reply({ content: "🍀 Vừa có lượt cầu khác chạy cùng lúc, đợi một nhịp rồi cầu lại nha!", ephemeral: true });
 	}
 
-	// Cộng điểm may mắn cho người nhận (tạo hồ sơ nếu chưa có)
-	let targetDB = await DataBase.ZiUser.findOne({ userID: target.id });
-	if (!targetDB) {
-		targetDB = await DataBase.ZiUser.create({ userID: target.id, level: 1, xp: 1, coin: 1000, starterGranted: true, luckPoints: 0 });
+	// Cộng điểm may mắn: upsert hồ sơ người nhận rồi $inc lấy số mới
+	// từ chính update (không cộng tay từ snapshot cũ).
+	await ensureProfile(target.id);
+	const updatedTarget = await DataBase.ZiUser.findOneAndUpdate(
+		{ userID: target.id },
+		{ $inc: { luckPoints: 1 } },
+		{ new: true },
+	);
+	if (!updatedTarget) {
+		return interaction.reply({ content: "🍀 Hệ thống trục trặc khi cộng điểm may mắn, thử lại sau nha!", ephemeral: true });
 	}
-	await DataBase.ZiUser.updateOne({ userID: target.id }, { $inc: { luckPoints: 1 } });
-	const newLuck = (targetDB.luckPoints || 0) + 1;
+	const newLuck = updatedTarget.luckPoints || 0;
 
 	// Quest xã hội: chỉ tính khi cầu may cho người khác.
 	if (target.id !== giver.id) {

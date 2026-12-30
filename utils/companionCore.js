@@ -135,8 +135,10 @@ function currentCompanionFilter(existing) {
 // Chọn/đổi bạn đồng hành. Đổi sang loài khác khi đã có thân thiết > 0 thì
 // phải xác nhận trước (forceReset) vì thân thiết sẽ về 0 — chọn reset cho
 // rõ ràng, tránh "cày" thân thiết rồi chuyển sang loài hiếm để khoe.
+// options.expectedExisting = { speciesKey, affection } snapshot lúc bấm
+// nút xác nhận: hiện tại lệch snapshot thì confirm_stale, không reset.
 // reason: no_user | species_not_found | not_owned | bad_name |
-//         needs_confirm_reset | race
+//         needs_confirm_reset | confirm_stale | race
 async function chooseCompanion(DataBase, userId, speciesQuery, rawName, now = new Date(), options = {}) {
 	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
 	if (!userDB) return { ok: false, reason: "no_user" };
@@ -154,10 +156,22 @@ async function chooseCompanion(DataBase, userId, speciesQuery, rawName, now = ne
 	const name = sanitizeCompanionName(rawName) || sanitizeCompanionName(found.animal.displayName || found.animal.name);
 	if (!name) return { ok: false, reason: "bad_name" };
 
+	// Snapshot xác nhận đổi loài: bạn đồng hành hiện tại phải đúng loài
+	// cũ + thân thiết cũ đã xác nhận, lệch là nút cũ -> xác nhận lại.
+	const expected = options.expectedExisting;
+	if (
+		expected &&
+		(!existing || existing.speciesKey !== expected.speciesKey || existing.affection !== Math.floor(expected.affection || 0))
+	) {
+		return { ok: false, reason: "confirm_stale", existing, species: found, speciesKey, name };
+	}
+
 	// Chọn lại đúng loài đang đồng hành = chỉ đổi tên, giữ thân thiết.
+	// Vẫn kèm điều kiện còn sở hữu loài (count >= 1) ngay tại gốc: loài
+	// đã rời vườn thì không đổi tên qua đường này được.
 	if (existing && existing.speciesKey === speciesKey) {
 		const updated = await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: userId, "companion.speciesKey": speciesKey },
+			{ userID: userId, "companion.speciesKey": speciesKey, [`huntStats.${speciesKey}.count`]: { $gte: 1 } },
 			{ $set: { "companion.name": name } },
 			{ new: true },
 		);
@@ -179,16 +193,16 @@ async function chooseCompanion(DataBase, userId, speciesQuery, rawName, now = ne
 	};
 	// Điều kiện count >= 1 ngay tại gốc: loài vừa bị bán hết giữa chừng
 	// thì không nhận nuôi được con thú không còn trong vườn.
-	const updated = await DataBase.ZiUser.findOneAndUpdate(
-		{
-			userID: userId,
-			[`huntStats.${speciesKey}.count`]: { $gte: 1 },
-			...currentCompanionFilter(existing),
-		},
-		{ $set: { companion } },
-		{ new: true },
-	);
-	if (!updated) return { ok: false, reason: "race", species: found, speciesKey };
+	const updateFilter = {
+		userID: userId,
+		[`huntStats.${speciesKey}.count`]: { $gte: 1 },
+		...currentCompanionFilter(existing),
+	};
+	// Khóa luôn thân thiết snapshot vào filter để race giữa lúc đọc và
+	// lúc ghi cũng không reset nhầm mức thân thiết mới.
+	if (expected) updateFilter["companion.affection"] = Math.floor(expected.affection || 0);
+	const updated = await DataBase.ZiUser.findOneAndUpdate(updateFilter, { $set: { companion } }, { new: true });
+	if (!updated) return { ok: false, reason: expected ? "confirm_stale" : "race", existing, species: found, speciesKey, name };
 	return { ok: true, renamedOnly: false, species: found, speciesKey, companion, user: updated };
 }
 
@@ -198,12 +212,20 @@ async function renameCompanion(DataBase, userId, rawName) {
 	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
 	const status = companionStatus(userDB);
 	if (status.state === "none") return { ok: false, reason: "no_companion" };
+	// Thú đã rời vườn (count = 0) thì không đổi tên được nữa.
+	if (status.state === "left") return { ok: false, reason: "left_garden", status };
+	const speciesKey = status.companion.speciesKey;
 	const updated = await DataBase.ZiUser.findOneAndUpdate(
-		{ userID: userId, "companion.speciesKey": status.companion.speciesKey },
+		{ userID: userId, "companion.speciesKey": speciesKey, [`huntStats.${speciesKey}.count`]: { $gte: 1 } },
 		{ $set: { "companion.name": name } },
 		{ new: true },
 	);
-	if (!updated) return { ok: false, reason: "race" };
+	if (!updated) {
+		const freshStatus = companionStatus(await DataBase.ZiUser.findOne({ userID: userId }));
+		if (freshStatus.state === "left") return { ok: false, reason: "left_garden", status: freshStatus };
+		if (freshStatus.state === "none") return { ok: false, reason: "no_companion" };
+		return { ok: false, reason: "race" };
+	}
 	return { ok: true, name, companion: parseCompanion(updated.companion), user: updated };
 }
 
@@ -239,7 +261,8 @@ async function careCompanion(DataBase, userId, kind, now = new Date()) {
 
 	const lastAt = status.companion[timeField] ? new Date(status.companion[timeField]).getTime() : 0;
 	if (lastAt && now.getTime() - lastAt < cooldownMs) {
-		return { ok: false, reason: "cooldown", waitMs: cooldownMs - (now.getTime() - lastAt), status };
+		// Clamp: mốc thời gian ở tương lai (lệch đồng hồ) không báo chờ quá cooldown.
+		return { ok: false, reason: "cooldown", waitMs: Math.min(cooldownMs, cooldownMs - (now.getTime() - lastAt)), status };
 	}
 	if (cost && (userDB.coin || 0) < cost) {
 		return { ok: false, reason: "insufficient_coin", need: cost, have: userDB.coin || 0, status };
@@ -270,9 +293,17 @@ async function careCompanion(DataBase, userId, kind, now = new Date()) {
 		const fresh = await DataBase.ZiUser.findOne({ userID: userId });
 		const freshStatus = companionStatus(fresh);
 		if (freshStatus.state !== "active") return { ok: false, reason: freshStatus.state === "left" ? "left_garden" : "no_companion", status: freshStatus };
+		// Bạn đồng hành vừa bị đổi sang loài khác: cooldown/số dư của thú
+		// mới không phải nguyên nhân nút này trượt — báo dữ liệu đã đổi.
+		if (freshStatus.companion.speciesKey !== speciesKey) return { ok: false, reason: "race", status: freshStatus };
 		const freshLast = freshStatus.companion[timeField] ? new Date(freshStatus.companion[timeField]).getTime() : 0;
 		if (freshLast && now.getTime() - freshLast < cooldownMs) {
-			return { ok: false, reason: "cooldown", waitMs: cooldownMs - (now.getTime() - freshLast), status: freshStatus };
+			return {
+				ok: false,
+				reason: "cooldown",
+				waitMs: Math.min(cooldownMs, cooldownMs - (now.getTime() - freshLast)),
+				status: freshStatus,
+			};
 		}
 		if (cost && (fresh.coin || 0) < cost) return { ok: false, reason: "insufficient_coin", need: cost, have: fresh.coin || 0, status: freshStatus };
 		return { ok: false, reason: "race", status: freshStatus };

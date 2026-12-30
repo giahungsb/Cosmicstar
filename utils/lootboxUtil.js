@@ -26,7 +26,12 @@ class LootboxUtil {
 
 			if (existingReward) {
 				existingReward.count++;
-				// Keep unit values - don't accumulate here to avoid double counting
+				// Cộng dồn thưởng THẬT của từng hộp: mỗi hộp quay số riêng
+				// (±25%), nhân đơn giá hộp đầu với count như trước làm
+				// tổng Star/XP lệch khỏi số đã quay.
+				existingReward.zigoldReward += reward.zigoldReward;
+				existingReward.xpReward = (existingReward.xpReward || 0) + (reward.xpReward || 0);
+				existingReward.amount += reward.amount;
 			} else {
 				rewards.push({
 					...reward,
@@ -50,7 +55,12 @@ class LootboxUtil {
 
 			if (existingReward) {
 				existingReward.count++;
-				// Keep unit values - don't accumulate here to avoid double counting
+				// Cộng dồn thưởng THẬT của từng hộp: mỗi hộp quay số riêng
+				// (±25%), nhân đơn giá hộp đầu với count như trước làm
+				// tổng Star/XP lệch khỏi số đã quay.
+				existingReward.zigoldReward += reward.zigoldReward;
+				existingReward.xpReward = (existingReward.xpReward || 0) + (reward.xpReward || 0);
+				existingReward.amount += reward.amount;
 			} else {
 				rewards.push({
 					...reward,

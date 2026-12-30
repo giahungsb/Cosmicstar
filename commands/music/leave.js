@@ -1,29 +1,13 @@
+// Cosmicstar v3.4.1: file cũ trùng tên lệnh "disconnect" với
+// commands/music/disconnect.js (bản chuẩn có lock/ckeckVoice + alias
+// "leave"). Auto-update chép đè không xóa file cũ trên máy đang chạy,
+// nên giữ file này ở trạng thái tắt để loader không đăng ký trùng;
+// nếu có đường nào gọi trực tiếp thì ủy quyền cho bản chuẩn.
+const disconnect = require("./disconnect.js");
+
 module.exports.data = {
-	name: "disconnect",
-	description: "Tắt nhạc và rời khỏi kênh thoại",
-	category: "musix",
-	type: 1, // slash commad
-	options: [],
-	integration_types: [0],
-	contexts: [0],
+	...disconnect.data,
+	enable: false,
 };
 
-/**
- * @param { object } command - object command
- * @param { import ("discord.js").CommandInteraction } command.interaction - interaction
- * @param { import('../../lang/vi.js') } command.lang
- * @param {import("ziplayer").Player} command.player - player
- */
-
-module.exports.execute = async ({ interaction, lang, player }) => {
-	await interaction.deferReply({ withResponse: true });
-	if (!player.connection) {
-		await interaction?.guild?.members?.me?.voice?.disconnect();
-		await interaction.editReply(lang.music.Disconnect);
-		return;
-	}
-	if (player.userdata.LockStatus && player.userdata.requestedBy?.id !== interaction.user?.id) return;
-	await player.userdata?.mess?.edit({ components: [] }).catch((e) => {});
-	player.destroy();
-	await interaction.editReply(lang.music.DisconnectDes);
-};
+module.exports.execute = disconnect.execute;

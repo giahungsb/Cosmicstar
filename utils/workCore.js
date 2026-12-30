@@ -177,49 +177,64 @@ async function doWork(DataBase, userId, jobId, now = new Date(), rng = Math.rand
 	const id = String(userId);
 	return withLocks([userLockKey(id)], async () => {
 		const starter = await ensureStarterGrant(DataBase, id);
-		const userDB = starter.userDB || (await DataBase.ZiUser.findOne({ userID: id }));
+		let userDB = starter.userDB || (await DataBase.ZiUser.findOne({ userID: id }));
 		if (!userDB) return { ok: false, reason: "no_db" };
-		const waitMs = workWaitMs(userDB, now);
-		if (waitMs > 0) return { ok: false, reason: "cooldown", waitMs, userDB };
-
 		const rolled = rollWork(job, rng);
-		// Sự cố không trừ quá số dư hiện có: số dư không bao giờ âm vì đi làm.
-		const balance = Math.max(0, Math.floor(Number(userDB.coin) || 0));
-		const amount = rolled.amount < 0 ? -Math.min(balance, -rolled.amount) : rolled.amount;
-		const update = {
-			$set: { lastWork: now },
-			$inc: { coin: amount, workCount: 1 },
-		};
-		// Điều kiện trên mốc lastWork (Date thật, không phải chuỗi) là
-		// chốt chặn tầng DB: hai lần bấm song song chỉ một lần khớp.
-		const updated = await DataBase.ZiUser.findOneAndUpdate(
-			{
+
+		for (let attempt = 0; attempt < 3; attempt += 1) {
+			const waitMs = workWaitMs(userDB, now);
+			if (waitMs > 0) return { ok: false, reason: "cooldown", waitMs, userDB };
+
+			// Sự cố không trừ quá số dư hiện có: số dư không bao giờ âm
+			// vì đi làm. Điều kiện coin nằm ngay trong filter để một lệnh
+			// khác trừ tiền chen giữa lúc đọc và ghi cũng không làm âm.
+			const balance = Math.max(0, Math.floor(Number(userDB.coin) || 0));
+			const amount = rolled.amount < 0 ? -Math.min(balance, -rolled.amount) || 0 : rolled.amount;
+			const update = {
+				$set: { lastWork: now },
+				$inc: { coin: amount, workCount: 1 },
+			};
+			const filter = {
 				userID: id,
 				$or: [
 					{ lastWork: { $exists: false } },
 					{ lastWork: null },
 					{ lastWork: { $lte: new Date(now.getTime() - WORK_COOLDOWN_MS) } },
 				],
-			},
-			update,
-			{ new: true },
-		);
-		if (updated) return { ok: true, job, success: rolled.success, amount, line: rolled.line, user: updated };
+			};
+			if (amount < 0) filter.coin = { $gte: -amount };
+			const updated = await DataBase.ZiUser.findOneAndUpdate(filter, update, { new: true });
+			if (updated) return { ok: true, job, success: rolled.success, amount, line: rolled.line, user: updated };
 
-		// Nhánh race: đọc lại hồ sơ (bài học v3.2.2 — backend lưu ngày
-		// dạng chuỗi có thể làm matcher $lte trượt oan).
-		const fresh = await DataBase.ZiUser.findOne({ userID: id });
-		if (!fresh) return { ok: false, reason: "race", waitMs: WORK_COOLDOWN_MS, userDB };
-		const freshWaitMs = workWaitMs(fresh, now);
-		if (freshWaitMs > 0) return { ok: false, reason: "cooldown", waitMs: freshWaitMs, userDB: fresh };
-		// Vẫn đủ điều kiện mà update trượt: đang giữ mutex theo người
-		// dùng nên ghi thẳng là an toàn trong tiến trình này.
-		await DataBase.ZiUser.updateOne({ userID: id }, update);
-		const retried = await DataBase.ZiUser.findOne({ userID: id });
-		if (!retried || workWaitMs(retried, now) <= 0) {
-			return { ok: false, reason: "race", waitMs: WORK_COOLDOWN_MS, userDB: fresh };
+			// Update trượt: đọc lại để phân biệt cooldown thật với số dư
+			// vừa thay đổi. Còn đủ điều kiện thì vòng sau tính lại số
+			// phạt theo số dư mới rồi thử update có điều kiện tiếp —
+			// không ghi thẳng updateOne vì ghi thẳng có thể làm coin âm.
+			const fresh = await DataBase.ZiUser.findOne({ userID: id });
+			if (!fresh) return { ok: false, reason: "race", waitMs: WORK_COOLDOWN_MS, userDB };
+			userDB = fresh;
 		}
-		return { ok: true, job, success: rolled.success, amount, line: rolled.line, user: retried };
+		const waitMs = workWaitMs(userDB, now);
+		if (waitMs > 0) return { ok: false, reason: "cooldown", waitMs, userDB };
+		// Backend cũ lưu lastWork dạng chuỗi có thể làm matcher $lte
+		// trượt dù đã qua cooldown. Fallback vẫn giữ điều kiện số dư
+		// trong filter updateOne nên phạt không thể làm coin âm, và
+		// mutex theo người dùng chống bấm đôi trong tiến trình này.
+		const balance = Math.max(0, Math.floor(Number(userDB.coin) || 0));
+		const amount = rolled.amount < 0 ? -Math.min(balance, -rolled.amount) || 0 : rolled.amount;
+		const fallbackFilter = { userID: id };
+		if (amount < 0) fallbackFilter.coin = { $gte: -amount };
+		const fallback = await DataBase.ZiUser.updateOne(fallbackFilter, {
+			$set: { lastWork: now },
+			$inc: { coin: amount, workCount: 1 },
+		});
+		if (fallback?.matchedCount || fallback?.modifiedCount) {
+			const retried = await DataBase.ZiUser.findOne({ userID: id });
+			if (retried && workWaitMs(retried, now) > 0) {
+				return { ok: true, job, success: rolled.success, amount, line: rolled.line, user: retried };
+			}
+		}
+		return { ok: false, reason: "race", waitMs: WORK_COOLDOWN_MS, userDB };
 	});
 }
 

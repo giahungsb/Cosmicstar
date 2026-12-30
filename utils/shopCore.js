@@ -5,6 +5,7 @@
 // cũng chỉ trừ tiền một lần cho món độc nhất.
 const { CATEGORIES, getItem, isUnique, normalizeInventory, ownsItem, titleDisplayName } = require("./shopCatalog.js");
 const { normalizeName } = require("./speciesInfo.js");
+const crypto = require("node:crypto");
 
 const EMPTY_INVENTORY = { titles: [], colors: [], frames: [], badges: [], rings: 0, ringTiers: {} };
 
@@ -80,13 +81,20 @@ async function buyItem(DataBase, userId, code) {
 	if (isUnique(item) && current && ownsItem(current, item)) {
 		return { ok: false, reason: "already_owned", item, user: current };
 	}
+	const need = item.shardPrice || item.price;
+	const have = item.shardPrice ? current?.starShards || 0 : current?.coin || 0;
+	// Update trượt nhưng số dư đọc lại vẫn đủ: đây là race/lỗi backend,
+	// không được báo "không đủ" kèm have >= need gây khó hiểu.
+	if (current && have >= need) {
+		return { ok: false, reason: "race", item, user: current, need, have };
+	}
 	return {
 		ok: false,
 		reason: item.shardPrice ? "insufficient_shards" : "insufficient_coin",
 		item,
 		user: current,
-		need: item.shardPrice || item.price,
-		have: item.shardPrice ? current?.starShards || 0 : current?.coin || 0,
+		need,
+		have,
 	};
 }
 
@@ -163,4 +171,53 @@ async function unequipItem(DataBase, userId, slot) {
 	return updated ? { ok: true, field, user: updated } : { ok: false, reason: "no_user" };
 }
 
-module.exports = { ensureUser, buyItem, equipItem, unequipItem, resolveOwned, EMPTY_INVENTORY };
+// Snapshot bán thú một lần (sell menu -> nút confirm): chốt đúng số
+// thú thường từng loài lúc người chơi xem preview, để thú hunt thêm
+// sau đó không bị bán kèm và nút cũ/bấm đúp không bán lần hai.
+// Token gắn chủ sở hữu + hạn 5 phút, nằm trong bộ nhớ tiến trình
+// (bot khởi động lại thì nút hết hạn, mở lại `cs sell` là được).
+const SELL_SNAPSHOT_TTL_MS = 5 * 60 * 1000;
+const sellSnapshots = new Map();
+
+function createSellSnapshot(ownerId, snapshot) {
+	const now = Date.now();
+	for (const [token, entry] of sellSnapshots) {
+		if (entry.expiresAt <= now) sellSnapshots.delete(token);
+	}
+	const token = crypto.randomBytes(8).toString("hex");
+	sellSnapshots.set(token, {
+		ownerId: String(ownerId),
+		kind: snapshot.kind,
+		rarity: snapshot.rarity || null,
+		entries: (snapshot.entries || []).map((e) => ({ huntKey: e.huntKey, count: e.count })),
+		totalAnimals: snapshot.totalAnimals || 0,
+		totalValue: snapshot.totalValue || 0,
+		expiresAt: now + SELL_SNAPSHOT_TTL_MS,
+	});
+	return token;
+}
+
+// Tiêu thụ token đúng một lần. Sai chủ thì KHÔNG đốt token của chủ thật.
+function consumeSellSnapshot(token, ownerId) {
+	const entry = sellSnapshots.get(String(token || ""));
+	if (!entry) return null;
+	if (entry.expiresAt <= Date.now()) {
+		sellSnapshots.delete(String(token));
+		return null;
+	}
+	if (entry.ownerId !== String(ownerId)) return { mismatch: true };
+	sellSnapshots.delete(String(token));
+	return entry;
+}
+
+module.exports = {
+	ensureUser,
+	buyItem,
+	equipItem,
+	unequipItem,
+	resolveOwned,
+	EMPTY_INVENTORY,
+	createSellSnapshot,
+	consumeSellSnapshot,
+	SELL_SNAPSHOT_TTL_MS,
+};

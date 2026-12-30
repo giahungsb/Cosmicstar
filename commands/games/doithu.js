@@ -32,10 +32,13 @@ module.exports.data = {
 	cooldown: 0,
 };
 
+
 function modeFromInput(loai, soluong) {
 	const rarity = parseRarity(loai);
-	if (rarity) return { rarity, amount: soluong || null };
-	return { speciesQuery: loai, amount: soluong || null };
+	// Giữ nguyên 0 để báo lỗi, không biến thành null (= đổi hết bậc).
+	const amount = soluong === null || soluong === undefined ? null : soluong;
+	if (rarity) return { rarity, amount };
+	return { speciesQuery: loai, amount };
 }
 
 module.exports.execute = async ({ interaction }) => {
@@ -60,6 +63,9 @@ module.exports.execute = async ({ interaction }) => {
 
 	const planned = planExchange(userDB, mode);
 	if (!planned.ok) {
+		if (planned.reason === "invalid_amount") {
+			return interaction.reply({ content: "💠 Số con muốn đổi phải là số nguyên dương nha (bỏ trống theo bậc = đổi hết bậc đó).", ephemeral: true });
+		}
 		return interaction.reply({ embeds: [exchangeResultEmbed(interaction, planned)], ephemeral: true });
 	}
 	if (planned.plan.needsConfirm) {
@@ -69,7 +75,17 @@ module.exports.execute = async ({ interaction }) => {
 		});
 	}
 
-	const result = await exchangeAnimals(DataBase, userId, mode);
+	const result = await exchangeAnimals(DataBase, userId, {
+		...mode,
+		expectedShinyAnimals: planned.plan.shinyAnimals,
+		expectedTotalAnimals: planned.plan.totalAnimals,
+	});
+	if (!result.ok && result.reason === "needs_confirm" && result.plan) {
+		return interaction.reply({
+			embeds: [exchangeConfirmEmbed(interaction, result.plan)],
+			components: [exchangeConfirmRow(userId, result.plan)],
+		});
+	}
 	return interaction.reply({ embeds: [exchangeResultEmbed(interaction, result)], ephemeral: !result.ok });
 };
 
@@ -78,7 +94,7 @@ module.exports.execute = async ({ interaction }) => {
 module.exports.run = async ({ message, args }) => {
 	const tokens = [...(args || [])];
 	let soluong = null;
-	if (tokens.length > 1 && /^\d+$/.test(tokens[tokens.length - 1])) {
+	if (tokens.length > 1 && /^-?\d+$/.test(tokens[tokens.length - 1])) {
 		soluong = parseInt(tokens.pop(), 10);
 	}
 	const loai = tokens.join(" ") || null;

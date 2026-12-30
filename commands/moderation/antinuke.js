@@ -14,6 +14,7 @@ const { EmbedBuilder, PermissionsBitField } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { getAntinukeConfig, saveAntinukeConfig, MAX_WHITELIST } = require("../../utils/antinukeCore.js");
 const { BRAND_FOOTER } = require("../../utils/gameEmbed.js");
+const { withLocks } = require("../../utils/keyedMutex.js");
 
 module.exports.data = {
 	name: "antinuke",
@@ -66,7 +67,7 @@ function isAdmin(interaction) {
 	);
 }
 
-module.exports.execute = async ({ interaction }) => {
+async function executeLocked({ interaction }) {
 	if (!interaction.guild) return interaction.reply({ content: "Lệnh này chỉ dùng trong server nha.", ephemeral: true });
 	if (!isAdmin(interaction)) {
 		return interaction.reply({
@@ -155,6 +156,13 @@ module.exports.execute = async ({ interaction }) => {
 	}
 
 	return interaction.reply({ content: "Dùng `/antinuke xem` để xem hướng dẫn nha.", ephemeral: true });
+}
+
+// Khóa cấu hình theo server quanh toàn bộ đoạn đọc -> sửa -> ghi:
+// hai admin thao tác cùng lúc không ghi đè mất thay đổi của nhau.
+module.exports.execute = async ({ interaction }) => {
+	if (!interaction.guild) return executeLocked({ interaction });
+	return withLocks([`antinuke-config:${interaction.guild.id}`], () => executeLocked({ interaction }));
 };
 
 module.exports.run = async ({ message, args }) => {

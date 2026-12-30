@@ -60,6 +60,11 @@ async function deposit(DataBase, userId, amount) {
 		);
 		if (!updated) {
 			const current = await DataBase.ZiUser.findOne({ userID: id });
+			if (!current) return { ok: false, reason: "no_db" };
+			// Đủ tiền mà update trượt = race/lỗi backend, không báo thiếu.
+			if (balancesOf(current).wallet >= checked.amount) {
+				return { ok: false, reason: "race", ...balancesOf(current) };
+			}
 			return { ok: false, reason: "insufficient_wallet", ...balancesOf(current) };
 		}
 		return { ok: true, amount: checked.amount, ...balancesOf(updated) };
@@ -82,6 +87,9 @@ async function withdraw(DataBase, userId, amount) {
 		if (!updated) {
 			const current = await DataBase.ZiUser.findOne({ userID: id });
 			if (!current) return { ok: false, reason: "no_db" };
+			if (balancesOf(current).bank >= checked.amount) {
+				return { ok: false, reason: "race", ...balancesOf(current) };
+			}
 			return { ok: false, reason: "insufficient_bank", ...balancesOf(current) };
 		}
 		return { ok: true, amount: checked.amount, ...balancesOf(updated) };
@@ -114,6 +122,9 @@ async function transfer(DataBase, fromId, toId, amount) {
 		if (!debited) {
 			const current = await DataBase.ZiUser.findOne({ userID: from });
 			if (!current) return { ok: false, reason: "no_db" };
+			if (balancesOf(current).bank >= checked.amount) {
+				return { ok: false, reason: "race", ...balancesOf(current) };
+			}
 			return { ok: false, reason: "insufficient_bank", ...balancesOf(current) };
 		}
 		// 2) Cộng người nhận; lỗi thì hoàn ngược người gửi.

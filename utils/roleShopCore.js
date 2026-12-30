@@ -142,21 +142,26 @@ async function buyRole(DataBase, member, roleId) {
 	if (!DataBase?.ZiUser || !DataBase?.ZiData || !guild?.id || !member?.id) {
 		return { ok: false, reason: "no_db" };
 	}
-	// Mutex theo (server, người mua): hai cú bấm song song — kể cả mua
-	// hai role khác nhau — xếp hàng, không chen giữa kiểm tra và ghi.
-	return withLocks([`roleshop:${guild.id}:${member.id}`], async () => {
+	// Mutex theo người mua trên MỌI server: bản ghi sở hữu nằm chung một
+	// mảng inventory.serverRoles, nên mua/hoàn tiền ở hai server cũng
+	// phải xếp hàng để không ghi đè sở hữu của nhau.
+	return withLocks([`roleshop:${member.id}`], async () => {
 		const shop = await getRoleShop(DataBase, guild.id);
-		const item = shop.items.find((entry) => entry.roleId === String(roleId));
-		if (!item) return { ok: false, reason: "not_listed" };
-
-		const role = guild.roles?.cache?.get?.(item.roleId) || null;
-		const botHighest = guild.members?.me?.roles?.highest?.position;
-		const safety = validateAssignableRole(role, { guildId: guild.id, botHighestPosition: botHighest });
-		if (!safety.ok) return { ok: false, reason: safety.reason, dangerous: safety.dangerous, item };
+		const listedItem = shop.items.find((entry) => entry.roleId === String(roleId));
 
 		await ensureUser(DataBase, member.id);
 		const userDB = await DataBase.ZiUser.findOne({ userID: member.id });
 		const balance = Math.floor(Number(userDB?.coin) || 0);
+		const purchased = hasPurchased(userDB, guild.id, roleId);
+		// Role đã gỡ khỏi gian hàng: người CHƯA mua thì không mua được nữa,
+		// nhưng người ĐÃ trả Star vẫn phải cấp lại miễn phí như đã hứa.
+		if (!listedItem && !purchased) return { ok: false, reason: "not_listed", balance };
+		const item = listedItem || { roleId: String(roleId), price: 0, label: null, emoji: null, restoredOnly: true };
+
+		const role = guild.roles?.cache?.get?.(item.roleId) || null;
+		const botHighest = guild.members?.me?.roles?.highest?.position;
+		const safety = validateAssignableRole(role, { guildId: guild.id, botHighestPosition: botHighest });
+		if (!safety.ok) return { ok: false, reason: safety.reason, dangerous: safety.dangerous, item, balance };
 
 		// Đã đeo role rồi: báo sở hữu, tuyệt đối không trừ Star.
 		if (member.roles?.cache?.has?.(item.roleId)) {
@@ -178,18 +183,21 @@ async function buyRole(DataBase, member, roleId) {
 			guild.ownerId === member.id ||
 			member.permissions?.has?.(8n) || // PermissionsBitField.Flags.Administrator
 			member.permissions?.has?.("Administrator");
-		if (isAdmin) {
+		if (isAdmin && listedItem) {
 			const key = purchaseKey(guild.id, item.roleId);
+			try {
+				await member.roles.add(item.roleId, "Cosmicstar: admin nhận role miễn phí");
+			} catch (error) {
+				// Cấp lỗi thì KHÔNG ghi entitlement: admin chưa từng nhận
+				// role thành công không được giữ quyền cấp lại miễn phí
+				// sau khi đã mất quyền admin.
+				return { ok: false, reason: "grant_failed", item, balance, refunded: 0, error: error?.message };
+			}
 			await DataBase.ZiUser.findOneAndUpdate(
 				{ userID: member.id },
 				{ $addToSet: { "inventory.serverRoles": key } },
 				{ new: true },
 			).catch(() => null);
-			try {
-				await member.roles.add(item.roleId, "Cosmicstar: admin nhận role miễn phí");
-			} catch (error) {
-				return { ok: false, reason: "grant_failed", item, balance, refunded: 0, error: error?.message };
-			}
 			return { ok: true, item, price: 0, balance, adminFree: true };
 		}
 
@@ -208,11 +216,17 @@ async function buyRole(DataBase, member, roleId) {
 				// đã sở hữu, không trừ thêm.
 				return { ok: false, reason: "already_owned", item, balance: Math.floor(Number(current?.coin) || 0) };
 			}
+			const currentBalance = Math.floor(Number(current?.coin) || 0);
+			if (currentBalance >= item.price) {
+				// Update trượt mà số dư vẫn đủ: lỗi giao dịch/backend,
+				// tuyệt đối không báo "thiếu Star" với số thiếu âm.
+				return { ok: false, reason: "transaction_failed", item, balance: currentBalance, need: item.price };
+			}
 			return {
 				ok: false,
 				reason: "insufficient_star",
 				item,
-				balance: Math.floor(Number(current?.coin) || 0),
+				balance: currentBalance,
 				need: item.price,
 			};
 		}
@@ -220,14 +234,12 @@ async function buyRole(DataBase, member, roleId) {
 		try {
 			await member.roles.add(item.roleId, `Cosmicstar: mua role bằng ${item.price} Star ✨`);
 		} catch (error) {
-			// Cấp role lỗi sau khi đã trừ: hoàn đủ Star + gỡ bản ghi sở
-			// hữu (lớp DB không có $pull nên $set lại mảng đã lọc; đang
-			// giữ mutex theo người mua nên không đua với lần mua khác).
-			const after = await DataBase.ZiUser.findOne({ userID: member.id }).catch(() => null);
-			const remaining = ownedServerRoles(after).filter((entry) => entry !== key);
+			// Cấp role lỗi sau khi đã trừ: hoàn đủ Star + gỡ đúng bản ghi
+			// sở hữu bằng $pull. Không $set toàn bộ mảng từ bản đọc cũ,
+			// tránh xóa sở hữu vừa ghi ở server khác.
 			const refunded = await DataBase.ZiUser.findOneAndUpdate(
 				{ userID: member.id },
-				{ $inc: { coin: item.price }, $set: { "inventory.serverRoles": remaining } },
+				{ $inc: { coin: item.price }, $pull: { "inventory.serverRoles": key } },
 				{ new: true },
 			).catch(() => null);
 			return {

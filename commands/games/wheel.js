@@ -97,29 +97,34 @@ module.exports.execute = async ({ interaction, lang }) => {
 			const userDB = await DataBase.ZiUser.findOne({ userID: userId });
 			if (!userDB) {
 				return await showUserNotFoundError(interaction);
+			} else if (Number(userDB.coin || 0) < bet) {
+				return await showInsufficientFundsError(interaction, Number(userDB.coin || 0), bet);
 			} else {
-				return await showInsufficientFundsError(interaction, userDB.coin, bet);
+				return await handleInitializationError(interaction, true);
 			}
 		}
 
-		// Show final result
-		await showWheelResult(interaction, selectedSegment, bet, winAmount, netGain);
-
-		// Update quest progress for gambling wins (multiplier > 1 means win)
-		if (selectedSegment.multiplier > 1) {
-			await updateQuestProgress(DataBase, userId, "gamble", 1);
-		}
-
-		// Give XP based on result
+		// XP tính một chỗ duy nhất để footer hiện đúng số XP thật nhận
+		// (trước đây footer tự tính isWin ? 10 : 5, lệch với XP thật 5
+		// cho multiplier 1.2/1.5).
 		let xpReward = 5;
 		if (selectedSegment.multiplier >= 3) xpReward = 15;
 		else if (selectedSegment.multiplier >= 2) xpReward = 10;
 
+		// Tiền đã chốt: quest/XP/hiện kết quả lỗi sau commit chỉ ghi log.
+		if (selectedSegment.multiplier > 1) {
+			await updateQuestProgress(DataBase, userId, "gamble", 1).catch((error) =>
+				console.error("Wheel quest error:", error),
+			);
+		}
 		await ZiRank.execute({
 			user: interaction.user,
 			XpADD: xpReward,
 			CoinADD: 0,
-		});
+		}).catch((error) => console.error("Wheel XP error:", error));
+		await showWheelResult(interaction, selectedSegment, bet, winAmount, netGain, xpReward).catch((error) =>
+			console.error("Wheel result display error:", error),
+		);
 	} catch (error) {
 		console.error("Error in wheel command:", error);
 		await handleCommandError(interaction, error);
@@ -175,7 +180,7 @@ async function showSpinningAnimation(interaction, userName, bet) {
 	}
 }
 
-async function showWheelResult(interaction, segment, bet, winAmount, netGain) {
+async function showWheelResult(interaction, segment, bet, winAmount, netGain, xpReward = 5) {
 	const isWin = segment.multiplier > 1;
 	const isBigWin = segment.multiplier >= 3;
 
@@ -219,11 +224,10 @@ async function showWheelResult(interaction, segment, bet, winAmount, netGain) {
 			inline: false,
 		});
 		embed.setFooter({
-			text: `Big Winner! • +15 XP`,
+			text: `Big Winner! • +${xpReward} XP`,
 			iconURL: interaction.client.user.displayAvatarURL(),
 		});
 	} else {
-		const xpReward = isWin ? 10 : 5;
 		embed.setFooter({
 			text: `${isWin ? "Chúc mừng!" : "Thử lại lần sau!"} • +${xpReward} XP`,
 			iconURL: interaction.client.user.displayAvatarURL(),
@@ -243,7 +247,12 @@ async function showUserNotFoundError(interaction) {
 		.setTitle("❌ Người dùng không tìm thấy")
 		.setColor("#FF4757")
 		.setDescription("Không tìm thấy dữ liệu của bạn trong hệ thống. Hãy sử dụng một số lệnh khác trước!");
-	await interaction.reply({ embeds: [embed], ephemeral: true });
+	// Đã deferReply trước đó thì phải editReply, reply nữa sẽ ném lỗi.
+	if (interaction.replied || interaction.deferred) {
+		await interaction.editReply({ embeds: [embed] });
+	} else {
+		await interaction.reply({ embeds: [embed], ephemeral: true });
+	}
 }
 
 async function showInsufficientFundsError(interaction, currentBalance, betAmount) {
@@ -253,7 +262,11 @@ async function showInsufficientFundsError(interaction, currentBalance, betAmount
 		.setDescription(
 			`💸 **Bạn không có đủ Star để cược!**\n\n💰 **Số dư hiện tại:** ${currentBalance.toLocaleString()} Star\n🎯 **Số tiền cược:** ${betAmount.toLocaleString()} Star\n🔍 **Thiếu:** ${(betAmount - currentBalance).toLocaleString()} Star\n\n💡 Hãy đi săn bắn hoặc chơi các trò khác để kiếm thêm Star!`,
 		);
-	await interaction.reply({ embeds: [embed], ephemeral: true });
+	if (interaction.replied || interaction.deferred) {
+		await interaction.editReply({ embeds: [embed] });
+	} else {
+		await interaction.reply({ embeds: [embed], ephemeral: true });
+	}
 }
 
 async function handleInitializationError(interaction, isDatabaseError) {

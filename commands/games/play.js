@@ -150,13 +150,22 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Ghi cooldown + thưởng bằng findOneAndUpdate có điều kiện
 		// lastPlay: hai lệnh song song, lần sau không còn khớp điều kiện
 		// (lastPlay vừa được ghi = now) nên không nhận thưởng đôi.
+		// Sở hữu thú gắn vào filter nguyên tử như feed.
+		const ownedKeys = Object.entries(userDB.huntStats || {})
+			.filter(([, data]) => data && data.count > 0)
+			.map(([key]) => key);
 		const playResult = await DataBase.ZiUser.findOneAndUpdate(
 			{
 				userID: userId,
-				$or: [
-					{ "petCare.lastPlay": { $lte: new Date(currentTime.getTime() - PLAY_COOLDOWN) } },
-					{ "petCare.lastPlay": null },
-					{ "petCare.lastPlay": { $exists: false } },
+				$and: [
+					{
+						$or: [
+							{ "petCare.lastPlay": { $lte: new Date(currentTime.getTime() - PLAY_COOLDOWN) } },
+							{ "petCare.lastPlay": null },
+							{ "petCare.lastPlay": { $exists: false } },
+						],
+					},
+					{ $or: ownedKeys.map((key) => ({ [`huntStats.${key}.count`]: { $gte: 1 } })) },
 				],
 			},
 			{
@@ -172,31 +181,40 @@ module.exports.execute = async ({ interaction, lang }) => {
 			{ new: true },
 		);
 		if (!playResult) {
-			return await showPlayCooldown(interaction, 1);
+			// Đọc lại báo đúng lý do/thời gian thật, không mặc định "1 giờ".
+			const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+			if (fresh && !Object.values(fresh.huntStats || {}).some((data) => data && data.count > 0)) {
+				return await showNoAnimalsError(interaction);
+			}
+			const freshLastPlay = fresh?.petCare?.lastPlay ? new Date(fresh.petCare.lastPlay) : null;
+			if (freshLastPlay && Number.isFinite(freshLastPlay.getTime()) && currentTime - freshLastPlay < PLAY_COOLDOWN) {
+				const hoursLeft = Math.ceil((PLAY_COOLDOWN - (currentTime - freshLastPlay)) / (1000 * 60 * 60));
+				return await showPlayCooldown(interaction, hoursLeft);
+			}
+			return await handleCommandError(interaction, new Error("Play update missed"));
 		}
 
-		// Update quest progress for playing
-		await updateQuestProgress(DataBase, userId, "play", 1);
-
-		// Give XP
+		// Thưởng/cooldown đã chốt: quest/XP/hiện kết quả lỗi sau commit
+		// chỉ ghi log. Gain happiness báo theo số thực sau cap 100.
+		await updateQuestProgress(DataBase, userId, "play", 1).catch((error) =>
+			console.error("Play quest error:", error),
+		);
 		await ZiRank.execute({
 			user: interaction.user,
 			XpADD: finalXP,
-			CoinADD: 0, // Already added above
-		});
-
-		// Show success message
+			CoinADD: 0,
+		}).catch((error) => console.error("Play XP error:", error));
 		await showPlaySuccess(
 			interaction,
 			randomActivity,
 			randomAnimal,
 			currentHappiness,
 			newHappiness,
-			finalHappiness,
+			newHappiness - currentHappiness,
 			finalXP,
 			finalSao,
 			userName,
-		);
+		).catch((error) => console.error("Play result display error:", error));
 	} catch (error) {
 		console.error("Error in play command:", error);
 		await handleCommandError(interaction, error);
@@ -205,7 +223,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 function calculateCurrentHappiness(petCare) {
 	if (!petCare || (!petCare.lastFeed && !petCare.lastPlay)) {
-		return petCare?.happiness || 100;
+		return Number.isFinite(Number(petCare?.happiness)) && petCare?.happiness != null ? Math.max(0, Math.min(100, Number(petCare.happiness))) : 100;
 	}
 
 	const lastActivity = Math.max(
@@ -218,7 +236,8 @@ function calculateCurrentHappiness(petCare) {
 
 	// Happiness decreases by 1.5 per hour, minimum 0
 	const happinessDecay = Math.floor(hoursSinceLastActivity * 1.5);
-	const currentHappiness = Math.max(0, (petCare.happiness || 100) - happinessDecay);
+	const baseHappiness = Number.isFinite(Number(petCare.happiness)) && petCare.happiness != null ? Number(petCare.happiness) : 100;
+	const currentHappiness = Math.max(0, Math.min(100, baseHappiness) - happinessDecay);
 
 	return currentHappiness;
 }

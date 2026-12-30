@@ -176,7 +176,7 @@ function teamPayload(userDB, userId) {
 				.setStyle(ButtonStyle.Secondary)
 				.setEmoji("↩️")
 				.setDisabled(source !== "chosen"),
-			new ButtonBuilder().setCustomId("B_battleAgain").setLabel("Battle ngay").setStyle(ButtonStyle.Primary).setEmoji("⚔️"),
+			new ButtonBuilder().setCustomId(`B_battleAgain:${userId}`).setLabel("Battle ngay").setStyle(ButtonStyle.Primary).setEmoji("⚔️"),
 		),
 	);
 	return { embeds: [embed], components };

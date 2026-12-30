@@ -8,6 +8,8 @@
 // khí thì 15% ra 1 mảnh; 10 mảnh đổi 1 vũ khí ngẫu nhiên trong cs doihinh.
 // Vũ khí đã sở hữu mà quay trùng thì quy thành +3 mảnh, không nhân đôi.
 const { normalizeName } = require("./speciesInfo.js");
+const { ensureUser } = require("./shopCore.js");
+const { withLocks, userLockKey } = require("./keyedMutex.js");
 
 const WEAPON_TIERS = {
 	thuong: { label: "Thường", bonus: 0.02, weight: 70 },
@@ -91,44 +93,55 @@ async function grantWeaponDrops(DataBase, userId, count, rng = Math.random) {
 	const boxes = Math.max(0, Math.floor(count || 0));
 	if (!boxes || !DataBase?.ZiUser) return result;
 
-	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
-	const owned = new Set(ownedWeapons(userDB));
-	const newWeapons = [];
-	let shards = 0;
+	// Khóa theo user để đọc-sở-hữu + ghi gom một update không chen với
+	// lần mở hộp/đổi mảnh khác trong cùng tiến trình.
+	return withLocks([userLockKey(userId)], async () => {
+		// Ensure hồ sơ đầy đủ (kèm quà khởi đầu) trước, không upsert
+		// hồ sơ trống ở bước trao thưởng.
+		const ensured = await ensureUser(DataBase, userId).catch(() => null);
+		const userDB = ensured || (await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null));
+		if (!userDB) return { ...result, failed: true };
 
-	for (let i = 0; i < boxes; i++) {
-		if (rng() < WEAPON_DROP_CHANCE) {
-			const weapon = rollWeapon(rng);
-			if (owned.has(weapon.code)) {
-				result.duplicates.push(weapon);
-				shards += DUPLICATE_SHARDS;
-			} else {
-				owned.add(weapon.code);
-				newWeapons.push(weapon);
+		const owned = new Set(ownedWeapons(userDB));
+		const rawWeapons = Array.isArray(userDB.inventory?.weapons) ? userDB.inventory.weapons.map(String) : [];
+		const newWeapons = [];
+		const duplicates = [];
+		let shards = 0;
+
+		for (let i = 0; i < boxes; i++) {
+			if (rng() < WEAPON_DROP_CHANCE) {
+				const weapon = rollWeapon(rng);
+				if (owned.has(weapon.code)) {
+					duplicates.push(weapon);
+					shards += DUPLICATE_SHARDS;
+				} else {
+					owned.add(weapon.code);
+					newWeapons.push(weapon);
+				}
+			} else if (rng() < SHARD_DROP_CHANCE) {
+				shards += 1;
 			}
-		} else if (rng() < SHARD_DROP_CHANCE) {
-			shards += 1;
 		}
-	}
 
-	// Lớp DB không hỗ trợ $each nên $addToSet từng món (idempotent).
-	for (const weapon of newWeapons) {
-		await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: userId },
-			{ $addToSet: { "inventory.weapons": weapon.code } },
-			{ new: true, upsert: true },
-		);
-	}
-	if (shards > 0) {
-		await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: userId },
-			{ $inc: { weaponShards: shards } },
-			{ new: true, upsert: true },
-		);
-	}
-	result.weapons = newWeapons;
-	result.shards = shards;
-	return result;
+		if (!newWeapons.length && !shards) return result;
+
+		// Gom vũ khí mới + mảnh vào MỘT update và kiểm kết quả: trước
+		// đây $addToSet từng món + $inc mảnh riêng, update trượt vẫn
+		// báo nhận vũ khí/mảnh như đã ghi.
+		const update = {};
+		if (newWeapons.length) {
+			update.$set = { "inventory.weapons": [...rawWeapons, ...newWeapons.map((w) => w.code)] };
+		}
+		if (shards > 0) update.$inc = { weaponShards: shards };
+		let updated = null;
+		try {
+			updated = await DataBase.ZiUser.findOneAndUpdate({ userID: userId }, update, { new: true });
+		} catch (error) {
+			console.error("grantWeaponDrops update error:", error);
+		}
+		if (!updated) return { weapons: [], shards: 0, duplicates: [], failed: true };
+		return { weapons: newWeapons, shards, duplicates };
+	});
 }
 
 // Đổi 10 mảnh lấy 1 vũ khí ngẫu nhiên, nguyên tử theo điều kiện DB:

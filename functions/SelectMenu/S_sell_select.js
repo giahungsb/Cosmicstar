@@ -2,6 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
+const { createSellSnapshot } = require("../../utils/shopCore.js");
 
 const sellEmoji = "💰"; // Sell emoji
 const zigoldEmoji = "✨"; // Star emoji
@@ -37,10 +38,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await handleInitializationError(interaction, !DataBase);
 		}
 
-		// User verification is handled by Discord automatically for interactions
-
 		const selectedRarity = interaction.values[0];
 		const userId = interaction.user.id;
+		// Menu gắn chủ trong customId (S_sell_select:<ownerId>): người
+		// khác bấm vào menu của mình không bán được thú của họ/mình.
+		const ownerId = String(interaction.customId || "").split(":")[1];
+		if (ownerId && ownerId !== userId) {
+			return await interaction.reply({ content: "💰 Đây là menu bán thú của người khác nè — gõ `cs sell` để mở menu của mình nha!", ephemeral: true });
+		}
+		if (!["all", "common", "uncommon", "rare", "epic", "legendary", "mythical", "seasonal"].includes(selectedRarity)) {
+			return await interaction.reply({ content: "💰 Lựa chọn bán không hợp lệ, gõ lại `cs sell` nha!", ephemeral: true });
+		}
 
 		// Get user data
 		const userDB = await DataBase.ZiUser.findOne({ userID: userId });
@@ -93,6 +101,7 @@ async function confirmSellAll(interaction, userDB, DataBase, ZiRank) {
 	let totalAnimals = 0;
 	let totalValue = 0;
 	const animalsByRarity = {};
+	const snapshotEntries = [];
 
 	for (const [huntKey, huntData] of Object.entries(huntStats)) {
 		if (!huntData || !huntData.count || huntData.count <= 0) continue;
@@ -103,8 +112,12 @@ async function confirmSellAll(interaction, userDB, DataBase, ZiRank) {
 
 		const animalData = animalForKey(huntKey)?.animal;
 		if (animalData) {
-			const count = huntData.count;
+			// Preview phải trừ shiny đúng như confirm sẽ bán.
+			const shinyCount = Math.min(huntData.count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+			const count = huntData.count - shinyCount;
+			if (count <= 0) continue;
 			const value = animalData.value * count;
+			snapshotEntries.push({ huntKey, count });
 
 			if (!animalsByRarity[rarity]) {
 				animalsByRarity[rarity] = { count: 0, value: 0 };
@@ -165,16 +178,14 @@ async function confirmSellAll(interaction, userDB, DataBase, ZiRank) {
 		iconURL: interaction.client.user.displayAvatarURL(),
 	});
 
-	// Generate a unique transaction ID to prevent race conditions
-	const transactionId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-	// Create confirmation buttons with simple custom IDs
+	// Snapshot một lần gắn chủ: confirm chỉ bán đúng số đã preview.
+	const token = createSellSnapshot(interaction.user.id, { kind: "all", entries: snapshotEntries, totalAnimals, totalValue });
 	const confirmButton = new ButtonBuilder()
-		.setCustomId("confirm_sell_all")
+		.setCustomId(`confirm_sell_all:${interaction.user.id}:${token}`)
 		.setLabel("💸 YES, SELL ALL!")
 		.setStyle(ButtonStyle.Danger);
 
-	const cancelButton = new ButtonBuilder().setCustomId("cancel_sell").setLabel("❌ Cancel").setStyle(ButtonStyle.Secondary);
+	const cancelButton = new ButtonBuilder().setCustomId(`cancel_sell:${interaction.user.id}`).setLabel("❌ Cancel").setStyle(ButtonStyle.Secondary);
 
 	const actionRow = new ActionRowBuilder().addComponents(cancelButton, confirmButton);
 
@@ -191,6 +202,7 @@ async function confirmSellRarity(interaction, userDB, rarity, DataBase, ZiRank) 
 	let totalAnimals = 0;
 	let totalValue = 0;
 	const animalsFound = [];
+	const snapshotEntries = [];
 
 	for (const [huntKey, huntData] of Object.entries(huntStats)) {
 		if (!huntData || !huntData.count || huntData.count <= 0) continue;
@@ -202,8 +214,11 @@ async function confirmSellRarity(interaction, userDB, rarity, DataBase, ZiRank) 
 		if (huntRarity !== rarity) continue;
 		const animalData = animalForKey(huntKey)?.animal;
 		if (animalData) {
-			const count = huntData.count;
+			const shinyCount = Math.min(huntData.count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+			const count = huntData.count - shinyCount;
+			if (count <= 0) continue;
 			const value = animalData.value * count;
+			snapshotEntries.push({ huntKey, count });
 
 			animalsFound.push({
 				name: animalData.name,
@@ -236,6 +251,8 @@ async function confirmSellRarity(interaction, userDB, rarity, DataBase, ZiRank) 
 		rare: "⚡",
 		uncommon: "🌟",
 		common: "⚪",
+		mythical: "🌌",
+		seasonal: "🎉",
 	};
 
 	const confirmEmbed = new EmbedBuilder()
@@ -270,16 +287,13 @@ async function confirmSellRarity(interaction, userDB, rarity, DataBase, ZiRank) 
 		iconURL: interaction.client.user.displayAvatarURL(),
 	});
 
-	// Generate a unique transaction ID to prevent race conditions
-	const transactionId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
-	// Create confirmation buttons with simple custom IDs
+	const token = createSellSnapshot(interaction.user.id, { kind: "rarity", rarity, entries: snapshotEntries, totalAnimals, totalValue });
 	const confirmButton = new ButtonBuilder()
-		.setCustomId("confirm_sell_rarity")
+		.setCustomId(`confirm_sell_rarity:${interaction.user.id}:${rarity}:${token}`)
 		.setLabel(`💰 Sell ${rarity.charAt(0).toUpperCase() + rarity.slice(1)}`)
 		.setStyle(ButtonStyle.Success);
 
-	const cancelButton = new ButtonBuilder().setCustomId("cancel_sell").setLabel("❌ Cancel").setStyle(ButtonStyle.Secondary);
+	const cancelButton = new ButtonBuilder().setCustomId(`cancel_sell:${interaction.user.id}`).setLabel("❌ Cancel").setStyle(ButtonStyle.Secondary);
 
 	const actionRow = new ActionRowBuilder().addComponents(cancelButton, confirmButton);
 

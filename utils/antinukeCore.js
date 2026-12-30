@@ -107,7 +107,7 @@ function createAntinukeTracker() {
 		const { count, triggered, recent } = evaluateWindow(stamps, now, { windowMs, threshold });
 		if (triggered) buckets.delete(key);
 		else buckets.set(key, recent);
-		return { count, triggered };
+		return { count, triggered, recent };
 	}
 
 	// Sau khi phạt, 60 giây không phạt lại cùng người (tránh spam log +
@@ -119,11 +119,18 @@ function createAntinukeTracker() {
 		const at = punishedAt.get(`${guildId}:${executorId}`) || 0;
 		return now - at < PUNISH_COOLDOWN_MS;
 	}
+	// Phạt hụt (không gỡ được role, không timeout được): trả lại mốc
+	// hành động vào bucket để hành động phá tiếp theo xét phạt ngay,
+	// thay vì bắt chờ phá thêm vượt ngưỡng từ đầu.
+	function restore(guildId, executorId, timestamps) {
+		const key = `${guildId}:${executorId}`;
+		buckets.set(key, [...(timestamps || [])]);
+	}
 	function reset() {
 		buckets.clear();
 		punishedAt.clear();
 	}
-	return { record, markPunished, inPunishCooldown, reset, _buckets: buckets };
+	return { record, restore, markPunished, inPunishCooldown, reset, _buckets: buckets };
 }
 
 const tracker = createAntinukeTracker();
@@ -140,26 +147,36 @@ function rememberAuditEntry(entryId, now) {
 
 // Tìm thủ phạm trong audit log cho một sự kiện phá hoại.
 // guild.fetchAuditLogs({ type, limit }) → { entries: Collection }.
-async function findExecutor(guild, action, targetId, now = Date.now()) {
+// Audit log Discord thường xuất hiện chậm hơn gateway event vài giây,
+// nên phải thử lại vài lần trong cửa sổ lookback; chỉ fetch một lần
+// sẽ bỏ sót vĩnh viễn đúng lúc server đang bị phá hàng loạt.
+const AUDIT_RETRY_DELAYS_MS = [750, 1500, 3000];
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function findExecutor(guild, action, targetId, now = Date.now(), options = {}) {
 	const type = AUDIT_TYPES[action];
 	if (!type || typeof guild?.fetchAuditLogs !== "function") return null;
-	let logs;
-	try {
-		logs = await guild.fetchAuditLogs({ type, limit: 6 });
-	} catch {
-		return null; // thiếu View Audit Log: không đoán mò thủ phạm
-	}
-	const entries = logs?.entries ? [...logs.entries.values()] : [];
-	for (const entry of entries) {
-		if (!entry?.id || seenAuditEntries.has(String(entry.id))) continue;
-		const created = Number(entry.createdTimestamp) || 0;
-		if (!created || now - created > AUDIT_LOOKBACK_MS || created - now > 5000) continue;
-		// Đối tượng bị tác động phải khớp sự kiện (kênh/role/user bị xóa/ban/kick).
-		if (targetId && String(entry.target?.id ?? entry.targetId ?? "") !== String(targetId)) continue;
-		const executorId = entry.executor?.id || entry.executorId;
-		if (!executorId) continue;
-		rememberAuditEntry(entry.id, now);
-		return { executorId: String(executorId), entryId: String(entry.id) };
+	const delays = Array.isArray(options.retryDelaysMs) ? options.retryDelaysMs : AUDIT_RETRY_DELAYS_MS;
+	for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+		if (attempt > 0 && delays[attempt - 1] > 0) await sleep(delays[attempt - 1]);
+		let logs;
+		try {
+			logs = await guild.fetchAuditLogs({ type, limit: 20 });
+		} catch {
+			continue; // thiếu quyền/lỗi tạm thời: thử lại, không đoán mò
+		}
+		const entries = logs?.entries ? [...logs.entries.values()] : [];
+		for (const entry of entries) {
+			if (!entry?.id || seenAuditEntries.has(String(entry.id))) continue;
+			const created = Number(entry.createdTimestamp) || 0;
+			if (!created || now - created > AUDIT_LOOKBACK_MS || created - now > 5000) continue;
+			// Đối tượng bị tác động phải khớp sự kiện (kênh/role/user bị xóa/ban/kick).
+			if (targetId && String(entry.target?.id ?? entry.targetId ?? "") !== String(targetId)) continue;
+			const executorId = entry.executor?.id || entry.executorId;
+			if (!executorId) continue;
+			rememberAuditEntry(entry.id, now);
+			return { executorId: String(executorId), entryId: String(entry.id) };
+		}
 	}
 	return null;
 }
@@ -222,12 +239,12 @@ async function punishExecutor(guild, executorId, reason) {
 // event/UI cung cấp để core không phụ thuộc discord.js builder.
 // Trả báo cáo { action, ignored?, executorId?, count?, triggered?,
 // punished?, ... } để log/test.
-async function handleDestructiveEvent({ guild, action, targetId, now = Date.now(), DataBase, notify }) {
+async function handleDestructiveEvent({ guild, action, targetId, now = Date.now(), DataBase, notify, auditRetryDelaysMs }) {
 	if (!guild?.id || !AUDIT_TYPES[action]) return { action, ignored: "bad_event" };
 	const config = await getAntinukeConfig(DataBase, guild.id);
 	if (!config.enabled) return { action, ignored: "disabled" };
 
-	const found = await findExecutor(guild, action, targetId, now);
+	const found = await findExecutor(guild, action, targetId, now, { retryDelaysMs: auditRetryDelaysMs });
 	if (!found) return { action, ignored: "no_executor" };
 	const { executorId } = found;
 
@@ -236,16 +253,21 @@ async function handleDestructiveEvent({ guild, action, targetId, now = Date.now(
 		return { action, ignored: "exempt", executorId };
 	}
 
-	const { count, triggered } = tracker.record(guild.id, executorId, now, config);
+	const { count, triggered, recent } = tracker.record(guild.id, executorId, now, config);
 	if (!triggered) return { action, executorId, count, triggered: false };
 	if (tracker.inPunishCooldown(guild.id, executorId, now)) {
 		return { action, executorId, count, triggered: true, punished: false, ignored: "punish_cooldown" };
 	}
-	tracker.markPunished(guild.id, executorId, now);
 
 	const reason = `Cosmicstar antinuke: ${count} hành động phá hoại (${ACTION_LABELS[action]}...) trong ${Math.round(config.windowMs / 1000)} giây`;
 	const punishment = await punishExecutor(guild, executorId, reason);
-	const report = { action, executorId, count, triggered: true, punished: true, config, ...punishment };
+	// Chỉ tính là đã phạt khi thật sự gỡ được role hoặc timeout được.
+	// Phạt hụt (role kẻ phá cao hơn bot, thiếu quyền...) thì không vào
+	// cooldown 60 giây và giữ lại bucket để hành động tiếp theo xét lại.
+	const punished = punishment.removedRoleIds.length > 0 || punishment.timedOut === true;
+	if (punished) tracker.markPunished(guild.id, executorId, now);
+	else tracker.restore(guild.id, executorId, recent);
+	const report = { action, executorId, count, triggered: true, punished, config, ...punishment };
 	if (typeof notify === "function") {
 		try {
 			await notify(guild, config, report);
@@ -261,6 +283,7 @@ module.exports = {
 	DEFAULT_THRESHOLD,
 	DEFAULT_WINDOW_MS,
 	AUDIT_TYPES,
+	AUDIT_RETRY_DELAYS_MS,
 	ACTION_LABELS,
 	TIMEOUT_MS,
 	MAX_WHITELIST,

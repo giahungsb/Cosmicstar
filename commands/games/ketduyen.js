@@ -13,6 +13,7 @@ const { fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
 // Lời cầu hết hạn 5 phút, chỉ người được cầu bấm Chấp nhận/Từ chối;
 // nhẫn chỉ bị trừ khi chấp nhận (xem utils/marriageCore.js).
 const PROPOSAL_TTL_MS = 5 * 60 * 1000;
+const DIVORCE_TTL_MS = 5 * 60 * 1000;
 
 module.exports.data = {
 	name: "ketduyen",
@@ -97,9 +98,13 @@ module.exports.execute = async ({ interaction }) => {
 			)
 			.setFooter({ text: BRAND_FOOTER, iconURL: interaction.client?.user?.displayAvatarURL?.() })
 			.setTimestamp();
+		const expiresAt = Date.now() + DIVORCE_TTL_MS;
 		const row = new ActionRowBuilder().addComponents(
-			new ButtonBuilder().setCustomId(`B_marry:divorce:${userId}:${userDB.partnerID}`).setLabel("Ly hôn").setStyle(ButtonStyle.Danger),
-			new ButtonBuilder().setCustomId(`B_marry:divorce_cancel:${userId}`).setLabel("Thôi, ở lại").setStyle(ButtonStyle.Secondary),
+			new ButtonBuilder()
+				.setCustomId(`B_marry:divorce:${userId}:${userDB.partnerID}:${expiresAt}`)
+				.setLabel("Ly hôn")
+				.setStyle(ButtonStyle.Danger),
+			new ButtonBuilder().setCustomId(`B_marry:divorce_cancel:${userId}:${expiresAt}`).setLabel("Thôi, ở lại").setStyle(ButtonStyle.Secondary),
 		);
 		return interaction.reply({ embeds: [embed], components: [row] });
 	}
@@ -123,10 +128,13 @@ module.exports.execute = async ({ interaction }) => {
 
 module.exports.run = async ({ message, args }) => {
 	const tokens = (args || []).map((a) => String(a).toLowerCase());
-	// Alias "lyhon" nằm ở token lệnh trong nội dung tin nhắn.
+	// Alias "lyhon" chỉ tính khi là token lệnh (sau prefix "cs") hoặc
+	// token đầu args — chữ lyhon ở giữa câu (vd nhắc tên ai) không kích
+	// hoạt ly hôn.
 	const contentTokens = String(message.content || "").trim().split(/\s+/).map((t) => t.toLowerCase());
+	const commandToken = contentTokens[0] === "cs" ? contentTokens[1] : contentTokens[0]?.replace(/^[^a-z0-9]+/, "");
 	let action = "xem";
-	if (contentTokens.includes("lyhon") || tokens[0] === "lyhon") action = "lyhon";
+	if (commandToken === "lyhon" || tokens[0] === "lyhon") action = "lyhon";
 	else if (tokens[0] === "xem" || tokens[0] === "view") action = "xem";
 	else if (mentionedUser(message)) action = "cauhon";
 	message._dot3Action = action;

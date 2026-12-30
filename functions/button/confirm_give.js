@@ -1,6 +1,11 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
+const { animalForKey } = require("../../utils/seasonal.js");
+const { withLocks, userLockKey } = require("../../utils/keyedMutex.js");
+
+const GIVE_COOLDOWN = 30 * 1000;
+const MAX_GIVE_PER_DAY = 10;
 
 const giveEmoji = "🎁"; // Give emoji
 const zigoldEmoji = "✨"; // Star emoji
@@ -36,7 +41,9 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const giverId = customIdParts[1];
 		const receiverId = customIdParts[2];
 		const animalName = customIdParts[3];
-		const amount = parseInt(customIdParts[4]);
+		// customId là dữ liệu từ nút cũ/không tin được: amount phải là
+		// số nguyên 1-10 đúng như lệnh gốc, âm/0/>10/chữ đều chặn.
+		const amount = /^\d+$/.test(customIdParts[4] || "") ? parseInt(customIdParts[4], 10) : NaN;
 		const transactionId = customIdParts[5];
 
 		if (interaction.user.id !== giverId) {
@@ -48,6 +55,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 				embeds: [errorEmbed],
 				components: [],
 			});
+		}
+
+		if (!giverId || !receiverId || !animalName || giverId === receiverId || !Number.isInteger(amount) || amount < 1 || amount > 10) {
+			const errorEmbed = new EmbedBuilder()
+				.setTitle("❌ Nút tặng không hợp lệ")
+				.setColor("#FF4757")
+				.setDescription("Số lượng tặng phải là số nguyên từ **1 đến 10** con. Gõ lại `cs giveanimal` nha!");
+			return await interaction.update({ embeds: [errorEmbed], components: [] });
 		}
 
 		// Immediately disable the button to prevent double-clicks
@@ -66,87 +81,105 @@ module.exports.execute = async ({ interaction, lang }) => {
 			components: [], // Remove all buttons immediately
 		});
 
-		// Get current data
-		const [giverDB, receiverDB] = await Promise.all([
-			DataBase.ZiUser.findOne({ userID: giverId }),
-			DataBase.ZiUser.findOne({ userID: receiverId }),
-		]);
-
-		if (!giverDB || !giverDB.huntStats) {
-			return await showTransactionError(interaction, "Người tặng không còn có animals!");
-		}
-
-		// Check daily give limit again
-		const currentTime = new Date();
-		const today = currentTime.toDateString();
-		const lastGiveDate = giverDB.lastGive ? new Date(giverDB.lastGive).toDateString() : null;
-		const dailyGives = lastGiveDate === today ? giverDB.dailyGives || 0 : 0;
-
-		if (dailyGives >= 10) {
-			return await showTransactionError(interaction, "Đã đạt giới hạn tặng hôm nay!");
-		}
-
-		// Find animal in giver's collection
-		const animalLocation = findAnimalInCollection(giverDB.huntStats, animalName);
-		if (!animalLocation) {
-			return await showTransactionError(interaction, "Animal không còn tồn tại trong collection!");
-		}
-
-		// Chỉ tặng thú thường; shiny ở lại vườn người tặng.
-		if (animalLocation.count - animalLocation.shinyCount < amount) {
-			return await showTransactionError(
-				interaction,
-				animalLocation.shinyCount > 0 ?
-					"Không đủ thú thường để tặng (thú shiny ✨ không tặng được)!"
-				:	"Không đủ số lượng animal để tặng!",
-			);
-		}
-
-		// Perform atomic transaction
-		const result = await performAtomicGive(
-			DataBase,
-			giverId,
-			receiverId,
-			animalLocation.rarity,
-			animalName,
-			amount,
-			currentTime,
-			dailyGives,
-			animalLocation.shinyCount,
+		// Khóa theo người tặng quanh toàn bộ confirm: nhiều nút confirm
+		// bấm cùng lúc xếp hàng, nút sau đọc lại cooldown/daily mới nhất
+		// thay vì cùng qua mặt giới hạn từ một snapshot cũ.
+		await withLocks([userLockKey(giverId)], () =>
+			processGive({ interaction, DataBase, ZiRank, giverId, receiverId, animalName, amount }),
 		);
-
-		if (!result.success) {
-			return await showTransactionError(interaction, result.error || "Giao dịch thất bại!");
-		}
-
-		// Get user objects for final display
-		const giverUser = await interaction.client.users.fetch(giverId).catch(() => null);
-		const receiverUser = await interaction.client.users.fetch(receiverId).catch(() => null);
-
-		// Show success message
-		await showGiveSuccess(
-			interaction,
-			giverUser,
-			receiverUser,
-			animalLocation,
-			amount,
-			result.giverNewCount,
-			result.receiverNewCount,
-		);
-
-		// Give small XP reward to giver for being generous
-		if (giverUser) {
-			await ZiRank.execute({
-				user: giverUser,
-				XpADD: 5 * amount, // 5 XP per animal given
-				CoinADD: 0,
-			});
-		}
 	} catch (error) {
 		console.error("Error in confirm_give:", error);
 		await handleButtonError(interaction, error);
 	}
 };
+
+async function processGive({ interaction, DataBase, ZiRank, giverId, receiverId, animalName, amount }) {
+	// Get current data
+	const [giverDB, receiverDB] = await Promise.all([
+		DataBase.ZiUser.findOne({ userID: giverId }),
+		DataBase.ZiUser.findOne({ userID: receiverId }),
+	]);
+
+	if (!giverDB || !giverDB.huntStats) {
+		return await showTransactionError(interaction, "Người tặng không còn có animals!");
+	}
+
+	// Check daily give limit again
+	const currentTime = new Date();
+	const today = currentTime.toDateString();
+	const lastGiveDate = giverDB.lastGive ? new Date(giverDB.lastGive).toDateString() : null;
+	const dailyGives = lastGiveDate === today ? giverDB.dailyGives || 0 : 0;
+
+	if (dailyGives >= MAX_GIVE_PER_DAY) {
+		return await showTransactionError(interaction, "Đã đạt giới hạn tặng hôm nay!");
+	}
+
+	// Cooldown kiểm lại tại confirm bằng dữ liệu vừa đọc trong khóa:
+	// mở sẵn nhiều nút rồi bấm liên tiếp không qua được 30 giây.
+	const lastGiveTime = giverDB.lastGive ? new Date(giverDB.lastGive).getTime() : 0;
+	if (lastGiveTime && currentTime.getTime() - lastGiveTime < GIVE_COOLDOWN) {
+		const secondsLeft = Math.ceil((GIVE_COOLDOWN - (currentTime.getTime() - lastGiveTime)) / 1000);
+		return await showTransactionError(interaction, `Đợi ${secondsLeft} giây nữa rồi tặng tiếp nha!`);
+	}
+
+	// Find animal in giver's collection
+	const animalLocation = findAnimalInCollection(giverDB.huntStats, animalName);
+	if (!animalLocation) {
+		return await showTransactionError(interaction, "Animal không còn tồn tại trong collection!");
+	}
+
+	// Chỉ tặng thú thường; shiny ở lại vườn người tặng.
+	if (animalLocation.count - animalLocation.shinyCount < amount) {
+		return await showTransactionError(
+			interaction,
+			animalLocation.shinyCount > 0 ?
+				"Không đủ thú thường để tặng (thú shiny ✨ không tặng được)!"
+			:	"Không đủ số lượng animal để tặng!",
+		);
+	}
+
+	// Perform atomic transaction
+	const result = await performAtomicGive(
+		DataBase,
+		giverId,
+		receiverId,
+		animalLocation.rarity,
+		animalName,
+		amount,
+		currentTime,
+		{ dailyGives, rawDailyGives: giverDB.dailyGives || 0, lastGive: giverDB.lastGive || null },
+		animalLocation.shinyCount,
+	);
+
+	if (!result.success) {
+		return await showTransactionError(interaction, result.error || "Giao dịch thất bại!");
+	}
+
+	// Get user objects for final display
+	const giverUser = await interaction.client.users.fetch(giverId).catch(() => null);
+	const receiverUser = await interaction.client.users.fetch(receiverId).catch(() => null);
+
+	// Show success message
+	await showGiveSuccess(
+		interaction,
+		giverUser,
+		receiverUser,
+		animalLocation,
+		amount,
+		result.giverNewCount,
+		result.receiverNewCount,
+	);
+
+	// Give small XP reward to giver for being generous
+	if (giverUser) {
+		// Thú đã chuyển xong: XP lỗi không được báo giao dịch thất bại.
+		await ZiRank.execute({
+			user: giverUser,
+			XpADD: 5 * amount, // 5 XP per animal given
+			CoinADD: 0,
+		}).catch((error) => console.error("ZiRank XP error in confirm_give:", error));
+	}
+}
 
 function findAnimalInCollection(huntStats, animalName) {
 	// Cosmicstar: huntStats lưu khóa phẳng "rarity_animalname".
@@ -156,8 +189,7 @@ function findAnimalInCollection(huntStats, animalName) {
 		const rarity = parts[0];
 		const storedAnimalName = parts.slice(1).join("_");
 		if (storedAnimalName !== animalName) continue;
-		if (!Array.isArray(animals[rarity])) continue;
-		const animalInfo = animals[rarity].find((a) => a.name === storedAnimalName);
+		const animalInfo = animalForKey(huntKey)?.animal;
 		if (animalInfo) {
 			return {
 				...animalInfo,
@@ -171,47 +203,61 @@ function findAnimalInCollection(huntStats, animalName) {
 	return null;
 }
 
-async function performAtomicGive(
-	DataBase,
-	giverId,
-	receiverId,
-	rarity,
-	animalName,
-	amount,
-	currentTime,
-	currentDailyGives,
-	shinyCount = 0,
-) {
-	// Cosmicstar: khóa phẳng "rarity_animalname"; không dùng Mongo session
-	// (bản chạy SQLite không có transaction kiểu đó). Trừ người tặng bằng
-	// update có điều kiện số lượng, cộng người nhận sau; nếu cộng thất bại
-	// thì hoàn lại cho người tặng. Lớp DB đã có khóa ghi nên hai giao dịch
-	// song song không ghi đè nhau trong cùng tiến trình.
+async function performAtomicGive(DataBase, giverId, receiverId, rarity, animalName, amount, currentTime, snapshot, shinyCount = 0) {
+	// Khóa phẳng "rarity_animalname"; trừ người tặng bằng update có điều
+	// kiện (số thú gồm shiny + lastGive đúng snapshot vừa đọc trong khóa
+	// để dailyGives không ghi đè từ dữ liệu cũ), cộng người nhận sau.
+	// Cộng lỗi/throw thì hoàn thú + totalAnimals + dailyGives/lastGive
+	// và KIỂM kết quả hoàn trước khi khẳng định đã hoàn.
 	const huntKey = `${rarity}_${animalName}`;
-	try {
-		// Đảm bảo người nhận có hồ sơ trước khi cộng thú
-		const receiverExists = await DataBase.ZiUser.findOne({ userID: receiverId });
-		if (!receiverExists) {
-			await DataBase.ZiUser.create({
-				userID: receiverId,
-				level: 1,
-				xp: 1,
-				volume: 100,
-				color: "Random",
-				coin: 1000,
-				starterGranted: true,
-				totalAnimals: 0,
-				huntStats: {},
-			});
+	let debited = false;
+	const rollbackGiver = async () => {
+		try {
+			const restored = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: giverId },
+				{
+					$inc: { [`huntStats.${huntKey}.count`]: amount, totalAnimals: amount },
+					$set: { lastGive: snapshot.lastGive, dailyGives: snapshot.rawDailyGives },
+				},
+				{ new: true },
+			);
+			return Boolean(restored);
+		} catch (error) {
+			console.error("Give rollback failed:", error);
+			return false;
 		}
-
-		// Ngưỡng gồm shiny (amount + shinyCount): thú thường bị rút ở nơi
-		// khác sau bước kiểm tra sẽ chặn giao dịch thay vì ăn vào shiny.
-		const giverUpdate = await DataBase.ZiUser.findOneAndUpdate(
+	};
+	try {
+		// Người nhận chưa có hồ sơ: upsert thay check-then-create.
+		await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: receiverId },
 			{
-				userID: giverId,
-				[`huntStats.${huntKey}.count`]: { $gte: amount + shinyCount },
+				$setOnInsert: {
+					userID: receiverId,
+					level: 1,
+					xp: 1,
+					volume: 100,
+					color: "Random",
+					coin: 1000,
+					starterGranted: true,
+					totalAnimals: 0,
+					huntStats: {},
+				},
 			},
+			{ new: true, upsert: true },
+		);
+
+		const giverFilter = {
+			userID: giverId,
+			[`huntStats.${huntKey}.count`]: { $gte: amount + shinyCount },
+		};
+		// CAS bằng $gte+$lte cùng mốc: equality Date trượt trên LocalDB
+	// (lưu ISO string) dù đọc ra đã chuẩn hóa thành Date.
+	if (snapshot.lastGive) giverFilter.lastGive = { $gte: snapshot.lastGive, $lte: snapshot.lastGive };
+		else giverFilter.$or = [{ lastGive: { $exists: false } }, { lastGive: null }];
+
+		const giverUpdate = await DataBase.ZiUser.findOneAndUpdate(
+			giverFilter,
 			{
 				$inc: {
 					[`huntStats.${huntKey}.count`]: -amount,
@@ -219,7 +265,7 @@ async function performAtomicGive(
 				},
 				$set: {
 					lastGive: currentTime,
-					dailyGives: currentDailyGives + 1,
+					dailyGives: snapshot.dailyGives + 1,
 				},
 			},
 			{ new: true },
@@ -227,33 +273,35 @@ async function performAtomicGive(
 		if (!giverUpdate) {
 			return { success: false, error: "Người tặng không có đủ animals hoặc dữ liệu đã thay đổi!" };
 		}
+		debited = true;
 
-		const receiverUpdate = await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: receiverId },
-			{
-				$inc: {
-					[`huntStats.${huntKey}.count`]: amount,
-					totalAnimals: amount,
-				},
-				$set: {
-					[`huntStats.${huntKey}.emoji`]:
-						animals[rarity]?.find((a) => a.name === animalName)?.emoji || "🐾",
-				},
-			},
-			{ new: true },
-		);
-		if (!receiverUpdate) {
-			// Hoàn lại cho người tặng để không mất thú
-			await DataBase.ZiUser.updateOne(
-				{ userID: giverId },
+		let receiverUpdate = null;
+		try {
+			receiverUpdate = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: receiverId },
 				{
 					$inc: {
 						[`huntStats.${huntKey}.count`]: amount,
 						totalAnimals: amount,
 					},
+					$set: {
+						[`huntStats.${huntKey}.emoji`]: animalForKey(huntKey)?.animal?.emoji || "🐾",
+					},
 				},
+				{ new: true },
 			);
-			return { success: false, error: "Không cộng được thú cho người nhận, đã hoàn lại cho người tặng!" };
+		} catch (error) {
+			console.error("Give receiver credit failed:", error);
+		}
+		if (!receiverUpdate) {
+			const refunded = await rollbackGiver();
+			return {
+				success: false,
+				refunded,
+				error: refunded ?
+					"Không cộng được thú cho người nhận, đã hoàn lại cho người tặng!"
+				:	"Không cộng được thú cho người nhận và hoàn lại cũng lỗi — báo admin giúp mình với!",
+			};
 		}
 
 		return {
@@ -263,6 +311,14 @@ async function performAtomicGive(
 		};
 	} catch (error) {
 		console.error("Give transaction failed:", error);
+		if (debited) {
+			const refunded = await rollbackGiver();
+			return {
+				success: false,
+				refunded,
+				error: refunded ? "Giao dịch lỗi, đã hoàn lại cho người tặng!" : "Giao dịch lỗi và hoàn lại cũng lỗi — báo admin giúp mình với!",
+			};
+		}
 		return { success: false, error: error.message };
 	}
 }
@@ -290,6 +346,7 @@ async function showGiveSuccess(interaction, giverUser, receiverUser, animalInfo,
 		epic: "🟣",
 		legendary: "🟡",
 		mythical: "🌌",
+		seasonal: "🎉",
 	};
 
 	let description = `${sparkleEmoji} **Tặng animal thành công!**\n\n`;

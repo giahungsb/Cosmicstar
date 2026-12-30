@@ -10,9 +10,11 @@ const {
 	saveSuggestionConfig,
 	validateSuggestionContent,
 	createSuggestion,
+	getSuggestion,
 	saveSuggestion,
 } = require("../../utils/suggestionCore.js");
 const { suggestionPayload } = require("../../utils/serverUi.js");
+const { withLocks } = require("../../utils/keyedMutex.js");
 
 module.exports.data = {
 	name: "gopy",
@@ -66,6 +68,10 @@ module.exports.execute = async ({ interaction }) => {
 	}
 
 	if (action === "dat" || action === "tat") {
+		// Khóa cấu hình theo server + đọc lại bên trong khóa để hai
+		// admin đặt/tắt cùng lúc không ghi đè nhau bằng bản cũ.
+		return withLocks([`suggestion-config:${interaction.guild.id}`], async () => {
+		const currentConfig = await getSuggestionConfig(DataBase, interaction.guild.id);
 		if (!canManageGuild(interaction)) {
 			return interaction.reply({
 				content: "Bạn cần quyền **Quản lý server** (Manage Server) hoặc Admin để cấu hình góp ý nha.",
@@ -73,7 +79,7 @@ module.exports.execute = async ({ interaction }) => {
 			});
 		}
 		if (action === "tat") {
-			await saveSuggestionConfig(DataBase, interaction.guild.id, { enabled: false, channelId: config.channelId });
+			await saveSuggestionConfig(DataBase, interaction.guild.id, { enabled: false, channelId: currentConfig.channelId });
 			return interaction.reply({ content: "Đã tắt nhận góp ý. Các góp ý cũ vẫn giữ nguyên trong kênh.", ephemeral: true });
 		}
 		const channel = interaction.options?.getChannel?.("kenh");
@@ -82,6 +88,7 @@ module.exports.execute = async ({ interaction }) => {
 		return interaction.reply({
 			content: `💡 Đã đặt kênh góp ý là <#${channel.id}>. Thành viên gửi bằng \`/gopy gui\`, admin duyệt/từ chối ngay trên bài góp ý nha!`,
 			ephemeral: true,
+		});
 		});
 	}
 
@@ -123,7 +130,14 @@ module.exports.execute = async ({ interaction }) => {
 				ephemeral: true,
 			});
 		}
-		if (posted?.id) await saveSuggestion(DataBase, { ...suggestion, messageId: posted.id }).catch(() => {});
+		if (posted?.id) {
+			// Vote/duyệt có thể chen vào ngay khi bài hiện: đọc lại bản
+			// mới nhất trong cùng khóa với nút bấm, chỉ gắn messageId.
+			await withLocks([`suggestion:${suggestion.guildId}:${suggestion.suggestionId}`], async () => {
+				const fresh = await getSuggestion(DataBase, suggestion.guildId, suggestion.suggestionId);
+				if (fresh) await saveSuggestion(DataBase, { ...fresh, messageId: posted.id });
+			}).catch(() => {});
+		}
 		return interaction.reply({
 			content: `💡 Đã gửi góp ý của bạn vào <#${config.channelId}> rồi nè. Cảm ơn bạn đã đóng góp cho server ✨`,
 			ephemeral: true,

@@ -22,13 +22,20 @@ module.exports.execute = async () => {
 			const db = useHooks.get("db");
 			if (!db?.ZiUser || !db?.ZiData) return;
 			const result = await settleWeekly(db);
-			if (result?.ok && !result.alreadySettled && result.winners?.length) {
-				useHooks
-					.get("logger")
-					?.info?.(
-						`[Cosmicstar] Đã chốt đua tuần ${result.weekKey}: ` +
-							result.grants.map((g) => `#${g.rank} ${g.userID} +${g.lootboxes} hộp${g.title ? ` + danh hiệu "${g.title}"` : ""}`).join(", "),
-					);
+			// Log theo grants thật sự trao lần này (granted), mọi tuần
+			// vừa chốt; người đã nhận từ lần chạy trước không log lại.
+			for (const week of result?.results || (result ? [result] : [])) {
+				const granted = (week.grants || []).filter((g) => g.granted);
+				if (granted.length) {
+					useHooks
+						.get("logger")
+						?.info?.(
+							`[Cosmicstar] Đã chốt đua tuần ${week.weekKey}: ` +
+								granted
+									.map((g) => `#${g.rank} ${g.userID} +${g.lootboxes} hộp${g.title ? ` + danh hiệu "${g.title}"` : ""}`)
+									.join(", "),
+						);
+				}
 			}
 		} catch (error) {
 			useHooks.get("logger")?.error?.("[Cosmicstar] Chốt đua tuần lỗi:", error?.message || error);

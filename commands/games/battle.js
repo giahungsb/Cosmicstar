@@ -2,7 +2,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("
 const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests");
 const { progressBar, fmt, BRAND_FOOTER } = require("../../utils/gameEmbed.js");
-const { simulateBattle } = require("../../utils/battleTeam.js");
+const { simulateBattle, resolveTeam } = require("../../utils/battleTeam.js");
 const { weaponLabel } = require("../../utils/weapons.js");
 
 const BATTLE_COOLDOWN = 25 * 1000; // 25 giây
@@ -104,12 +104,15 @@ async function initiatePvPBattle(interaction, opponent, DataBase, ZiRank) {
 		DataBase.ZiUser.findOne({ userID: opponent.id }),
 	]);
 
-	// Check if users have animals
-	if (!challengerData?.huntStats || !hasValidTeam(challengerData.huntStats)) {
+	// Đội vào trận phải có ít nhất 1 loài thường còn sở hữu: chỉ có thú
+	// seasonal/loài cũ không còn trong data thì resolveTeam trả đội rỗng,
+	// không được vào trận (trước đây hasValidTeam đếm cả seasonal nên
+	// đội rỗng vẫn bị trừ phí).
+	if (!challengerData || resolveTeam(challengerData).team.length === 0) {
 		return await showNoAnimalsError(interaction, true);
 	}
 
-	if (!opponentData?.huntStats || !hasValidTeam(opponentData.huntStats)) {
+	if (!opponentData || resolveTeam(opponentData).team.length === 0) {
 		return await showOpponentNoAnimalsError(interaction, opponent);
 	}
 
@@ -130,8 +133,8 @@ async function initiatePvEBattle(interaction, DataBase, ZiRank) {
 		return await showCooldownMessage(interaction, cooldownCheck);
 	}
 
-	// Check if user has animals
-	if (!userDB?.huntStats || !hasValidTeam(userDB.huntStats)) {
+	// Check if user has a non-empty battle team (seasonal-only = rỗng)
+	if (!userDB || resolveTeam(userDB).team.length === 0) {
 		return await showNoAnimalsError(interaction, false);
 	}
 
@@ -144,11 +147,23 @@ async function initiatePvEBattle(interaction, DataBase, ZiRank) {
 	// thủ ghép xứng tầm — xem utils/battleTeam.js)
 	const battleResult = simulateBattle(userDB);
 
-	// Update user data
-	await updateUserBattle(DataBase, userId, now, battleResult, ZiRank, userDB);
+	// Update user data. Update trượt (cooldown/số dư đổi do lệnh song
+	// song) thì không hiện kết quả thắng/thua như đã trừ phí/thưởng.
+	const updated = await updateUserBattle(DataBase, userId, now, battleResult, ZiRank, userDB);
+	if (!updated) {
+		const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+		const freshCooldown = checkBattleCooldown(fresh, new Date());
+		if (freshCooldown.onCooldown) return await showCooldownMessage(interaction, freshCooldown);
+		if (fresh && Number(fresh.coin || 0) < BATTLE_ENTRY_COST) {
+			return await showInsufficientFunds(interaction, BATTLE_ENTRY_COST, Number(fresh.coin || 0));
+		}
+		return await handleCommandError(interaction, new Error("Battle update missed"));
+	}
 
-	// Show battle result
-	await showBattleResult(interaction, battleResult, userDB);
+	// Show battle result (tiền đã chốt; hiện lỗi chỉ ghi log)
+	await showBattleResult(interaction, battleResult, userDB).catch((error) =>
+		console.error("Battle result display error:", error),
+	);
 }
 
 function checkBattleCooldown(userDB, now) {
@@ -193,17 +208,6 @@ async function showCooldownMessage(interaction, cooldownCheck) {
 		.setTimestamp();
 
 	return await interaction.reply({ embeds: [cooldownEmbed], flags: 64 });
-}
-
-function hasValidTeam(huntStats) {
-	let totalAnimals = 0;
-	for (const [animalKey, animalData] of Object.entries(huntStats)) {
-		// animalKey format: "rarity_animalname" (e.g., "common_dog")
-		if (animalData && animalData.count) {
-			totalAnimals += animalData.count || 0;
-		}
-	}
-	return totalAnimals >= 1; // Need at least 1 animal
 }
 
 async function showNoAnimalsError(interaction, isChallenger) {
@@ -293,6 +297,7 @@ async function updateUserBattle(DataBase, userId, now, battleResult, ZiRank, old
 		const battleFilter = { userID: userId, coin: { $gte: battleResult.battleCost } };
 		battleFilter.$or = [
 			{ lastBattle: { $lte: new Date(now.getTime() - BATTLE_COOLDOWN) } },
+			{ lastBattle: null },
 			{ lastBattle: { $exists: false } },
 		];
 		const battleUpdate = await DataBase.ZiUser.findOneAndUpdate(
@@ -315,21 +320,24 @@ async function updateUserBattle(DataBase, userId, now, battleResult, ZiRank, old
 			},
 			{ new: true },
 		);
-		if (!battleUpdate) return; // cooldown/số dư đã thay đổi do lệnh song song
+		if (!battleUpdate) return false; // cooldown/số dư đã thay đổi do lệnh song song
 
-		// Update quest progress for battle wins
+		// Tiền/cooldown đã chốt ở update trên: quest/XP lỗi sau commit
+		// chỉ ghi log, không được biến trận đã ghi thành "update trượt".
 		if (battleResult.victory) {
-			await updateQuestProgress(DataBase, userId, "battle", 1);
+			await updateQuestProgress(DataBase, userId, "battle", 1).catch((error) =>
+				console.error("Battle quest error:", error),
+			);
 		}
-
-		// Add XP through ZiRank
 		await ZiRank.execute({
 			user: { id: userId },
 			XpADD: battleResult.xpReward,
 			CoinADD: 0,
-		});
+		}).catch((error) => console.error("Battle XP error:", error));
+		return true;
 	} catch (error) {
 		console.error("Database update error:", error);
+		return false;
 	}
 }
 
@@ -385,9 +393,9 @@ async function showBattleResult(interaction, battleResult, userDB) {
 		.setTimestamp();
 
 	const row = new ActionRowBuilder().addComponents(
-		new ButtonBuilder().setCustomId("B_battleAgain").setLabel("Đánh tiếp").setStyle(ButtonStyle.Success).setEmoji("⚔️"),
-		new ButtonBuilder().setCustomId("B_viewTeam").setLabel("Vườn thú").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),
-		new ButtonBuilder().setCustomId("B_huntMore").setLabel("Đi săn").setStyle(ButtonStyle.Primary).setEmoji("🏹"),
+		new ButtonBuilder().setCustomId(`B_battleAgain:${interaction.user.id}`).setLabel("Đánh tiếp").setStyle(ButtonStyle.Success).setEmoji("⚔️"),
+		new ButtonBuilder().setCustomId(`B_viewTeam:${interaction.user.id}`).setLabel("Vườn thú").setStyle(ButtonStyle.Secondary).setEmoji("🦁"),
+		new ButtonBuilder().setCustomId(`B_huntMore:${interaction.user.id}`).setLabel("Đi săn").setStyle(ButtonStyle.Primary).setEmoji("🏹"),
 	);
 
 	await interaction.reply({ embeds: [embed], components: [row] });

@@ -115,16 +115,18 @@ function pickWinner(entries, rng = Math.random) {
 
 // Mua vé. reason: invalid_count | cap_reached | insufficient_coin |
 // already_drawn | db_error (đã hoàn Star)
-async function buyTickets(DataBase, userId, count, now = new Date()) {
+async function buyTickets(DataBase, userId, count, now = null) {
 	const tickets = Math.floor(Number(count));
 	if (!Number.isFinite(tickets) || tickets < 1) return { ok: false, reason: "invalid_count" };
 	if (!DataBase?.ZiData) return { ok: false, reason: "no_db" };
 	await ensureUser(DataBase, userId);
 
 	return withLocks(["lottery"], async () => {
-		// Tính ngày bán vé BÊN TRONG khóa: mua đúng lúc xổ thì xếp hàng
-		// sau lượt xổ và tự chuyển sang quỹ ngày mai.
-		const dateKey = buyingDateKey(now);
+		// Lấy now BÊN TRONG khóa (khi caller không truyền tường minh):
+		// xếp hàng qua mốc 20:00 thì vé vào kỳ ngày mai, không lọt vào
+		// kỳ vừa xổ. Caller truyền now cố định (test) thì giữ nguyên.
+		const effectiveNow = now ? new Date(now) : new Date();
+		const dateKey = buyingDateKey(effectiveNow);
 		const state = await readState(DataBase, dateKey);
 		if (state.drawn) return { ok: false, reason: "already_drawn", date: dateKey, state };
 		const mine = state.entries[String(userId)] || 0;
@@ -139,7 +141,10 @@ async function buyTickets(DataBase, userId, count, now = new Date()) {
 			{ new: true },
 		);
 		if (!charged) {
-			const fresh = await DataBase.ZiUser.findOne({ userID: userId });
+			const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+			if (fresh && Number(fresh.coin || 0) >= cost) {
+				return { ok: false, reason: "charge_failed", need: cost, have: Number(fresh.coin || 0), date: dateKey, state };
+			}
 			return { ok: false, reason: "insufficient_coin", need: cost, have: fresh?.coin || 0, date: dateKey, state };
 		}
 
@@ -153,9 +158,21 @@ async function buyTickets(DataBase, userId, count, now = new Date()) {
 			const written = await writeState(DataBase, next);
 			if (!written) throw new Error("ZiData write returned null");
 		} catch (error) {
-			// Ghi quỹ lỗi thì hoàn Star ngay, không để mất tiền oan.
-			await DataBase.ZiUser.findOneAndUpdate({ userID: userId }, { $inc: { coin: cost } }, { new: true }).catch(() => null);
-			return { ok: false, reason: "db_error", error: error?.message || String(error), refunded: true, date: dateKey };
+			// Ghi quỹ lỗi thì hoàn Star ngay và KIỂM kết quả hoàn để báo
+			// đúng (trước đây luôn báo refunded=true kể cả khi hoàn trượt).
+			const refund = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: userId },
+				{ $inc: { coin: cost } },
+				{ new: true },
+			).catch(() => null);
+			return {
+				ok: false,
+				reason: "db_error",
+				error: error?.message || String(error),
+				refunded: Boolean(refund),
+				refundAmount: refund ? cost : 0,
+				date: dateKey,
+			};
 		}
 		return { ok: true, date: dateKey, tickets, cost, mine: mine + tickets, coin: charged.coin, state: next };
 	});
@@ -177,14 +194,24 @@ async function getLotteryView(DataBase, userId, now = new Date()) {
 
 async function grantPrize(DataBase, state) {
 	const flag = `lottery_reward:${state.date}`;
-	await ensureUser(DataBase, state.winnerID);
-	const updated = await DataBase.ZiUser.findOneAndUpdate(
-		{ userID: state.winnerID, claimedEvents: { $ne: flag } },
-		{ $inc: { coin: state.prize }, $addToSet: { claimedEvents: flag } },
-		{ new: true },
-	);
-	// null = đã nhận rồi (sập sau khi cộng, trước khi ghi paid) — coi như xong.
-	return { granted: Boolean(updated), alreadyClaimed: !updated, coin: updated?.coin };
+	await ensureUser(DataBase, state.winnerID).catch(() => null);
+	let updated = null;
+	try {
+		updated = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: state.winnerID, claimedEvents: { $ne: flag } },
+			{ $inc: { coin: state.prize }, $addToSet: { claimedEvents: flag } },
+			{ new: true },
+		);
+	} catch (error) {
+		console.error("Lottery grant error:", error);
+	}
+	if (updated) return { granted: true, alreadyClaimed: false, coin: updated.coin };
+	// Update trượt chưa chắc đã nhận: chỉ coi alreadyClaimed khi đọc
+	// lại thấy cờ; chưa có cờ thì pending để lần sau trao tiếp, không
+	// chốt paid vĩnh viễn làm mất giải.
+	const fresh = await DataBase.ZiUser.findOne({ userID: state.winnerID }).catch(() => null);
+	const hasFlag = Array.isArray(fresh?.claimedEvents) && fresh.claimedEvents.map(String).includes(flag);
+	return { granted: false, alreadyClaimed: hasFlag, pending: !hasFlag, coin: fresh?.coin };
 }
 
 // Xổ một ngày cụ thể (giả định đã tới giờ; now < giờ xổ thì not_due
@@ -199,9 +226,9 @@ async function drawLottery(DataBase, dateKey, now = new Date(), rng = Math.rando
 
 		if (!state.drawn) {
 			if (!state.totalTickets) {
-				// Không ai mua: ghi dấu đã xổ để khỏi kiểm tra lại mãi.
 				state = { ...state, drawn: true, winnerID: null, prize: 0, drawnAt: now.toISOString(), paid: true };
-				await writeState(DataBase, state);
+				const written = await writeState(DataBase, state).catch(() => null);
+				if (!written) return { ok: false, reason: "write_failed", pending: true, date: dateKey, state };
 				return { ok: true, skipped: true, reason: "no_entries", date: dateKey, state };
 			}
 			const winnerID = pickWinner(state.entries, rng);
@@ -213,8 +240,10 @@ async function drawLottery(DataBase, dateKey, now = new Date(), rng = Math.rando
 				drawnAt: now.toISOString(),
 				paid: false,
 			};
-			// Ghi người trúng TRƯỚC khi trao tiền.
-			await writeState(DataBase, state);
+			// Ghi người trúng TRƯỚC khi trao tiền; ghi trượt thì chưa
+			// trao (tránh xổ lại ra người khác và trao hai giải).
+			const written = await writeState(DataBase, state).catch(() => null);
+			if (!written) return { ok: false, reason: "write_failed", pending: true, date: dateKey, state };
 		}
 
 		if (state.paid || !state.winnerID) {
@@ -222,8 +251,16 @@ async function drawLottery(DataBase, dateKey, now = new Date(), rng = Math.rando
 		}
 
 		const grant = await grantPrize(DataBase, state);
+		if (!grant.granted && !grant.alreadyClaimed) {
+			// Chưa trao được và chưa có cờ: giữ paid=false để xổ bù sau
+			// trao tiếp đúng người trúng này.
+			return { ok: false, reason: "grant_pending", pending: true, date: dateKey, state, winnerID: state.winnerID, prize: state.prize, ...grant };
+		}
 		state = { ...state, paid: true };
-		await writeState(DataBase, state);
+		const written = await writeState(DataBase, state).catch(() => null);
+		if (!written) {
+			return { ok: false, reason: "write_failed", pending: true, date: dateKey, state: { ...state, paid: false }, winnerID: state.winnerID, prize: state.prize, ...grant };
+		}
 		return { ok: true, alreadyDrawn: false, date: dateKey, state, winnerID: state.winnerID, prize: state.prize, ...grant };
 	});
 }

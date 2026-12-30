@@ -110,25 +110,28 @@ module.exports.execute = async ({ interaction, lang }) => {
 			const userDB = await DataBase.ZiUser.findOne({ userID: userId });
 			if (!userDB) {
 				return await showUserNotFoundError(interaction);
+			} else if (Number(userDB.coin || 0) < bet) {
+				return await showInsufficientFundsError(interaction, Number(userDB.coin || 0), bet);
 			} else {
-				return await showInsufficientFundsError(interaction, userDB.coin, bet);
+				return await handleInitializationError(interaction, true);
 			}
 		}
 
-		// Show final result
-		await showDiceResult(interaction, dice1, dice2, total, prediction, bet, winAmount, netGain, isWin, multiplier);
-
-		// Update quest progress for gambling wins
+		// Tiền đã chốt ở update trên: quest/XP/hiện kết quả lỗi sau
+		// commit chỉ ghi log, không ghi đè kết quả bằng embed lỗi.
 		if (isWin) {
-			await updateQuestProgress(DataBase, userId, "gamble", 1);
+			await updateQuestProgress(DataBase, userId, "gamble", 1).catch((error) =>
+				console.error("Dice quest error:", error),
+			);
 		}
-
-		// Give small XP for playing
 		await ZiRank.execute({
 			user: interaction.user,
-			XpADD: isWin ? 10 : 3, // More XP for winning
+			XpADD: isWin ? 10 : 3,
 			CoinADD: 0,
-		});
+		}).catch((error) => console.error("Dice XP error:", error));
+		await showDiceResult(interaction, dice1, dice2, total, prediction, bet, winAmount, netGain, isWin, multiplier).catch(
+			(error) => console.error("Dice result display error:", error),
+		);
 	} catch (error) {
 		console.error("Error in dice command:", error);
 		await handleCommandError(interaction, error);
@@ -241,7 +244,12 @@ async function showUserNotFoundError(interaction) {
 		.setTitle("❌ Người dùng không tìm thấy")
 		.setColor("#FF4757")
 		.setDescription("Không tìm thấy dữ liệu của bạn trong hệ thống. Hãy sử dụng một số lệnh khác trước!");
-	await interaction.reply({ embeds: [embed], ephemeral: true });
+	// Đã deferReply trước đó thì phải editReply, reply nữa sẽ ném lỗi.
+	if (interaction.replied || interaction.deferred) {
+		await interaction.editReply({ embeds: [embed] });
+	} else {
+		await interaction.reply({ embeds: [embed], ephemeral: true });
+	}
 }
 
 async function showInsufficientFundsError(interaction, currentBalance, betAmount) {
@@ -251,7 +259,11 @@ async function showInsufficientFundsError(interaction, currentBalance, betAmount
 		.setDescription(
 			`💸 **Bạn không có đủ Star để cược!**\n\n💰 **Số dư hiện tại:** ${currentBalance.toLocaleString()} Star\n🎯 **Số tiền cược:** ${betAmount.toLocaleString()} Star\n🔍 **Thiếu:** ${(betAmount - currentBalance).toLocaleString()} Star\n\n💡 Hãy đi săn bắn hoặc chơi các trò khác để kiếm thêm Star!`,
 		);
-	await interaction.reply({ embeds: [embed], ephemeral: true });
+	if (interaction.replied || interaction.deferred) {
+		await interaction.editReply({ embeds: [embed] });
+	} else {
+		await interaction.reply({ embeds: [embed], ephemeral: true });
+	}
 }
 
 async function handleInitializationError(interaction, isDatabaseError) {

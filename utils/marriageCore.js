@@ -104,12 +104,14 @@ async function acceptMarriage(DataBase, proposerId, targetId, now = new Date(), 
 			const inc = { "inventory.rings": 1 };
 			if (ringCode) inc[`inventory.ringTiers.${ringCode}`] = 1;
 			try {
-				await DataBase.ZiUser.findOneAndUpdate(
+				const restored = await DataBase.ZiUser.findOneAndUpdate(
 					{ userID: proposerId, partnerID: String(targetId) },
 					{ $inc: inc, $set: { partnerID: null, partnerSince: null } },
 					{ new: true },
 				);
-				return true;
+				// Chỉ coi là đã hoàn nhẫn khi update thật sự khớp một hồ sơ;
+				// null (không khớp) hoặc throw đều là chưa hoàn.
+				return Boolean(restored);
 			} catch {
 				return false;
 			}
@@ -125,12 +127,12 @@ async function acceptMarriage(DataBase, proposerId, targetId, now = new Date(), 
 			);
 		} catch (error) {
 			const rolledBack = await rollback();
-			return { ok: false, reason: "db_error", error: error?.message || String(error), rolledBack };
+			return { ok: false, reason: "db_error", error: error?.message || String(error), rolledBack, refund: rolledBack };
 		}
 		if (!targetUpdated) {
 			const rolledBack = await rollback();
 			const fresh = await DataBase.ZiUser.findOne({ userID: targetId }).catch(() => null);
-			return { ok: false, reason: "target_has_partner", partnerID: fresh?.partnerID || null, rolledBack };
+			return { ok: false, reason: "target_has_partner", partnerID: fresh?.partnerID || null, rolledBack, refund: rolledBack };
 		}
 
 		return {
@@ -145,12 +147,18 @@ async function acceptMarriage(DataBase, proposerId, targetId, now = new Date(), 
 }
 
 // Ly hôn: một phía xác nhận là đủ, không hoàn nhẫn.
+// expectedPartnerId (snapshot lúc bấm nút xác nhận): bạn đời hiện tại
+// không còn đúng người đó thì từ chối partner_changed, tránh nút ly hôn
+// cũ ly hôn nhầm bạn đời mới. Bỏ trống = ly hôn bạn đời hiện tại.
 // Xóa phía mình trước (điều kiện partnerID đúng người kia), rồi phía kia;
 // phía kia đã không còn trỏ về mình (dữ liệu lệch từ trước) vẫn coi là
 // xong. Lỗi DB ở bước hai thì khôi phục phía mình để cặp còn nguyên.
-async function divorce(DataBase, userId) {
+async function divorce(DataBase, userId, expectedPartnerId) {
 	const me = await DataBase.ZiUser.findOne({ userID: userId });
 	if (!me || !hasPartner(me)) return { ok: false, reason: "no_partner" };
+	if (expectedPartnerId && String(me.partnerID) !== String(expectedPartnerId)) {
+		return { ok: false, reason: "partner_changed", partnerID: me.partnerID };
+	}
 	const partnerId = String(me.partnerID);
 
 	return withLocks([userLockKey(userId), userLockKey(partnerId)], async () => {
@@ -175,12 +183,12 @@ async function divorce(DataBase, userId) {
 			return { ok: true, partnerID: partnerId, partnerSince: since, partnerCleared: Boolean(clearedPartner) };
 		} catch (error) {
 			// Khôi phục phía mình để không thành cặp một phía vì lỗi DB.
-			await DataBase.ZiUser.findOneAndUpdate(
+			const restored = await DataBase.ZiUser.findOneAndUpdate(
 				{ userID: userId, ...emptyPartnerFilter() },
 				{ $set: { partnerID: partnerId, partnerSince: since } },
 				{ new: true },
 			).catch(() => null);
-			return { ok: false, reason: "db_error", error: error?.message || String(error) };
+			return { ok: false, reason: "db_error", error: error?.message || String(error), restored: Boolean(restored) };
 		}
 	});
 }

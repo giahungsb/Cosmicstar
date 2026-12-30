@@ -132,8 +132,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 					};
 					return await showCooldownMessage(interaction, cooldownCheck, userDB);
 				} else {
-					// Likely insufficient funds or race condition
-					return await showInsufficientFunds(interaction, huntCost, userDB?.coin || 0);
+					// Cosmicstar v3.4.1: update nguyên tử trượt không đồng nghĩa
+					// thiếu Star. Đọc lại số dư mới nhất: chỉ báo không đủ khi
+					// số dư thật lúc này < giá hunt; nếu vẫn đủ (race/backend
+					// trượt điều kiện) thì báo lỗi thử lại, không hiển thị số
+					// dư cũ kiểu "cần 200, hiện có 760" như ảnh lỗi 30/12.
+					const freshUser = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+					const freshCoin = Number(freshUser?.coin || 0);
+					if (freshUser && freshCoin < huntCost) {
+						return await showInsufficientFunds(interaction, huntCost, freshCoin);
+					}
+					return await showHuntError(interaction);
 				}
 			} else {
 				// Generic database error
@@ -147,15 +156,21 @@ module.exports.execute = async ({ interaction, lang }) => {
 			totalXpReward += lootboxResult.xpReward;
 		}
 
-		// Call ZiRank with total XP (including lootbox bonus)
-		const updatedLang = await ZiRank.execute({
-			user: interaction.user,
-			XpADD: totalXpReward,
-			CoinADD: 0, // We handle coins in updateUserHunt
-		});
+		// Hunt đã commit (trừ Star + cộng thú) ở updateUserHunt: XP lỗi
+		// sau đó chỉ mất phần XP, không báo hunt thất bại.
+		let updatedLang = userLang;
+		try {
+			updatedLang = await ZiRank.execute({
+				user: interaction.user,
+				XpADD: totalXpReward,
+				CoinADD: 0, // We handle coins in updateUserHunt
+			});
+		} catch (rankError) {
+			console.error("Hunt ZiRank XP error after commit:", rankError);
+		}
 
-		// Get final user data after all updates
-		const finalUserData = await DataBase.ZiUser.findOne({ userID: userId });
+		const finalUserData =
+			(await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null)) || updateResult.userData || userDB;
 
 		// Check for level up
 		const levelUpInfo = checkLevelUp(userDB, finalUserData);
@@ -353,25 +368,29 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 			lootboxRewards.lootboxes = 1; // Give 1 lootbox
 		}
 
-		// Check if user exists first
-		let userExists = await DataBase.ZiUser.findOne({ userID: userId });
+		// Tạo hồ sơ bằng upsert thay check-then-create (hai hunt đầu tiên
+		// song song không tạo trùng hồ sơ).
+		await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: userId },
+			{
+				$setOnInsert: {
+					userID: userId,
+					level: 1,
+					xp: 1,
+					volume: 100,
+					color: "Random",
+					coin: 1000,
+					starterGranted: true,
+					totalAnimals: 0,
+					huntStats: {},
+				},
+			},
+			{ new: true, upsert: true },
+		);
 
-		if (!userExists) {
-			// Create new user first
-			userExists = await DataBase.ZiUser.create({
-				userID: userId,
-				level: 1,
-				xp: 1,
-				volume: 100,
-				color: "Random",
-				coin: 1000,
-				starterGranted: true,
-				totalAnimals: 0,
-				huntStats: {},
-			});
-		}
-
-		// Now update existing user with conditions
+		// MỘT update có điều kiện gộp coin + totalAnimals + huntStats:
+		// trước đây trừ Star/cộng totalAnimals xong mới cộng huntStats ở
+		// update thứ hai, lỗi giữa chừng là mất Star mà không có thú.
 		const huntFilter = { userID: userId, coin: { $gte: huntCost } };
 		if (HUNT_COOLDOWN > 0) {
 			huntFilter.$or = [{ lastHunt: { $lt: cooldownThreshold } }, { lastHunt: { $exists: false } }];
@@ -384,10 +403,14 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 					totalAnimals: 1,
 					lootboxes: lootboxRewards.lootboxes || 0,
 					starPoints: huntResult.starPoints || 0,
+					[`huntStats.${animalKey}.count`]: 1,
+					[`huntStats.${animalKey}.shinyCount`]: huntResult.isShiny ? 1 : 0,
 				},
 				$set: {
 					lastHunt: now,
 					huntStreak: huntResult.streak || 1,
+					[`huntStats.${animalKey}.lastCaught`]: now,
+					[`huntStats.${animalKey}.emoji`]: huntResult.animal.emoji,
 				},
 			},
 			{
@@ -403,35 +426,19 @@ async function updateUserHunt(DataBase, userId, now, huntResult, huntCost, lootb
 			};
 		}
 
-		// Now update hunt stats separately. $inc creates the entry for a
-		// first catch too, so concurrent hunts cannot overwrite each other.
-		// shinyCount persists how many of this species were caught shiny.
-		await DataBase.ZiUser.updateOne(
-			{ userID: userId },
-			{
-				$inc: {
-					[`huntStats.${animalKey}.count`]: 1,
-					[`huntStats.${animalKey}.shinyCount`]: huntResult.isShiny ? 1 : 0,
-				},
-				$set: {
-					[`huntStats.${animalKey}.lastCaught`]: now,
-					[`huntStats.${animalKey}.emoji`]: huntResult.animal.emoji,
-				},
-			},
-		);
-
-		// Đợt 4: cộng đua tuần + kỷ lục chuỗi săn (weeklyStats/bestHuntStreak).
+		// Sau commit: weekly/quest lỗi chỉ mất tiến trình phụ, không
+		// được biến hunt thành công thành báo lỗi/thiếu Star.
 		await recordHuntProgress(DataBase, userId, {
 			starPoints: huntResult.starPoints || 0,
 			streak: huntResult.streak || 1,
 			now,
 		}).catch((error) => console.error("recordHuntProgress error:", error));
 
-		// Update quest progress for hunting
-		await updateQuestProgress(DataBase, userId, "hunt", 1);
+		await updateQuestProgress(DataBase, userId, "hunt", 1).catch((error) =>
+			console.error("updateQuestProgress error:", error),
+		);
 
-		// Get final user data
-		const finalResult = await DataBase.ZiUser.findOne({ userID: userId });
+		const finalResult = (await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null)) || basicUpdateResult;
 		return { success: true, userData: finalResult };
 	} catch (error) {
 		console.error("Database update error:", error);

@@ -35,22 +35,20 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Extract data from custom ID and verify ownership
 		const customIdParts = interaction.customId.split(":");
 		const userId = customIdParts[1];
-		const questId = customIdParts[2];
+		const questId = customIdParts.slice(2).join(":");
 
-		if (interaction.user.id !== userId) {
-			const errorEmbed = new EmbedBuilder()
-				.setTitle("❌ Unauthorized")
-				.setColor("#FF4757")
-				.setDescription("Bạn không thể nhận phần thưởng quest của người khác!");
-			return await interaction.update({
-				embeds: [errorEmbed],
-				components: [],
+		if (!userId || interaction.user.id !== userId) {
+			// Người lạ bấm: trả lời riêng (ephemeral), không update phá
+			// menu quest của chủ như trước.
+			return await interaction.reply({
+				content: "📋 Đây là quest của người khác nè — gõ `cs quests` để xem quest của mình nha!",
+				ephemeral: true,
 			});
 		}
 
 		// Get user data
 		const userDB = await DataBase.ZiUser.findOne({ userID: userId });
-		if (!userDB || !userDB.dailyQuests) {
+		if (!userDB || (!userDB.dailyQuests && !userDB.weeklyQuests)) {
 			return await showQuestNotFoundError(interaction);
 		}
 

@@ -101,27 +101,35 @@ function makeCaptcha(rng = Math.random) {
 function createVerifySessions({ rng = Math.random, ttlMs = SESSION_TTL_MS, maxAttempts = MAX_ATTEMPTS, lockoutMs = LOCKOUT_MS } = {}) {
 	const active = new Map(); // key -> { token, captcha, attempts, expiresAt }
 	const lockouts = new Map(); // key -> until
+	// Số lần sai tích lũy qua các phiên: chờ phiên hết hạn rồi bấm lại
+	// KHÔNG được reset lượt sai, nếu không khóa 5 phút né được dễ dàng.
+	const failures = new Map(); // key -> { count, expiresAt }
 	let counter = 0;
 
 	const keyOf = (guildId, userId) => `${guildId}:${userId}`;
 
 	// Bắt đầu (hoặc lấy lại) phiên. Trả { ok, session, reused } hoặc
 	// { ok: false, reason: "locked", retryAfterMs }.
+	function prune(now) {
+		for (const [key, session] of active) if (session.expiresAt <= now) active.delete(key);
+		for (const [key, until] of lockouts) if (until <= now) lockouts.delete(key);
+		for (const [key, failure] of failures) if (failure.expiresAt <= now) failures.delete(key);
+	}
+
 	function start(guildId, userId, now = Date.now()) {
+		prune(now);
 		const key = keyOf(guildId, userId);
 		const lockedUntil = lockouts.get(key) || 0;
 		if (lockedUntil > now) return { ok: false, reason: "locked", retryAfterMs: lockedUntil - now };
-		if (lockedUntil) lockouts.delete(key);
 
 		const existing = active.get(key);
 		if (existing && existing.expiresAt > now) return { ok: true, session: existing, reused: true };
-		if (existing) active.delete(key);
 
 		counter += 1;
 		const session = {
 			token: `${counter.toString(36)}${Math.floor(rng() * 36 ** 4).toString(36)}`,
 			captcha: makeCaptcha(rng),
-			attempts: 0,
+			attempts: failures.get(key)?.count || 0,
 			expiresAt: now + ttlMs,
 		};
 		active.set(key, session);
@@ -139,16 +147,20 @@ function createVerifySessions({ rng = Math.random, ttlMs = SESSION_TTL_MS, maxAt
 		if (!session || session.token !== String(token)) return { ok: false, reason: "no_session" };
 		if (session.expiresAt <= now) {
 			active.delete(key);
+			// Phiên hết hạn không xóa số lần sai đã tích lũy.
 			return { ok: false, reason: "expired" };
 		}
 		if (Number(choiceIndex) === session.captcha.answerIndex) {
 			active.delete(key);
+			failures.delete(key);
 			return { ok: true };
 		}
 		session.attempts += 1;
+		failures.set(key, { count: session.attempts, expiresAt: now + lockoutMs });
 		const attemptsLeft = maxAttempts - session.attempts;
 		if (attemptsLeft <= 0) {
 			active.delete(key);
+			failures.delete(key);
 			lockouts.set(key, now + lockoutMs);
 			return { ok: false, reason: "locked", retryAfterMs: lockoutMs };
 		}
@@ -161,9 +173,10 @@ function createVerifySessions({ rng = Math.random, ttlMs = SESSION_TTL_MS, maxAt
 		const key = keyOf(guildId, userId);
 		active.delete(key);
 		lockouts.delete(key);
+		failures.delete(key);
 	}
 
-	return { start, answer, reset, _active: active, _lockouts: lockouts };
+	return { start, answer, reset, _active: active, _lockouts: lockouts, _failures: failures };
 }
 
 const sessions = createVerifySessions();

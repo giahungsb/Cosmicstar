@@ -3,6 +3,7 @@
 // loài mới, không có là đổi tên bạn hiện tại.
 const { useHooks } = require("zihooks");
 const { chooseCompanion, renameCompanion } = require("../../utils/companionCore.js");
+const { ensureStarterGrant } = require("../../utils/starterGrant.js");
 const { companionEmbed, companionRows, companionResultEmbed, companionChangeConfirm } = require("../../utils/dot3Ui.js");
 
 module.exports.data = {
@@ -35,6 +36,7 @@ module.exports.execute = async ({ interaction }) => {
 		});
 	}
 
+	await ensureStarterGrant(DataBase, userId);
 	const result = await chooseCompanion(DataBase, userId, speciesKey, name);
 	if (!result.ok && result.reason === "needs_confirm_reset") {
 		return interaction.reply(companionChangeConfirm(interaction, result, userId));

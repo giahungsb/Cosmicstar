@@ -141,9 +141,9 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 		return await interaction.reply({ embeds: [botErrorEmbed], ephemeral: true });
 	}
 
-	// Generate more robust unique cookie ID for this transaction
-	const timestamp = now.getTime().toString().slice(-10); // Last 10 digits of timestamp for better uniqueness
-	const cookieId = `${timestamp}_${userId.slice(-10)}_${targetId.slice(-10)}`; // Use 10 chars for better uniqueness
+	// Cookie ID chứa đủ giver/receiver ID để nút cảm ơn nhận diện đúng
+	// người (trước đây chỉ hậu tố 10 số, trùng hậu tố là cảm ơn nhầm).
+	const cookieId = `${now.getTime()}_${userId}_${targetId}`;
 	const cooldownThreshold = new Date(now.getTime() - COOKIE_COOLDOWN);
 
 	// Determine if special cookie
@@ -169,9 +169,12 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 		},
 		{ upsert: true, new: true },
 	);
+	const giverBefore = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+	const previousLastCookie = giverBefore?.lastCookie || null;
 
-	// Atomic cooldown check and update giver's stats (không upsert:
-	// không khớp điều kiện = đang cooldown, trả null).
+	// Claim cooldown nguyên tử nhưng CHƯA thưởng Star: thưởng chỉ cộng
+	// sau khi giao cho receiver thành công, lỗi giữa chừng thì hoàn
+	// cooldown/cookiesGiven để tặng lại được.
 	const updateResult = await DataBase.ZiUser.findOneAndUpdate(
 		{
 			userID: userId,
@@ -182,23 +185,25 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 			],
 		},
 		{
-			$inc: {
-				cookiesGiven: 1,
-				coin: zigoldBonus,
-			},
+			$inc: { cookiesGiven: 1 },
 			$set: { lastCookie: now },
 		},
 		{ new: true },
 	);
 
-	// If no document was modified, user is on cooldown
 	if (!updateResult) {
-		// Get current user data to calculate remaining cooldown
-		const userDB = await DataBase.ZiUser.findOne({ userID: userId });
-		const timeDiff = now.getTime() - new Date(userDB.lastCookie).getTime();
-		const timeLeft = COOKIE_COOLDOWN - timeDiff;
-		const secondsLeft = Math.ceil(timeLeft / 1000);
-
+		const userDB = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+		const lastMs = userDB?.lastCookie ? new Date(userDB.lastCookie).getTime() : NaN;
+		const timeLeft = Number.isFinite(lastMs) ? COOKIE_COOLDOWN - (now.getTime() - lastMs) : NaN;
+		if (!Number.isFinite(timeLeft) || timeLeft <= 0) {
+			// lastCookie hỏng/thiếu hoặc update trượt backend: không hiện
+			// "đợi NaN giây", báo thử lại.
+			return await interaction.reply({
+				content: "🍪 Giao dịch cookie chưa ghi được, bạn thử lại sau vài giây nha!",
+				ephemeral: true,
+			});
+		}
+		const secondsLeft = Math.max(1, Math.ceil(timeLeft / 1000));
 		const cooldownEmbed = new EmbedBuilder()
 			.setTitle(`⏰ ${cookieEmoji} Cookie Cooldown`)
 			.setColor("#FF6B9D")
@@ -212,32 +217,77 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 		return await interaction.reply({ embeds: [cooldownEmbed], ephemeral: true });
 	}
 
-	// Update receiver's stats
-	await DataBase.ZiUser.findOneAndUpdate(
-		{ userID: targetId },
-		{
-			$inc: { cookiesReceived: 1 },
-			$setOnInsert: {
-				userID: targetId,
-				name: targetName,
-				xp: 1,
-				level: 1,
-				coin: 0,
-				cookiesGiven: 0,
-			},
-		},
-		{ upsert: true },
-	);
+	const rollbackGiverClaim = async () => {
+		await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: userId, lastCookie: now },
+			{ $inc: { cookiesGiven: -1 }, $set: { lastCookie: previousLastCookie } },
+			{ new: true },
+		).catch(() => null);
+	};
 
-	// Apply XP bonus through ZiRank
+	// Giao cho receiver trước, kiểm kết quả thật.
+	let receiverResult = null;
+	try {
+		receiverResult = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: targetId },
+			{
+				$inc: { cookiesReceived: 1 },
+				$setOnInsert: {
+					userID: targetId,
+					name: targetName,
+					xp: 1,
+					level: 1,
+					coin: 0,
+					cookiesGiven: 0,
+				},
+			},
+			{ upsert: true, new: true },
+		);
+	} catch (error) {
+		console.error("Cookie receiver update error:", error);
+	}
+	if (!receiverResult) {
+		await rollbackGiverClaim();
+		return await interaction.reply({
+			content: "🍪 Chưa giao được cookie cho bạn ấy nên chưa trừ cooldown/thưởng gì đâu — thử lại sau nha!",
+			ephemeral: true,
+		});
+	}
+
+	// Receiver đã nhận mới cộng thưởng Star cho giver, kiểm kết quả.
+	let rewardResult = null;
+	try {
+		rewardResult = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: userId },
+			{ $inc: { coin: zigoldBonus } },
+			{ new: true },
+		);
+	} catch (error) {
+		console.error("Cookie giver reward error:", error);
+	}
+	if (!rewardResult) {
+		// Hoàn cả hai phía để tặng lại từ đầu, không mất thưởng/cooldown oan.
+		await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: targetId },
+			{ $inc: { cookiesReceived: -1 } },
+			{ new: true },
+		).catch(() => null);
+		await rollbackGiverClaim();
+		return await interaction.reply({
+			content: "🍪 Giao dịch cookie chưa ghi xong nên đã hoàn lại hết — thử lại sau nha!",
+			ephemeral: true,
+		});
+	}
+
+	// XP/quest sau commit: lỗi chỉ ghi log, không phá kết quả đã giao.
 	await ZiRank.execute({
 		user: interaction.user,
 		XpADD: xpBonus,
-		CoinADD: 0, // We already handled coins above
-	});
-
-	// Quest xã hội: tặng cookie cho bạn bè.
-	await updateQuestProgress(DataBase, userId, "cookie", 1).catch(() => {});
+		CoinADD: 0,
+	}).catch((error) => console.error("Cookie XP error:", error));
+	await updateQuestProgress(DataBase, userId, "cookie", 1).catch((error) =>
+		console.error("Cookie quest error:", error),
+	);
 
 	// Choose random message
 	const messages = isSpecialCookie ? SPECIAL_COOKIE_MESSAGES : COOKIE_MESSAGES;
@@ -272,7 +322,7 @@ async function giveCookie(interaction, targetUser, DataBase, ZiRank) {
 	}
 
 	// Create button for receiver to thank (only for receiver)
-	const thankButton = new ButtonBuilder().setCustomId("thank_cookie").setLabel("🙏 Cảm ơn!").setStyle(ButtonStyle.Primary);
+	const thankButton = new ButtonBuilder().setCustomId(`thank_cookie:${userId}:${targetId}:${cookieId}`).setLabel("🙏 Cảm ơn!").setStyle(ButtonStyle.Primary);
 
 	const actionRow = new ActionRowBuilder().addComponents(thankButton);
 

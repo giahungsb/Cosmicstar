@@ -45,17 +45,41 @@ async function removeExpiredBirthdayRoles(client, DataBase, todayKey) {
 			record = null;
 		}
 		if (!record?.guildId || !record?.userId || !record?.roleId || record.dateKey === todayKey) continue;
-		// Đã sang ngày khác: gỡ role rồi xóa bản ghi theo dõi.
+		// Đã sang ngày khác: chỉ xóa bản ghi theo dõi khi chắc chắn role
+		// đã gỡ / member không còn đeo / member hoặc role không còn tồn
+		// tại. Lỗi tạm thời (mạng, quyền, cache chưa đầy) phải giữ bản
+		// ghi để lượt kiểm tra sau thử lại, không để role cũ dính mãi.
+		let resolved = false;
 		try {
 			const guild = client.guilds?.cache?.get(record.guildId);
-			const member = guild ? await guild.members.fetch(record.userId).catch(() => null) : null;
-			if (member?.roles?.cache?.has(record.roleId)) {
-				await member.roles.remove(record.roleId, "Cosmicstar: hết ngày sinh nhật").catch(() => {});
+			if (guild) {
+				let member = null;
+				try {
+					member = await guild.members.fetch(record.userId);
+				} catch (error) {
+					// 10007 = Unknown Member: chắc chắn không còn trong server.
+					if (Number(error?.code) === 10007) resolved = true;
+				}
+				if (member) {
+					if (!member.roles?.cache?.has(record.roleId)) {
+						resolved = true;
+					} else {
+						try {
+							await member.roles.remove(record.roleId, "Cosmicstar: hết ngày sinh nhật");
+							resolved = true;
+						} catch (error) {
+							// 10011 = Unknown Role: role đã bị xóa khỏi server.
+							if (Number(error?.code) === 10011) resolved = true;
+						}
+					}
+				}
 			}
 		} catch {
-			// Guild/member không còn: vẫn xóa bản ghi để không quét mãi.
+			resolved = false;
 		}
-		await DataBase.ZiData.deleteOne({ type: ROLE_TYPE, key: row.key }).catch(() => {});
+		if (resolved) {
+			await DataBase.ZiData.deleteOne({ type: ROLE_TYPE, key: row.key }).catch(() => {});
+		}
 	}
 }
 
@@ -140,3 +164,4 @@ module.exports.execute = async (client) => {
 };
 
 module.exports.runBirthdayCheck = runBirthdayCheck;
+module.exports.removeExpiredBirthdayRoles = removeExpiredBirthdayRoles;

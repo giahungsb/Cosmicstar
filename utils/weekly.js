@@ -97,7 +97,7 @@ function parseSettlement(row) {
 }
 
 async function writeSettlement(DataBase, key, value) {
-	await DataBase.ZiData.findOneAndUpdate(
+	return DataBase.ZiData.findOneAndUpdate(
 		{ type: SETTLEMENT_TYPE, key },
 		{ $set: { type: SETTLEMENT_TYPE, key, value: JSON.stringify(value) } },
 		{ new: true, upsert: true },
@@ -106,59 +106,118 @@ async function writeSettlement(DataBase, key, value) {
 
 async function grantWeeklyReward(DataBase, key, winner) {
 	const reward = WEEKLY_REWARDS[winner.rank - 1];
-	if (!reward) return { userID: winner.userID, rank: winner.rank, granted: false };
+	if (!reward) return { userID: winner.userID, rank: winner.rank, granted: false, alreadyClaimed: false, pending: true };
 	const flag = `weekly_reward:${key}`;
 	const addToSet = { claimedEvents: flag };
 	if (reward.title) addToSet["inventory.titles"] = championTitle(key);
-	const updated = await DataBase.ZiUser.findOneAndUpdate(
-		{ userID: winner.userID, claimedEvents: { $ne: flag } },
-		{ $inc: { lootboxes: reward.lootboxes }, $addToSet: addToSet },
-		{ new: true },
-	);
-	return {
+	let updated = null;
+	try {
+		updated = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: winner.userID, claimedEvents: { $ne: flag } },
+			{ $inc: { lootboxes: reward.lootboxes }, $addToSet: addToSet },
+			{ new: true },
+		);
+	} catch (error) {
+		console.error("Weekly grant error:", error);
+	}
+	const base = {
 		userID: winner.userID,
 		rank: winner.rank,
 		lootboxes: reward.lootboxes,
 		title: reward.title ? championTitle(key) : null,
-		granted: !!updated,
-		alreadyClaimed: !updated,
 	};
+	if (updated) return { ...base, granted: true, alreadyClaimed: false, pending: false };
+	// Trượt chưa chắc đã nhận: chỉ alreadyClaimed khi đọc lại thấy cờ,
+	// chưa có cờ thì pending để chốt lại sau, không chốt settled mất quà.
+	const fresh = await DataBase.ZiUser.findOne({ userID: winner.userID }).catch(() => null);
+	const hasFlag = Array.isArray(fresh?.claimedEvents) && fresh.claimedEvents.map(String).includes(flag);
+	return { ...base, granted: false, alreadyClaimed: hasFlag, pending: !hasFlag };
 }
 
-async function settleWeeklyLocked(DataBase, now) {
-	if (!DataBase?.ZiUser || !DataBase?.ZiData) return { ok: false, reason: "no_db" };
-	const key = previousWeekKey(now);
-
+async function settleOneWeek(DataBase, key, now, usersCache) {
 	const existing = parseSettlement(await DataBase.ZiData.findOne({ type: SETTLEMENT_TYPE, key }));
 	if (existing?.status === "settled") {
-		return { ok: true, alreadySettled: true, weekKey: key, winners: existing.winners || [] };
+		return { ok: true, alreadySettled: true, weekKey: key, winners: existing.winners || [], grants: existing.grants || [] };
 	}
 
 	let winners;
 	if (existing?.status === "pending" && Array.isArray(existing.winners)) {
-		// Bot sập giữa chừng lần trước: trao tiếp đúng ảnh chụp cũ.
 		winners = existing.winners;
 	} else {
-		const users = await DataBase.ZiUser.find({}, { userID: 1, weeklyStats: 1 });
+		const users = usersCache || (await DataBase.ZiUser.find({}, { userID: 1, weeklyStats: 1 }));
 		winners = rankWeekly(users, key)
 			.slice(0, 3)
 			.map((row, index) => ({ ...row, rank: index + 1 }));
-		// Ghi ảnh chụp trước khi trao (kể cả khi không có ai đua).
-		await writeSettlement(DataBase, key, { status: "pending", weekKey: key, winners, startedAt: now.toISOString() });
+		const written = await writeSettlement(DataBase, key, {
+			status: "pending",
+			weekKey: key,
+			winners,
+			startedAt: now.toISOString(),
+		}).catch(() => null);
+		if (!written) return { ok: false, reason: "write_failed", pending: true, weekKey: key, winners, grants: [] };
 	}
 
 	const grants = [];
 	for (const winner of winners) {
 		grants.push(await grantWeeklyReward(DataBase, key, winner));
 	}
-	await writeSettlement(DataBase, key, {
+	const allDone = grants.every((g) => g.granted || g.alreadyClaimed);
+	if (!allDone) {
+		// Giữ pending (kèm grants để biết ai đã nhận) cho lần chốt sau.
+		await writeSettlement(DataBase, key, {
+			status: "pending",
+			weekKey: key,
+			winners,
+			grants,
+			startedAt: existing?.startedAt || now.toISOString(),
+		}).catch(() => null);
+		return { ok: false, reason: "grant_pending", pending: true, alreadySettled: false, weekKey: key, winners, grants };
+	}
+	const written = await writeSettlement(DataBase, key, {
 		status: "settled",
 		weekKey: key,
 		winners,
 		grants,
 		settledAt: now.toISOString(),
-	});
+	}).catch(() => null);
+	if (!written) {
+		return { ok: false, reason: "write_failed", pending: true, alreadySettled: false, weekKey: key, winners, grants };
+	}
 	return { ok: true, alreadySettled: false, weekKey: key, winners, grants };
+}
+
+async function settleWeeklyLocked(DataBase, now) {
+	if (!DataBase?.ZiUser || !DataBase?.ZiData) return { ok: false, reason: "no_db" };
+	const currentKey = weekKey(now);
+	const prevKey = previousWeekKey(now);
+
+	// Chốt MỌI tuần đã kết thúc còn dữ liệu chưa chốt, không chỉ tuần
+	// trước: bot tắt vài tuần thì tuần cũ vẫn còn weeklyStats/pending.
+	const keys = new Set([prevKey]);
+	const users = await DataBase.ZiUser.find({}, { userID: 1, weeklyStats: 1 }).catch(() => []);
+	for (const user of users || []) {
+		const key = user?.weeklyStats?.weekKey;
+		if (key && key < currentKey) keys.add(String(key));
+	}
+	const settlementRows = await DataBase.ZiData.find({ type: SETTLEMENT_TYPE }).catch(() => []);
+	for (const row of settlementRows || []) {
+		const key = row?.key;
+		if (!key || key >= currentKey) continue;
+		const parsed = parseSettlement(row);
+		if (parsed?.status !== "settled") keys.add(String(key));
+	}
+
+	const results = [];
+	for (const key of [...keys].sort()) {
+		results.push(await settleOneWeek(DataBase, key, now, users));
+	}
+	const primary = results.find((r) => r.weekKey === prevKey) || results[results.length - 1];
+	return {
+		...primary,
+		ok: results.every((r) => r.ok),
+		alreadySettled: results.every((r) => r.alreadySettled),
+		results,
+	};
 }
 
 // Mutex nối đuôi: mọi lần gọi settleWeekly xếp hàng chạy lần lượt.
@@ -185,30 +244,44 @@ async function recordHuntProgress(DataBase, userId, { starPoints = 0, streak = 1
 	const key = weekKey(now);
 	const points = Math.max(0, Math.floor(starPoints || 0));
 	return withLocks([userLockKey(userId)], async () => {
-		const incremented = await DataBase.ZiUser.findOneAndUpdate(
-			{ userID: userId, "weeklyStats.weekKey": key },
-			{ $inc: { "weeklyStats.hunts": 1, "weeklyStats.starPoints": points } },
-			{ new: true },
-		);
-		if (!incremented) {
-			await DataBase.ZiUser.findOneAndUpdate(
-				{ userID: userId, "weeklyStats.weekKey": { $ne: key } },
-				{ $set: { weeklyStats: { weekKey: key, hunts: 1, starPoints: points } } },
+		try {
+			let recorded = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: userId, "weeklyStats.weekKey": key },
+				{ $inc: { "weeklyStats.hunts": 1, "weeklyStats.starPoints": points } },
 				{ new: true },
 			);
+			if (!recorded) {
+				recorded = await DataBase.ZiUser.findOneAndUpdate(
+					{ userID: userId, "weeklyStats.weekKey": { $ne: key } },
+					{ $set: { weeklyStats: { weekKey: key, hunts: 1, starPoints: points } } },
+					{ new: true },
+				);
+			}
+			if (!recorded) return { ok: false, reason: "update_missed", weekKey: key };
+
+			const best = Math.max(0, Math.floor(streak || 0));
+			if (best > 0) {
+				const bestUpdated = await DataBase.ZiUser.findOneAndUpdate(
+					{
+						userID: userId,
+						$or: [{ bestHuntStreak: { $lt: best } }, { bestHuntStreak: { $exists: false } }, { bestHuntStreak: null }],
+					},
+					{ $set: { bestHuntStreak: best } },
+					{ new: true },
+				);
+				if (!bestUpdated) {
+					// Trượt có thể vì kỷ lục cũ đã cao hơn; đọc lại xác nhận.
+					const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+					if (!fresh || Number(fresh.bestHuntStreak || 0) < best) {
+						return { ok: false, reason: "streak_update_missed", weekKey: key };
+					}
+				}
+			}
+			return { ok: true, weekKey: key };
+		} catch (error) {
+			console.error("recordHuntProgress error:", error);
+			return { ok: false, reason: "db_error", weekKey: key };
 		}
-		const best = Math.max(0, Math.floor(streak || 0));
-		if (best > 0) {
-			await DataBase.ZiUser.findOneAndUpdate(
-				{
-					userID: userId,
-					$or: [{ bestHuntStreak: { $lt: best } }, { bestHuntStreak: { $exists: false } }, { bestHuntStreak: null }],
-				},
-				{ $set: { bestHuntStreak: best } },
-				{ new: true },
-			);
-		}
-		return { ok: true, weekKey: key };
 	});
 }
 

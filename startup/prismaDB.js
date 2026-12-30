@@ -959,16 +959,31 @@ const applyUpdate = (document, update = {}, options = {}) => {
 					break;
 				case "$addToSet": {
 					const current = getPath(next, fieldPath);
-					const array = Array.isArray(current) ? current : [];
-					if (!array.some((item) => deepEqual(item, value))) array.push(value);
+					const array = Array.isArray(current) ? [...current] : [];
+					const items = isPlainObject(value) && Array.isArray(value.$each) ? value.$each : [value];
+					for (const item of items) {
+						if (!array.some((existing) => deepEqual(existing, item))) array.push(clone(item));
+					}
 					setPath(next, fieldPath, array, positionalIndexes);
 					break;
 				}
 				case "$push": {
 					const current = getPath(next, fieldPath);
-					const array = Array.isArray(current) ? current : [];
-					array.push(value);
+					const array = Array.isArray(current) ? [...current] : [];
+					const items = isPlainObject(value) && Array.isArray(value.$each) ? value.$each : [value];
+					for (const item of items) array.push(clone(item));
 					setPath(next, fieldPath, array, positionalIndexes);
+					break;
+				}
+				case "$pull": {
+					const current = getPath(next, fieldPath);
+					if (!Array.isArray(current)) break;
+					const kept = current.filter((item) =>
+						isPlainObject(value) && !hasOperator(value)
+							? !matchesFilter(item, value)
+							: !deepEqual(item, value),
+					);
+					setPath(next, fieldPath, kept, positionalIndexes);
 					break;
 				}
 			}
@@ -1582,22 +1597,20 @@ const connectPrismaDatabase = async (provider, options = {}) => {
 	return createDatabaseApi(prisma, provider);
 };
 
-const createLocalDatabase = () => {
-	const db = new Database("./jsons/ziDB.json");
-
-	return {
-		provider: "localdb",
-		ZiUser: createModel(db, "ZiUser"),
-		ZiAutoresponder: createModel(db, "ZiAutoresponder"),
-		ZiWelcome: createModel(db, "ZiWelcome"),
-		ZiGuild: createModel(db, "ZiGuild"),
-		ZiConfess: createModel(db, "ZiConfess"),
-		ZiGuildCommand: createModel(db, "ZiGuildCommand"),
-		// Cosmicstar v3.1: LocalDB trước đây thiếu ZiNote/ZiData khiến
-		// nhắc việc/starboard/xổ số... mất tính năng khi fallback.
-		ZiNote: createModel(db, "ZiNote"),
-		ZiData: createModel(db, "ZiData"),
-	};
+const createLocalDatabase = (filePath = "./jsons/ziDB.json") => {
+	const db = new Database(filePath);
+	const api = { provider: "localdb" };
+	// Cosmicstar v3.4.1: LocalDB phải nhận cùng defaults/json/date fields
+	// như Prisma. Thiếu defaults khiến hồ sơ cũ thiếu inventory/coin...
+	// và command đọc undefined; thiếu ZiNote/ZiData từng làm mất tính năng.
+	for (const [name, config] of Object.entries(MODEL_CONFIGS)) {
+		api[name] = createModel(db, name, {
+			defaults: config.defaults || {},
+			jsonFields: config.jsonFields || [],
+			dateFields: config.dateFields || [],
+		});
+	}
+	return api;
 };
 
 const initDatabase = async (options = {}) => {

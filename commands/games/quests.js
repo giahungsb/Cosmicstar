@@ -2,6 +2,8 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("
 const { useHooks } = require("zihooks");
 const { questTypes, makeDailyQuest, canRerollToday } = require("../../utils/questsCore.js");
 const { withLocks, userLockKey } = require("../../utils/keyedMutex.js");
+const { isSameVnDay, startOfVnDay } = require("../../utils/vnTime.js");
+const { weekKey } = require("../../utils/weekly.js");
 
 const questEmoji = "📋"; // Biểu tượng nhiệm vụ
 const zigoldEmoji = "✨"; // Biểu tượng Star
@@ -53,20 +55,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await showUserNotFoundError(interaction);
 		}
 
-		// Initialize or reset quests if needed
-		const today = new Date().toDateString();
-		const thisWeek = getWeekString(new Date());
-		const lastQuestDate = userDB.lastQuestReset ? new Date(userDB.lastQuestReset).toDateString() : null;
-		const lastWeeklyDate = userDB.lastWeeklyReset ? getWeekString(new Date(userDB.lastWeeklyReset)) : null;
-
-		// Reset daily quests if needed
-		if (lastQuestDate !== today || !userDB.dailyQuests) {
-			userDB = await resetDailyQuests(DataBase, userId, today);
+		// Mốc ngày/tuần thống nhất giờ VN (trước đây toDateString theo
+		// giờ máy chủ, lệch với reroll/checklist vốn dùng giờ VN).
+		const now = new Date();
+		if (!isSameVnDay(userDB.lastQuestReset, now) || !userDB.dailyQuests?.length) {
+			userDB = (await resetDailyQuests(DataBase, userId)) || userDB;
 		}
-
-		// Reset weekly quests if needed
-		if (lastWeeklyDate !== thisWeek || !userDB.weeklyQuests) {
-			userDB = await resetWeeklyQuests(DataBase, userId, thisWeek, userDB);
+		if (weekKey(userDB.lastWeeklyReset) !== weekKey(now) || !userDB.weeklyQuests?.length) {
+			userDB = (await resetWeeklyQuests(DataBase, userId, null, userDB)) || userDB;
 		}
 
 		// Refresh user data to get both daily and weekly quests
@@ -83,18 +79,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 // Reset/update/claim/reroll đều qua mutex theo user (keyedMutex) để
 // không ghi đè mảng quest cũ: hai luồng song song từng làm mất tiến
 // trình hoặc hồi sinh claimed=false cho quest đã nhận thưởng.
-async function resetDailyQuests(DataBase, userId, today) {
+async function resetDailyQuests(DataBase, userId, _legacyToday, now = new Date()) {
 	return withLocks([userLockKey(userId)], async () => {
 		// Kiểm tra lại trong khóa: luồng song song có thể vừa reset xong,
 		// reset nữa sẽ xóa tiến trình/claim của bộ quest mới.
 		const current = await DataBase.ZiUser.findOne({ userID: userId });
-		const currentDate = current?.lastQuestReset ? new Date(current.lastQuestReset).toDateString() : null;
-		if (current && currentDate === today && current.dailyQuests) return current;
-		return resetDailyQuestsLocked(DataBase, userId, today);
+		if (current && isSameVnDay(current.lastQuestReset, now) && current.dailyQuests?.length) return current;
+		return resetDailyQuestsLocked(DataBase, userId, now);
 	});
 }
 
-async function resetDailyQuestsLocked(DataBase, userId, today) {
+async function resetDailyQuestsLocked(DataBase, userId, now = new Date()) {
 	// Generate 3 random daily quests with varying difficulties
 	const availableTypes = Object.keys(questTypes);
 	const selectedTypes = [];
@@ -116,7 +111,7 @@ async function resetDailyQuestsLocked(DataBase, userId, today) {
 		{
 			$set: {
 				dailyQuests: newQuests,
-				lastQuestReset: new Date(today),
+				lastQuestReset: startOfVnDay(now),
 			},
 		},
 		{ new: true, upsert: true },
@@ -125,25 +120,15 @@ async function resetDailyQuestsLocked(DataBase, userId, today) {
 	return updatedUser;
 }
 
-// Helper function to get week string (YYYY-WW format)
-function getWeekString(date) {
-	const year = date.getFullYear();
-	const firstDayOfYear = new Date(year, 0, 1);
-	const pastDaysOfYear = (date - firstDayOfYear) / 86400000;
-	const weekNumber = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7);
-	return `${year}-${weekNumber.toString().padStart(2, "0")}`;
-}
-
-async function resetWeeklyQuests(DataBase, userId, thisWeek, userDB = null) {
+async function resetWeeklyQuests(DataBase, userId, _legacyWeek, userDB = null, now = new Date()) {
 	return withLocks([userLockKey(userId)], async () => {
 		const current = await DataBase.ZiUser.findOne({ userID: userId });
-		const currentWeek = current?.lastWeeklyReset ? getWeekString(new Date(current.lastWeeklyReset)) : null;
-		if (current && currentWeek === thisWeek && current.weeklyQuests) return current;
-		return resetWeeklyQuestsLocked(DataBase, userId, thisWeek, current || userDB);
+		if (current && weekKey(current.lastWeeklyReset) === weekKey(now) && current.weeklyQuests?.length) return current;
+		return resetWeeklyQuestsLocked(DataBase, userId, current || userDB, now);
 	});
 }
 
-async function resetWeeklyQuestsLocked(DataBase, userId, thisWeek, userDB = null) {
+async function resetWeeklyQuestsLocked(DataBase, userId, userDB = null, now = new Date()) {
 	// Weekly quest types with larger targets and better rewards
 	const weeklyQuestTypes = {
 		hunt_master: {
@@ -215,7 +200,7 @@ async function resetWeeklyQuestsLocked(DataBase, userId, thisWeek, userDB = null
 		{
 			$set: {
 				weeklyQuests: newWeeklyQuests,
-				lastWeeklyReset: new Date(),
+				lastWeeklyReset: now,
 			},
 		},
 		{ new: true, upsert: true },
@@ -368,61 +353,55 @@ function createProgressBar(current, max) {
 }
 
 // Helper function to update quest progress (called from other commands)
-async function updateQuestProgress(DataBase, userId, questType, amount = 1) {
-	return withLocks([userLockKey(userId)], () => updateQuestProgressLocked(DataBase, userId, questType, amount));
+async function updateQuestProgress(DataBase, userId, questType, amount = 1, now = new Date()) {
+	return withLocks([userLockKey(userId)], () => updateQuestProgressLocked(DataBase, userId, questType, amount, now));
 }
 
-async function updateQuestProgressLocked(DataBase, userId, questType, amount = 1) {
+async function updateQuestProgressLocked(DataBase, userId, questType, amount = 1, now = new Date()) {
 	try {
-		const user = await DataBase.ZiUser.findOne({ userID: userId });
+		let user = await DataBase.ZiUser.findOne({ userID: userId });
 		if (!user) return;
+		const add = Math.max(0, Math.floor(Number(amount) || 0));
+		if (!add) return;
 
-		const today = new Date().toDateString();
-		const thisWeek = getWeekString(new Date());
-		const lastQuestDate = user.lastQuestReset ? new Date(user.lastQuestReset).toDateString() : null;
-		const lastWeeklyDate = user.lastWeeklyReset ? getWeekString(new Date(user.lastWeeklyReset)) : null;
+		// Tự khởi tạo/reset daily+weekly theo ngày VN TRƯỚC khi cộng:
+		// trước đây người chưa mở /quests hôm nay (hoặc quest đã qua
+		// ngày/tuần) bị mất tiến trình lặng lẽ. Đang giữ mutex theo
+		// user nên gọi bản Locked, không lồng withLocks cùng khóa.
+		if (!isSameVnDay(user.lastQuestReset, now) || !user.dailyQuests?.length) {
+			user = (await resetDailyQuestsLocked(DataBase, userId, now)) || user;
+		}
+		if (weekKey(user.lastWeeklyReset) !== weekKey(now) || !user.weeklyQuests?.length) {
+			user = (await resetWeeklyQuestsLocked(DataBase, userId, user, now)) || user;
+		}
+		// Reset ghi trượt (user vẫn là bản cũ) thì đọc lại một lần.
+		if (!isSameVnDay(user.lastQuestReset, now) || weekKey(user.lastWeeklyReset) !== weekKey(now)) {
+			user = (await DataBase.ZiUser.findOne({ userID: userId })) || user;
+		}
 
-		let updateFields = {};
-
-		// Update daily quests
-		if (user.dailyQuests && lastQuestDate === today) {
-			let dailyHasUpdates = false;
-			const updatedDailyQuests = user.dailyQuests.map((quest) => {
+		const applyProgress = (quests) => {
+			let changed = false;
+			const updated = (Array.isArray(quests) ? quests : []).map((quest) => {
 				if (quest.type === questType && !quest.completed) {
-					quest.progress = Math.min(quest.progress + amount, quest.target);
-					if (quest.progress >= quest.target) {
-						quest.completed = true;
-					}
-					dailyHasUpdates = true;
+					const target = Math.max(1, Math.floor(Number(quest.target) || 1));
+					quest.progress = Math.min((Number(quest.progress) || 0) + add, target);
+					if (quest.progress >= target) quest.completed = true;
+					changed = true;
 				}
 				return quest;
 			});
+			return { updated, changed };
+		};
 
-			if (dailyHasUpdates) {
-				updateFields.dailyQuests = updatedDailyQuests;
-			}
+		const updateFields = {};
+		if (isSameVnDay(user.lastQuestReset, now)) {
+			const daily = applyProgress(user.dailyQuests);
+			if (daily.changed) updateFields.dailyQuests = daily.updated;
 		}
-
-		// Update weekly quests
-		if (user.weeklyQuests && lastWeeklyDate === thisWeek) {
-			let weeklyHasUpdates = false;
-			const updatedWeeklyQuests = user.weeklyQuests.map((quest) => {
-				if (quest.type === questType && !quest.completed) {
-					quest.progress = Math.min(quest.progress + amount, quest.target);
-					if (quest.progress >= quest.target) {
-						quest.completed = true;
-					}
-					weeklyHasUpdates = true;
-				}
-				return quest;
-			});
-
-			if (weeklyHasUpdates) {
-				updateFields.weeklyQuests = updatedWeeklyQuests;
-			}
+		if (weekKey(user.lastWeeklyReset) === weekKey(now)) {
+			const weekly = applyProgress(user.weeklyQuests);
+			if (weekly.changed) updateFields.weeklyQuests = weekly.updated;
 		}
-
-		// Apply updates if any
 		if (Object.keys(updateFields).length > 0) {
 			await DataBase.ZiUser.updateOne({ userID: userId }, { $set: updateFields });
 		}

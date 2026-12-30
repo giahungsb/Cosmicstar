@@ -1,5 +1,23 @@
 const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
+const { vnDateKey } = require("../../utils/vnTime.js");
+
+// Chống farm XP qua lại: mỗi cặp người gửi -> người nhận chỉ nhận XP
+// ở lần tặng đầu tiên trong ngày (giờ VN); các lần sau vẫn chuyển
+// Star bình thường, chỉ không cộng XP. Bộ nhớ tiến trình (bot khởi
+// động lại thì tính lại từ đầu ngày) vì schema ZiUser không có trường
+// riêng cho việc này.
+const giveXpClaims = new Map(); // "sender:receiver" -> vnDateKey
+function claimGiveXp(senderId, receiverId) {
+	const today = vnDateKey(new Date());
+	const key = `${senderId}:${receiverId}`;
+	if (giveXpClaims.get(key) === today) return false;
+	giveXpClaims.set(key, today);
+	if (giveXpClaims.size > 10000) {
+		for (const [k, day] of giveXpClaims) if (day !== today) giveXpClaims.delete(k);
+	}
+	return true;
+}
 
 const zigoldEmoji = "✨"; // Star emoji
 const giftEmoji = "🎁"; // Gift emoji
@@ -63,6 +81,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const amount = interaction.options.getInteger("amount");
 		const message = interaction.options.getString("message") || "";
 
+		// Prefix thiếu mention: targetUser null — báo cách dùng thay vì
+		// crash ở targetUser.member như trước.
+		if (!targetUser) {
+			return await interaction.reply({
+				content: `🎁 Dùng \`cs give @bạn <số Star ${MIN_GIVE_AMOUNT}-${MAX_GIVE_AMOUNT.toLocaleString()}>\` nha — thiếu người nhận rồi!`,
+				ephemeral: true,
+			});
+		}
 		const senderName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
 		const receiverName = targetUser.member?.displayName ?? targetUser.globalName ?? targetUser.username;
 
@@ -112,7 +138,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 			const errorEmbed = new EmbedBuilder()
 				.setTitle("❌ Lỗi giao dịch")
 				.setColor("#FF0000")
-				.setDescription("Không thể thực hiện giao dịch. Có thể số dư đã thay đổi hoặc có lỗi hệ thống.")
+				.setDescription(
+					transferResult.refundFailed ?
+						"⚠️ Giao dịch lỗi và hoàn Star cũng lỗi — báo admin kèm thời gian này giúp mình với!"
+					:	"Không thể thực hiện giao dịch. Có thể số dư đã thay đổi hoặc có lỗi hệ thống.",
+				)
 				.setFooter({
 					text: "Vui lòng thử lại sau",
 					iconURL: interaction.client.user.displayAvatarURL(),
@@ -121,27 +151,29 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await interaction.editReply({ embeds: [errorEmbed] });
 		}
 
-		// Award XP to sender for social interaction (using ZiRank)
+		// XP chỉ lần đầu mỗi cặp/ngày VN (claim đồng bộ trước await để
+		// hai lệnh song song không cùng nhận XP); chuyển Star không chặn.
+		const xpGranted = claimGiveXp(interaction.user.id, targetUser.id);
 		let senderLang = lang;
-		try {
-			senderLang = await ZiRank.execute({
-				user: interaction.user,
-				XpADD: GIVE_XP_REWARD,
-				CoinADD: 0,
-			});
-		} catch (error) {
-			console.error("Error calling ZiRank for sender:", error);
-		}
-
-		// Award small XP to receiver for social interaction
-		try {
-			await ZiRank.execute({
-				user: targetUser,
-				XpADD: 2,
-				CoinADD: 0,
-			});
-		} catch (error) {
-			console.error("Error calling ZiRank for receiver:", error);
+		if (xpGranted) {
+			try {
+				senderLang = await ZiRank.execute({
+					user: interaction.user,
+					XpADD: GIVE_XP_REWARD,
+					CoinADD: 0,
+				});
+			} catch (error) {
+				console.error("Error calling ZiRank for sender:", error);
+			}
+			try {
+				await ZiRank.execute({
+					user: targetUser,
+					XpADD: 2,
+					CoinADD: 0,
+				});
+			} catch (error) {
+				console.error("Error calling ZiRank for receiver:", error);
+			}
 		}
 
 		// Get updated balances
@@ -166,18 +198,18 @@ module.exports.execute = async ({ interaction, lang }) => {
 				},
 				{
 					name: `💰 Số dư mới của ${senderName}`,
-					value: `${updatedSender.coin.toLocaleString()} Star`,
+					value: `${(updatedSender?.coin ?? transferResult.senderBalance ?? 0).toLocaleString()} Star`,
 					inline: true,
 				},
 				{
 					name: `💎 Số dư mới của ${receiverName}`,
-					value: `${updatedReceiver.coin.toLocaleString()} Star`,
+					value: `${(updatedReceiver?.coin ?? transferResult.receiverBalance ?? 0).toLocaleString()} Star`,
 					inline: true,
 				},
 			)
 			.setThumbnail(targetUser.displayAvatarURL({ dynamic: true }))
 			.setFooter({
-				text: `${senderName} đã được +${GIVE_XP_REWARD} XP • Cosmicstar Give System`,
+				text: xpGranted ? `${senderName} đã được +${GIVE_XP_REWARD} XP • Cosmicstar Give System` : "Cosmicstar Give System",
 				iconURL: interaction.user.displayAvatarURL(),
 			})
 			.setTimestamp();
@@ -185,7 +217,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		await interaction.editReply({ embeds: [successEmbed] });
 
 		// Send DM notification to receiver
-		await sendReceiverNotification(targetUser, interaction.user, amount, message, updatedReceiver.coin);
+		await sendReceiverNotification(targetUser, interaction.user, amount, message, updatedReceiver?.coin ?? transferResult.receiverBalance ?? 0);
 	} catch (error) {
 		console.error("Error in give command:", error);
 		await handleCommandError(interaction, error);
@@ -212,7 +244,14 @@ async function handleInitializationError(interaction, isDatabaseError) {
 	return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 }
 
+
 function validateGiveRequest(sender, receiver, amount) {
+	if (!receiver) {
+		return new EmbedBuilder()
+			.setTitle("❌ Thiếu người nhận")
+			.setColor("#FF6B6B")
+			.setDescription("Tag người bạn muốn tặng Star nha!");
+	}
 	// Can't give to yourself
 	if (sender.id === receiver.id) {
 		return new EmbedBuilder()
@@ -230,7 +269,7 @@ function validateGiveRequest(sender, receiver, amount) {
 	}
 
 	// Amount validation (additional check)
-	if (amount < MIN_GIVE_AMOUNT || amount > MAX_GIVE_AMOUNT) {
+	if (!Number.isInteger(amount) || amount < MIN_GIVE_AMOUNT || amount > MAX_GIVE_AMOUNT) {
 		return new EmbedBuilder()
 			.setTitle("❌ Số tiền không hợp lệ")
 			.setColor("#FF6B6B")
@@ -241,48 +280,41 @@ function validateGiveRequest(sender, receiver, amount) {
 }
 
 async function performAtomicTransfer(DataBase, senderId, receiverId, amount) {
+	// Cosmicstar v3.4.1: bản cũ gọi DataBase.ZiUser.db.startSession() —
+	// API Mongo gốc không tồn tại trên Prisma/LocalDB nên /give luôn lỗi
+	// giao dịch. Trừ người gửi bằng update có điều kiện số dư, cộng người
+	// nhận bằng upsert; cộng lỗi thì hoàn đủ cho người gửi.
+	let debited = false;
 	try {
-		// Start MongoDB session for transaction
-		const session = await DataBase.ZiUser.db.startSession();
-		let success = false;
-
-		await session.withTransaction(async () => {
-			// Deduct from sender (atomic check and update)
-			const senderUpdate = await DataBase.ZiUser.findOneAndUpdate(
-				{
-					userID: senderId,
-					coin: { $gte: amount }, // Only proceed if sufficient balance
-				},
-				{ $inc: { coin: -amount } },
-				{ new: true, session },
-			);
-
-			if (!senderUpdate) {
-				throw new Error("Insufficient balance or sender not found");
-			}
-
-			// Add to receiver (create if doesn't exist)
-			await DataBase.ZiUser.findOneAndUpdate(
-				{ userID: receiverId },
-				{
-					$inc: { coin: amount },
-					$setOnInsert: {
-						userID: receiverId,
-						xp: 1,
-						level: 1,
-					},
-				},
-				{ upsert: true, new: true, session },
-			);
-
-			success = true;
-		});
-
-		await session.endSession();
-		return { success };
+		const senderUpdate = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: senderId, coin: { $gte: amount } },
+			{ $inc: { coin: -amount } },
+			{ new: true },
+		);
+		if (!senderUpdate) return { success: false, error: "Insufficient balance or sender not found" };
+		debited = true;
+		const receiverUpdate = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: receiverId },
+			{
+				$inc: { coin: amount },
+				$setOnInsert: { userID: receiverId, xp: 1, level: 1 },
+			},
+			{ upsert: true, new: true },
+		);
+		if (!receiverUpdate) throw new Error("Receiver update failed");
+		return { success: true, senderBalance: senderUpdate.coin, receiverBalance: receiverUpdate.coin };
 	} catch (error) {
+		let refundFailed = false;
+		if (debited) {
+			const refunded = await DataBase.ZiUser.findOneAndUpdate(
+				{ userID: senderId },
+				{ $inc: { coin: amount } },
+				{ new: true },
+			).catch(() => null);
+			refundFailed = !refunded;
+		}
 		console.error("Atomic transfer error:", error);
-		return { success: false, error: error.message };
+		return { success: false, error: error.message, refundFailed };
 	}
 }
 

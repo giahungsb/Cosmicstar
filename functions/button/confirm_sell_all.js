@@ -2,6 +2,7 @@ const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
+const { consumeSellSnapshot } = require("../../utils/shopCore.js");
 
 const sellEmoji = "💰"; // Sell emoji
 const zigoldEmoji = "✨"; // Star emoji
@@ -37,7 +38,21 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await handleInitializationError(interaction, !DataBase);
 		}
 
-		// User verification is handled by Discord automatically for interactions
+		// Nút mới: confirm_sell_all:<ownerId>:<token snapshot một lần>.
+		// Kiểm chủ + tiêu token NGAY (đồng bộ, trước mọi await) để bấm
+		// đúp/nút cũ không bán thêm thú hunt sau lúc preview. Nút cũ
+		// không có owner/token (tin nhắn trước bản này) giữ đường cũ.
+		const parts = String(interaction.customId || "").split(":");
+		let snapshot = null;
+		if (parts[1]) {
+			if (parts[1] !== interaction.user.id) {
+				return await interaction.reply({ content: "💰 Đây là nút bán thú của người khác nè — gõ `cs sell` để mở menu của mình nha!", ephemeral: true });
+			}
+			snapshot = consumeSellSnapshot(parts[2], interaction.user.id);
+			if (!snapshot || snapshot.mismatch || snapshot.kind !== "all") {
+				return await interaction.update({ content: "💰 Nút bán này đã hết hạn hoặc đã dùng rồi — gõ lại `cs sell` nha!", embeds: [], components: [] });
+			}
+		}
 
 		// Immediately disable the button to prevent double-clicks
 		const processingEmbed = new EmbedBuilder()
@@ -58,7 +73,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const userId = interaction.user.id;
 
 		// Perform atomic sale operation using MongoDB aggregation pipeline
-		const saleResult = await performAtomicSaleAll(DataBase, userId);
+		const saleResult = await performAtomicSaleAll(DataBase, userId, snapshot);
 
 		if (!saleResult.success) {
 			const errorEmbed = new EmbedBuilder()
@@ -142,7 +157,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 };
 
 // Atomic sale operation that prevents race conditions
-async function performAtomicSaleAll(DataBase, userId) {
+async function performAtomicSaleAll(DataBase, userId, snapshot = null) {
 	try {
 		// First, get current user data to compute sale value
 		const userDB = await DataBase.ZiUser.findOne({ userID: userId });
@@ -156,11 +171,33 @@ async function performAtomicSaleAll(DataBase, userId) {
 			};
 		}
 
-		// Calculate what should be sold
 		const huntStats = userDB.huntStats || {};
 		let totalAnimals = 0;
 		let totalValue = 0;
 		const animalEntries = [];
+
+		if (snapshot) {
+			// Chỉ bán đúng số lượng từng loài đã chốt ở preview; thú hunt
+			// thêm sau đó ở lại vườn. Thiếu thú thường (đã bán/tặng nơi
+			// khác) thì dừng hẳn, không bán một phần ăn vào shiny.
+			for (const entry of snapshot.entries) {
+				const huntData = huntStats[entry.huntKey] || {};
+				const animalData = animalForKey(entry.huntKey)?.animal;
+				const count = Math.max(0, Math.floor(huntData.count || 0));
+				const shinyCount = Math.min(count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+				if (!animalData || count - shinyCount < entry.count) {
+					return {
+						success: false,
+						title: "Vườn thú đã thay đổi!",
+						message: "Số thú thường không còn như lúc xem trước nên chưa bán gì cả. Gõ lại `cs sell` để xem số mới nha!",
+						footer: "Chưa có thú nào bị bán trong lần bấm này.",
+					};
+				}
+				totalAnimals += entry.count;
+				totalValue += animalData.value * entry.count;
+				animalEntries.push({ huntKey: entry.huntKey, count: entry.count, shinyCount, value: animalData.value * entry.count });
+			}
+		} else {
 
 		for (const [huntKey, huntData] of Object.entries(huntStats)) {
 			if (!huntData || !huntData.count || huntData.count <= 0) continue;
@@ -189,6 +226,7 @@ async function performAtomicSaleAll(DataBase, userId) {
 			}
 		}
 
+		}
 		if (totalAnimals === 0) {
 			return {
 				success: false,

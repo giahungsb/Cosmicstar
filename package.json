@@ -1,6 +1,6 @@
 {
 	"name": "cosmicstar",
-	"version": "3.4.0",
+	"version": "3.4.1",
 	"description": "Cosmicstar - Discord bot san thu + nhac + quan ly server (dua tren Ziji Bot/Zibot, MIT)",
 	"main": "index.js",
 	"scripts": {

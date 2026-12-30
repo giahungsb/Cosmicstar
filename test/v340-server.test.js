@@ -141,6 +141,9 @@ function makeModel(store) {
 						const arr = Array.isArray(getPath(doc, field)) ? getPath(doc, field) : [];
 						if (!arr.includes(value)) arr.push(value);
 						setPath(doc, field, arr);
+					} else if (op === "$pull") {
+						const arr = Array.isArray(getPath(doc, field)) ? getPath(doc, field) : [];
+						setPath(doc, field, arr.filter((entry) => entry !== value));
 					}
 				}
 			}

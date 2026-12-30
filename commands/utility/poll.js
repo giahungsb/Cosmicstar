@@ -4,7 +4,8 @@
 // 2-5 lựa chọn, mỗi người 1 phiếu (đổi/rút được), người tạo hoặc admin
 // bấm 🔒 để đóng và chốt kết quả %.
 const { useHooks } = require("zihooks");
-const { validatePollInput, createPoll, savePoll } = require("../../utils/pollCore.js");
+const { validatePollInput, createPoll, getPoll, savePoll } = require("../../utils/pollCore.js");
+const { withLocks } = require("../../utils/keyedMutex.js");
 const { pollPayload } = require("../../utils/serverUi.js");
 
 module.exports.data = {
@@ -56,7 +57,13 @@ module.exports.execute = async ({ interaction }) => {
 
 	const sent = await interaction.reply(pollPayload(poll));
 	if (sent?.id && sent.id !== poll.messageId) {
-		await savePoll(DataBase, { ...poll, messageId: sent.id }).catch(() => {});
+		// Nút bấm được ngay khi tin hiện: phải đọc lại bản mới nhất
+		// trong cùng khóa với nút vote rồi chỉ gắn messageId, nếu ghi
+		// bản cũ sẽ xóa mất phiếu vừa bỏ chen vào giữa hai bước.
+		await withLocks([`poll:${poll.guildId}:${poll.pollId}`], async () => {
+			const fresh = await getPoll(DataBase, poll.guildId, poll.pollId);
+			if (fresh) await savePoll(DataBase, { ...fresh, messageId: sent.id });
+		}).catch(() => {});
 	}
 	return sent;
 };

@@ -509,7 +509,7 @@ test("shiny: shinyCount lệch lớn hơn count được kẹp khi đọc, khôn
 
 // ---- 5. Blackjack: 1 ván mở/user, timeout tính thua
 test("blackjack: không mở được ván thứ hai, timeout trừ như thua và mở khóa", async () => {
-	const db = makeDB([{ userID: "u1", coin: 1000 }]);
+	const db = makeDB([{ userID: "u1", coin: 1000, starterGranted: true }]);
 	setupHooks(db);
 	const collectors = [];
 	const makeBjInteraction = () => {
@@ -541,17 +541,18 @@ test("blackjack: không mở được ván thứ hai, timeout trừ như thua v�
 		assert.match(second.replies[0].content, /chưa xong/);
 
 		await collectors[0].handlers.end({}, "time");
+		assert.equal(db._users[0].coin, 900, "cọc 100 trừ trước, timeout mất cọc như thua");
 		assert.deepEqual(
-			ziRankCalls.map((c) => c.CoinADD),
-			[-100],
-			"timeout trừ 100 như thua",
+			ziRankCalls.map((c) => c.CoinADD).filter((value) => value < 0),
+			[],
+			"không trừ qua ZiRank clamp nữa",
 		);
 		assert.equal(blackjackCommand._openBlackjackUsers.has("u1"), false, "hết ván thì mở khóa");
 
 		await blackjackCommand.execute({ interaction: makeBjInteraction() });
 		assert.equal(collectors.length, 2, "mở được ván mới sau khi ván cũ kết thúc");
 		await collectors[1].handlers.end({}, "time");
-		assert.deepEqual(ziRankCalls.map((c) => c.CoinADD), [-100, -100]);
+		assert.equal(db._users[0].coin, 800, "ván hai timeout mất thêm cọc 100");
 	} finally {
 		Math.random = originalRandom;
 		blackjackCommand._openBlackjackUsers.clear();

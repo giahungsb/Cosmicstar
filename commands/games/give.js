@@ -1,6 +1,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
+const { animalForKey } = require("../../utils/seasonal.js");
 
 const GIVE_COOLDOWN = 30 * 1000; // 30 giây giữa các lần tặng
 const MAX_GIVE_PER_DAY = 10; // Tối đa 10 lần tặng mỗi ngày
@@ -65,8 +66,25 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const giverId = interaction.user.id;
 		const receiverUser = interaction.options.getUser("user");
-		const animalName = interaction.options.getString("animal").toLowerCase();
-		const amount = interaction.options.getInteger("amount") || 1;
+		const animalInput = interaction.options.getString("animal");
+		if (!receiverUser || !animalInput) {
+			return await interaction.reply({
+				content: "🎁 Dùng `cs giveanimal @bạn <tên thú> [số lượng 1-10]` nha — thiếu người nhận hoặc tên thú rồi!",
+				ephemeral: true,
+			});
+		}
+		const animalName = String(animalInput).toLowerCase();
+		// Prefix không có min/max của slash: amount âm/0/>10 phải chặn
+		// tại đây (0 trước đây bị `|| 1` nuốt thành 1). Chỉ thiếu
+		// option mới mặc định 1.
+		const rawAmount = interaction.options.getInteger("amount");
+		const amount = rawAmount === null || rawAmount === undefined ? 1 : rawAmount;
+		if (!Number.isInteger(amount) || amount < 1 || amount > 10) {
+			return await interaction.reply({
+				content: "🎁 Số lượng tặng phải là số nguyên từ **1 đến 10** con mỗi lần nha!",
+				ephemeral: true,
+			});
+		}
 		const currentTime = new Date();
 
 		// Kiểm tra xác thực
@@ -110,7 +128,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await showAnimalNotFoundError(interaction, animalName);
 		}
 
-		if (animalInfo.count < amount) {
+		if (animalInfo.count - (animalInfo.shinyCount || 0) < amount) {
 			return await showInsufficientAnimalsError(interaction, animalInfo, amount);
 		}
 
@@ -132,8 +150,9 @@ function findAnimalInCollection(huntStats, animalName) {
 		const parts = huntKey.split("_");
 		const rarity = parts[0];
 		const storedAnimalName = parts.slice(1).join("_");
-		if (!Array.isArray(animals[rarity])) continue;
-		const animalInfo = animals[rarity].find((a) => a.name === storedAnimalName);
+		// Tra thống nhất qua animalForKey để thú mùa lễ (seasonal_*)
+		// tặng được như thú thường, không chỉ animals.json.
+		const animalInfo = animalForKey(huntKey)?.animal;
 		if (!animalInfo) continue;
 		const displayName = (animalInfo.displayName || animalInfo.name).toLowerCase();
 		if (storedAnimalName.toLowerCase() === wanted || displayName === wanted) {
@@ -141,6 +160,7 @@ function findAnimalInCollection(huntStats, animalName) {
 				...animalInfo,
 				rarity: rarity,
 				count: data.count,
+				shinyCount: Math.min(data.count, Math.max(0, Math.floor(data.shinyCount || 0))),
 				storedName: storedAnimalName,
 			};
 		}
@@ -274,6 +294,7 @@ async function showGiveConfirmation(interaction, receiverUser, animalInfo, amoun
 		epic: "🟣",
 		legendary: "🟡",
 		mythical: "🌌",
+		seasonal: "🎉",
 	};
 
 	const embed = new EmbedBuilder()

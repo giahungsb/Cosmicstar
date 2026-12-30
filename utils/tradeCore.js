@@ -19,7 +19,18 @@
 //    thứ tự đảo, giữ nguyên tổng thú/Star của hệ thống.
 const crypto = require("node:crypto");
 const { findSpecies, speciesOwnership } = require("./speciesInfo.js");
-const { speciesFromKey, speciesKeyOf } = require("./companionCore.js");
+const { speciesFromKey: companionSpeciesFromKey, speciesKeyOf } = require("./companionCore.js");
+const { animalForKey } = require("./seasonal.js");
+
+// Tra loài thống nhất gồm thú mùa lễ: companionCore chỉ biết
+// animals.json nên khóa seasonal_* trước đây validate/trade không được
+// dù findSpecies (đặt bàn) tìm thấy.
+function speciesFromKey(speciesKey) {
+	const found = companionSpeciesFromKey(speciesKey);
+	if (found) return found;
+	const seasonal = animalForKey(speciesKey);
+	return seasonal ? { rarity: seasonal.rarity, animal: seasonal.animal, speciesKey: String(speciesKey) } : null;
+}
 const { ensureUser } = require("./shopCore.js");
 const { withLocks, userLockKey } = require("./keyedMutex.js");
 
@@ -262,67 +273,110 @@ async function transferSide(DataBase, giverId, receiverId, offer, giverDB) {
 		);
 		if (!credited) throw new Error("receiver update returned null");
 	} catch (error) {
-		// Hoàn bước trừ cho người gửi.
+		// Hoàn bước trừ cho người gửi và kiểm kết quả hoàn: hoàn lỗi
+		// thì báo refund_failed, không khẳng định đã hoàn.
 		const refundInc = Object.fromEntries(Object.entries(deductInc).map(([field, value]) => [field, -value]));
-		await DataBase.ZiUser.findOneAndUpdate({ userID: giverId }, { $inc: refundInc }, { new: true }).catch(() => null);
+		const refunded = await DataBase.ZiUser.findOneAndUpdate({ userID: giverId }, { $inc: refundInc }, { new: true }).catch(() => null);
+		if (!refunded) {
+			return { ok: false, reason: "refund_failed", giverId, error: error?.message || String(error), refunded: false };
+		}
 		return { ok: false, reason: "credit_failed", giverId, error: error?.message || String(error), refunded: true };
 	}
 	return { ok: true, giverId, receiverId, offer: { animals: { ...offer.animals }, coin: offer.coin } };
 }
 
 // Hoàn ngược một bước đã chuyển xong (dùng khi phía còn lại thất bại).
-// Cộng/trừ không điều kiện để giữ nguyên tổng của hệ thống kể cả khi
-// người nhận vừa tiêu mất phần Star vừa nhận (số dư có thể âm = nợ).
+// Lấy lại từ người nhận bằng update CÓ ĐIỀU KIỆN (coin/count/totalAnimals
+// còn đủ) để không làm âm số dư/số thú nếu người nhận vừa tiêu/bán phần
+// vừa nhận ở lệnh khác. Lấy lại không được thì KHÔNG cộng cho người gửi
+// (tránh nhân đôi) và báo refund_failed để giao diện nói thật.
 async function reverseTransfer(DataBase, transfer) {
 	const { giverId, receiverId, offer } = transfer;
 	const animalEntries = Object.entries(offer.animals).filter(([, qty]) => qty > 0);
 	const totalAnimals = animalEntries.reduce((sum, [, qty]) => sum + qty, 0);
+	const takeBackFilter = { userID: receiverId };
 	const takeBackInc = {};
 	const giveBackInc = {};
 	if (offer.coin) {
+		takeBackFilter.coin = { $gte: offer.coin };
 		takeBackInc.coin = -offer.coin;
 		giveBackInc.coin = offer.coin;
 	}
 	for (const [speciesKey, qty] of animalEntries) {
+		takeBackFilter[`huntStats.${speciesKey}.count`] = { $gte: qty };
 		takeBackInc[`huntStats.${speciesKey}.count`] = -qty;
 		giveBackInc[`huntStats.${speciesKey}.count`] = qty;
 	}
 	if (totalAnimals) {
+		takeBackFilter.totalAnimals = { $gte: totalAnimals };
 		takeBackInc.totalAnimals = -totalAnimals;
 		giveBackInc.totalAnimals = totalAnimals;
 	}
-	await DataBase.ZiUser.findOneAndUpdate({ userID: receiverId }, { $inc: takeBackInc }, { new: true });
-	await DataBase.ZiUser.findOneAndUpdate({ userID: giverId }, { $inc: giveBackInc }, { new: true });
+	let takenBack = null;
+	try {
+		takenBack = await DataBase.ZiUser.findOneAndUpdate(takeBackFilter, { $inc: takeBackInc }, { new: true });
+	} catch (error) {
+		return { ok: false, reason: "refund_failed", error: error?.message || String(error) };
+	}
+	if (!takenBack) return { ok: false, reason: "refund_failed" };
+	try {
+		const givenBack = await DataBase.ZiUser.findOneAndUpdate({ userID: giverId }, { $inc: giveBackInc }, { new: true });
+		if (!givenBack) throw new Error("give-back update returned null");
+	} catch (error) {
+		// Đã lấy lại mà cộng về lỗi: cố trả lại cho người nhận để tổng
+		// hệ thống không mất, nhưng vẫn báo refund_failed.
+		await DataBase.ZiUser.findOneAndUpdate({ userID: receiverId }, { $inc: giveBackInc }, { new: true }).catch(() => null);
+		return { ok: false, reason: "refund_failed", error: error?.message || String(error) };
+	}
+	return { ok: true };
+}
+
+async function rollbackTransfers(DataBase, done) {
+	let allOk = true;
+	for (const transfer of [...done].reverse()) {
+		const result = await reverseTransfer(DataBase, transfer).catch(() => ({ ok: false }));
+		if (!result.ok) allOk = false;
+	}
+	return allOk;
 }
 
 async function executeTrade(DataBase, session) {
 	return withLocks([userLockKey(session.aId), userLockKey(session.bId)], async () => {
-		const [aDB, bDB] = await Promise.all([ensureUser(DataBase, session.aId), ensureUser(DataBase, session.bId)]);
-		const offerA = session.offers[session.aId];
-		const offerB = session.offers[session.bId];
-
-		for (const [userId, userDB, offer] of [
-			[session.aId, aDB, offerA],
-			[session.bId, bDB, offerB],
-		]) {
-			const valid = validateOffer(userDB, offer);
-			if (!valid.ok) return { ok: false, ...valid, who: userId };
-		}
-
 		const done = [];
 		try {
+			const [aDB, bDB] = await Promise.all([ensureUser(DataBase, session.aId), ensureUser(DataBase, session.bId)]);
+			const offerA = session.offers[session.aId];
+			const offerB = session.offers[session.bId];
+
+			for (const [userId, userDB, offer] of [
+				[session.aId, aDB, offerA],
+				[session.bId, bDB, offerB],
+			]) {
+				const valid = validateOffer(userDB, offer);
+				if (!valid.ok) return { ok: false, ...valid, who: userId };
+			}
+
 			const first = await transferSide(DataBase, session.aId, session.bId, offerA, aDB);
 			if (!first.ok) return { ok: false, ...first, who: session.aId };
 			if (!first.skipped) done.push(first);
 
 			const second = await transferSide(DataBase, session.bId, session.aId, offerB, bDB);
 			if (!second.ok) {
-				for (const transfer of done.reverse()) await reverseTransfer(DataBase, transfer).catch(() => null);
+				const rolledBack = await rollbackTransfers(DataBase, done);
+				if (!rolledBack) {
+					return { ok: false, reason: "refund_failed", who: session.bId, rolledBack: false, refundFailed: true };
+				}
 				return { ok: false, ...second, who: session.bId, rolledBack: true };
 			}
 			if (!second.skipped) done.push(second);
 		} catch (error) {
-			for (const transfer of done.reverse()) await reverseTransfer(DataBase, transfer).catch(() => null);
+			// ensure/validate/transfer throw ở bất kỳ đâu cũng không để
+			// phiên kẹt "executing": hoàn các bước đã xong (kiểm kết quả)
+			// rồi trả db_error/refund_failed cho confirmTrade mở lại phiên.
+			const rolledBack = done.length ? await rollbackTransfers(DataBase, done) : true;
+			if (!rolledBack) {
+				return { ok: false, reason: "refund_failed", error: error?.message || String(error), rolledBack: false, refundFailed: true };
+			}
 			return { ok: false, reason: "db_error", error: error?.message || String(error), rolledBack: done.length > 0 };
 		}
 		return { ok: true, transfers: done };
@@ -349,7 +403,14 @@ async function confirmTrade(DataBase, sessionId, userId, now = Date.now()) {
 	// Chuyển trạng thái TRƯỚC khi await: bấm xác nhận đôi trong lúc chốt
 	// sẽ thấy "executing" và bị chặn, không chạy chốt lần hai.
 	session.status = "executing";
-	const result = await executeTrade(DataBase, session);
+	let result;
+	try {
+		result = await executeTrade(DataBase, session);
+	} catch (error) {
+		// Lớp cuối: executeTrade throw ngoài dự kiến cũng mở lại/kết thúc
+		// phiên thay vì kẹt "executing" vĩnh viễn.
+		result = { ok: false, reason: "db_error", error: error?.message || String(error), rolledBack: false };
+	}
 	if (result.ok) {
 		endSession(session, "done");
 		return { ok: true, executed: true, session, transfers: result.transfers };

@@ -1,5 +1,6 @@
 const { useHooks } = require("zihooks");
 const { ensureUser } = require("../../utils/shopCore.js");
+const { ensureStarterGrant } = require("../../utils/starterGrant.js");
 const { chooseCompanion, renameCompanion, releaseCompanion, feedCompanion, playCompanion } = require("../../utils/companionCore.js");
 const { findSpecies } = require("../../utils/speciesInfo.js");
 const { companionEmbed, companionRows, companionResultEmbed, companionChangeConfirm } = require("../../utils/dot3Ui.js");
@@ -76,6 +77,8 @@ module.exports.execute = async ({ interaction }) => {
 		const loai = interaction.options?.getString("loai")?.trim();
 		const ten = interaction.options?.getString("ten")?.trim();
 		if (!loai) return showCard(interaction, DataBase, userId, userName);
+		// Lần đầu chưa có hồ sơ: tạo hồ sơ + quà khởi đầu trước, tránh no_user.
+		await ensureStarterGrant(DataBase, userId);
 		const result = await chooseCompanion(DataBase, userId, loai, ten);
 		if (!result.ok && result.reason === "needs_confirm_reset") {
 			return interaction.reply(companionChangeConfirm(interaction, result, userId));

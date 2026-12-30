@@ -77,12 +77,24 @@ async function claimAnnouncementGift(DataBase, userId, announcementId) {
 	if (ann.giftCoin > 0) inc.coin = ann.giftCoin;
 	if (ann.giftLootbox > 0) inc.lootboxes = ann.giftLootbox;
 
-	const updated = await DataBase.ZiUser.findOneAndUpdate(
-		{ userID: userId, claimedEvents: { $ne: String(ann.id) } },
-		{ $inc: inc, $addToSet: { claimedEvents: String(ann.id) } },
-		{ new: true },
-	);
-	if (!updated) return { ok: false, reason: "already_claimed", announcement: ann };
+	let updated = null;
+	try {
+		updated = await DataBase.ZiUser.findOneAndUpdate(
+			{ userID: userId, claimedEvents: { $ne: String(ann.id) } },
+			{ $inc: inc, $addToSet: { claimedEvents: String(ann.id) } },
+			{ new: true },
+		);
+	} catch (error) {
+		console.error("Announcement gift grant error:", error);
+	}
+	if (!updated) {
+		// Chỉ báo already_claimed khi đọc lại thấy cờ; chưa có cờ là
+		// lỗi ghi tạm thời, để người chơi bấm nhận lại được.
+		const fresh = await DataBase.ZiUser.findOne({ userID: userId }).catch(() => null);
+		const hasFlag =
+			Array.isArray(fresh?.claimedEvents) && fresh.claimedEvents.map(String).includes(String(ann.id));
+		return { ok: false, reason: hasFlag ? "already_claimed" : "grant_pending", announcement: ann };
+	}
 	return { ok: true, announcement: ann, user: updated };
 }
 

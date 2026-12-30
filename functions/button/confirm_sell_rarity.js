@@ -2,6 +2,7 @@ const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const animals = require("../../data/animals.json");
 const { animalForKey } = require("../../utils/seasonal.js"); // đợt 4: gồm thú mùa lễ
+const { consumeSellSnapshot } = require("../../utils/shopCore.js");
 
 const sellEmoji = "💰"; // Sell emoji
 const zigoldEmoji = "✨"; // Star emoji
@@ -37,10 +38,26 @@ module.exports.execute = async ({ interaction, lang }) => {
 			return await handleInitializationError(interaction, !DataBase);
 		}
 
-		// Extract rarity from embed title
-		const embedTitle = interaction.message.embeds[0]?.title || "";
-		const rarityMatch = embedTitle.match(/(common|uncommon|rare|epic|legendary)/i);
-		const rarity = rarityMatch ? rarityMatch[1].toLowerCase() : null;
+		// Nút mới: confirm_sell_rarity:<ownerId>:<rarity>:<token snapshot>.
+		// Nút cũ không có owner/token thì đọc rarity từ tiêu đề embed
+		// (gồm mythical/seasonal — trước đây hai bậc này bấm là lỗi).
+		const parts = String(interaction.customId || "").split(":");
+		let snapshot = null;
+		let rarity = null;
+		if (parts[1]) {
+			if (parts[1] !== interaction.user.id) {
+				return await interaction.reply({ content: "💰 Đây là nút bán thú của người khác nè — gõ `cs sell` để mở menu của mình nha!", ephemeral: true });
+			}
+			rarity = ["common", "uncommon", "rare", "epic", "legendary", "mythical", "seasonal"].includes(parts[2]) ? parts[2] : null;
+			snapshot = consumeSellSnapshot(parts[3], interaction.user.id);
+			if (!rarity || !snapshot || snapshot.mismatch || snapshot.kind !== "rarity" || snapshot.rarity !== rarity) {
+				return await interaction.update({ content: "💰 Nút bán này đã hết hạn hoặc đã dùng rồi — gõ lại `cs sell` nha!", embeds: [], components: [] });
+			}
+		} else {
+			const embedTitle = interaction.message.embeds[0]?.title || "";
+			const rarityMatch = embedTitle.match(/(common|uncommon|rare|epic|legendary|mythical|seasonal)/i);
+			rarity = rarityMatch ? rarityMatch[1].toLowerCase() : null;
+		}
 
 		if (!rarity) {
 			const errorEmbed = new EmbedBuilder()
@@ -72,7 +89,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		const userId = interaction.user.id;
 
 		// Perform atomic sale operation
-		const saleResult = await performAtomicSaleRarity(DataBase, userId, rarity);
+		const saleResult = await performAtomicSaleRarity(DataBase, userId, rarity, snapshot);
 
 		if (!saleResult.success) {
 			const errorEmbed = new EmbedBuilder()
@@ -111,6 +128,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 			rare: "⚡",
 			uncommon: "🌟",
 			common: "⚪",
+			mythical: "🌌",
+			seasonal: "🎉",
 		};
 
 		const rarityColors = {
@@ -119,6 +138,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 			rare: "#2196F3",
 			uncommon: "#4CAF50",
 			common: "#9E9E9E",
+			mythical: "#6C3483",
+			seasonal: "#E67E22",
 		};
 
 		// Create success embed
@@ -193,7 +214,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 };
 
 // Atomic sale operation for specific rarity
-async function performAtomicSaleRarity(DataBase, userId, rarity) {
+async function performAtomicSaleRarity(DataBase, userId, rarity, snapshot = null) {
 	try {
 		// Generate unique transaction ID for this operation
 		const transactionId = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -210,12 +231,33 @@ async function performAtomicSaleRarity(DataBase, userId, rarity) {
 			};
 		}
 
-		// Calculate what should be sold for this rarity
 		const huntStats = userDB.huntStats || {};
 		let totalAnimals = 0;
 		let totalValue = 0;
 		const animalEntries = [];
 		const animalsSold = [];
+
+		if (snapshot) {
+			for (const entry of snapshot.entries) {
+				const huntData = huntStats[entry.huntKey] || {};
+				const animalData = animalForKey(entry.huntKey)?.animal;
+				const count = Math.max(0, Math.floor(huntData.count || 0));
+				const shinyCount = Math.min(count, Math.max(0, Math.floor(huntData.shinyCount || 0)));
+				if (!animalData || count - shinyCount < entry.count) {
+					return {
+						success: false,
+						title: "Vườn thú đã thay đổi!",
+						message: "Số thú thường không còn như lúc xem trước nên chưa bán gì cả. Gõ lại `cs sell` để xem số mới nha!",
+						footer: "Chưa có thú nào bị bán trong lần bấm này.",
+					};
+				}
+				const value = animalData.value * entry.count;
+				totalAnimals += entry.count;
+				totalValue += value;
+				animalEntries.push({ huntKey: entry.huntKey, count: entry.count, shinyCount, value });
+				animalsSold.push({ name: animalData.name, emoji: animalData.emoji, count: entry.count, value });
+			}
+		} else {
 
 		for (const [huntKey, huntData] of Object.entries(huntStats)) {
 			if (!huntData || !huntData.count || huntData.count <= 0) continue;
@@ -251,6 +293,7 @@ async function performAtomicSaleRarity(DataBase, userId, rarity) {
 			}
 		}
 
+		}
 		if (totalAnimals === 0) {
 			return {
 				success: false,

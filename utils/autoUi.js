@@ -1,4 +1,4 @@
-// Cosmicstar v3.4.16: giao diện gọn lệnh cs autohunt / cs autobattle.
+// Cosmicstar v3.4.17: giao diện gọn lệnh cs autohunt / cs autobattle.
 // Prefix-only (data.slash=false) để slash global giữ nguyên 99/100 theo
 // chốt chặn phát hành; tắt phiên bằng lệnh hoặc nút bấm.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
@@ -8,6 +8,7 @@ const {
 	stopSession,
 	getSession,
 	statusText,
+	progressPercent,
 	AUTOHUNT_INTERVAL_MS,
 	AUTOBATTLE_INTERVAL_MS,
 } = require("./autoCore.js");
@@ -59,6 +60,25 @@ async function onAutoRound(session, outcome) {
 	}
 }
 
+function progressBar(percent) {
+	const filled = Math.round(percent / 10);
+	return `${"█".repeat(filled)}${"░".repeat(10 - filled)} ${percent}%`;
+}
+
+function statusEmbed(kind, session) {
+	const label = LABELS[kind];
+	const percent = progressPercent(session);
+	const unit = kind === "autohunt" ? "thú" : "trận";
+	return new EmbedBuilder()
+		.setTitle(`${label.icon} ${label.title} đang chạy`)
+		.setColor("#7C5CFF")
+		.setDescription(
+			`${progressBar(percent)}\n` +
+			`**${session.stats.rounds}/${session.maxRounds} ${unit}** · ` +
+			(kind === "autohunt" ? "30 giây/lượt · 3 thú/lượt · 120 Star/lượt" : "1 phút/trận · 150 Star/trận"),
+		);
+}
+
 function makeAutoCommand(kind) {
 	const label = LABELS[kind];
 	return {
@@ -103,7 +123,7 @@ function makeAutoCommand(kind) {
 				if (!stopped.ok) {
 					return interaction.reply({ content: `${label.icon} Bạn chưa bật phiên tự động nào. Bật bằng \`cs ${kind}\` nha!`, ephemeral: true });
 				}
-				return interaction.reply({ content: stopped.summary });
+				return interaction.reply({ content: `${label.icon} Đã tắt ${label.title}.`, ephemeral: true });
 			}
 			if (action === "trangthai") {
 				const session = getSession(userId);
@@ -132,20 +152,20 @@ function makeAutoCommand(kind) {
 					:	"Hệ thống chưa sẵn sàng, thử lại sau vài giây nha!";
 				return interaction.reply({ content: message, ephemeral: true });
 			}
-			const embed = new EmbedBuilder()
-				.setTitle(`${label.icon} ${label.title} đã bật`)
-				.setColor("#7C5CFF")
-				.setDescription(
-					kind === "autohunt" ?
-						`30 giây/lượt · **3 thú/lượt** · **120 Star/lượt** · kế hoạch **${started.plannedRounds} thú**\n` +
-						"Xem tiến trình: `cs autohunt trangthai` · Tắt: nút dưới hoặc `cs autohunt tat`"
-					:	`1 phút/trận · **150 Star/trận** · kế hoạch **${started.plannedRounds} trận**\n` +
-						"Xem tiến trình: `cs autobattle trangthai` · Tắt: nút dưới hoặc `cs autobattle tat`",
-				);
 			const row = new ActionRowBuilder().addComponents(
 				new ButtonBuilder().setCustomId(`B_autoStop:${userId}`).setLabel(`Tắt ${label.title}`).setStyle(ButtonStyle.Danger).setEmoji("⏹️"),
 			);
-			return interaction.reply({ embeds: [embed], components: [row] });
+			const sent = await interaction.reply({ embeds: [statusEmbed(kind, started.session)], components: [row] });
+			const statusMessage = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => null);
+			if (statusMessage?.edit) {
+				started.session.statusMessage = statusMessage;
+				started.session.statusTimer = setInterval(() => {
+					if (!getSession(userId)) return clearInterval(started.session.statusTimer);
+					statusMessage.edit({ embeds: [statusEmbed(kind, started.session)], components: [row] }).catch(() => null);
+				}, 5000);
+				started.session.statusTimer.unref?.();
+			}
+			return sent;
 		},
 	};
 }

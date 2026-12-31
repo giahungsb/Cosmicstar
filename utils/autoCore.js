@@ -1,4 +1,4 @@
-// Cosmicstar v3.4.16: autohunt 30 giây/lượt, mỗi lượt bằng 3 hunt tay, phí 120 Star/lượt.
+// Cosmicstar v3.4.17: autohunt 30 giây/lượt, mỗi lượt bằng 3 hunt tay, phí 120 Star/lượt.
 //
 // Cân bằng/chống farm:
 // - Autohunt: 1 lượt / 30 giây, mỗi lượt chạy 3 hunt tay liên tiếp, phí
@@ -206,15 +206,22 @@ function summaryText(session, reason) {
 	);
 }
 
+function progressPercent(session, now = Date.now()) {
+	const maxRounds = session.maxRounds || maxRoundsFor(session.kind);
+	const ticks = Math.ceil(maxRounds / (session.kind === "autohunt" ? AUTOHUNT_HUNTS_PER_TICK : 1));
+	const plannedMs = Math.max(1, Math.min(session.endsAt - session.startedAt, ticks * intervalFor(session.kind)));
+	const byTime = ((now - session.startedAt) / plannedMs) * 100;
+	const byRounds = (session.stats.rounds / Math.max(1, maxRounds)) * 100;
+	return Math.max(0, Math.min(100, Math.floor(Math.max(byTime, byRounds))));
+}
+
 function statusText(session, now = Date.now()) {
 	const remainMs = Math.max(0, session.endsAt - now);
 	const remainMin = Math.ceil(remainMs / 60000);
 	const label = session.kind === "autobattle" ? "⚔️ Autobattle" : "🏹 Autohunt";
-	const totalMs = Math.max(1, session.endsAt - session.startedAt);
-	const percent = Math.min(100, Math.floor(((now - session.startedAt) / totalMs) * 100));
-	const best = session.stats.best ? ` · hiếm nhất: ${session.stats.best.emoji} ${session.stats.best.name}` : "";
+	const percent = progressPercent(session, now);
 	const unit = session.kind === "autobattle" ? "trận" : "thú";
-	return `${label} đang chạy · **${session.stats.rounds} ${unit}** · ${percent}% · còn ~${remainMin} phút${best}`;
+	return `${label} đang chạy · **${session.stats.rounds} ${unit}** · ${percent}% · còn ~${remainMin} phút`;
 }
 
 async function persist(DataBase, session) {
@@ -234,10 +241,15 @@ async function finishSession(DataBase, session, reason, notify = true) {
 	if (session._finishPromise) return session._finishPromise;
 	session._finishPromise = (async () => {
 		if (session.timer) clearTimeout(session.timer);
+		if (session.statusTimer) clearInterval(session.statusTimer);
 		if (sessions.get(session.userId) === session) sessions.delete(session.userId);
 		await deleteJson(DataBase, "autosession", session.userId).catch(() => null);
 		const summary = summaryText(session, reason);
-		if (notify && session.notify) await session.notify(summary).catch(() => null);
+		let shown = false;
+		if (session.statusMessage?.edit) {
+			shown = await session.statusMessage.edit({ content: summary, embeds: [], components: [] }).then(() => true).catch(() => false);
+		}
+		if (notify && !shown && session.notify) await session.notify(summary).catch(() => null);
 		return { session, reason, summary };
 	})();
 	return session._finishPromise;
@@ -435,6 +447,7 @@ module.exports = {
 	restoreAutoSessions,
 	summaryText,
 	statusText,
+	progressPercent,
 	// Chỉ cho test: dọn phiên trong bộ nhớ giữa các ca.
 	_clearSessionsForTest() {
 		for (const session of sessions.values()) if (session.timer) clearTimeout(session.timer);

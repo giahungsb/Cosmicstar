@@ -22,8 +22,5 @@ module.exports.execute = async ({ interaction }) => {
 	if (!stopped.ok) {
 		return interaction.reply({ content: "Phiên tự động đã dừng từ trước rồi nha!", ephemeral: true });
 	}
-	await interaction.update({ components: [] }).catch(() => null);
-	return interaction.followUp({ content: stopped.summary }).catch(() =>
-		interaction.reply({ content: stopped.summary, ephemeral: true }),
-	);
+	return interaction.reply({ content: "⏹️ Đã tắt phiên tự động.", ephemeral: true });
 };

@@ -14,7 +14,7 @@ const {
 const { fmt } = require("./gameEmbed.js");
 
 const LABELS = {
-	autohunt: { icon: "🏹", title: "Autohunt", intervalText: "2 phút 30 giây/lượt", costText: "200 Star/lượt (cấp cao rẻ hơn chút)" },
+	autohunt: { icon: "🏹", title: "Autohunt", intervalText: "30 giây/lượt, mỗi lượt bằng 3 hunt tay", costText: "120 Star/hunt, 360 Star/lượt" },
 	autobattle: { icon: "⚔️", title: "Autobattle", intervalText: "1 phút/trận", costText: "150 Star/trận" },
 };
 
@@ -136,7 +136,7 @@ function makeAutoCommand(kind) {
 				.setTitle(`${label.icon} ${label.title} đã bật!`)
 				.setColor("#7C5CFF")
 				.setDescription(
-					`Bot sẽ tự ${kind === "autohunt" ? "săn" : "đánh"} **${label.intervalText}**, phí **${label.costText}**, kế hoạch **${started.plannedRounds} lượt** rồi tự dừng báo tóm tắt.\n` +
+					`Bot sẽ tự ${kind === "autohunt" ? "săn" : "đánh"} **${label.intervalText}**, phí **${label.costText}**, kế hoạch **${started.plannedRounds} ${kind === "autohunt" ? "hunt" : "trận"}** rồi tự dừng báo tóm tắt.\n` +
 						`Chọn trước ngân sách/thời lượng kiểu \`cs ${kind} 1000\` hoặc \`cs ${kind} 1h\`; xem tiến trình bằng \`cs ${kind} trangthai\`.\n` +
 						`Hết Star là tự dừng. Tắt bất cứ lúc nào bằng nút dưới hoặc \`cs ${kind} tat\`.\n` +
 						(kind === "autohunt" ?

@@ -6,7 +6,7 @@ const GAME_HELP_LINES = [
 	"",
 	"## 🏹 Săn thú & vườn thú",
 	"`cs hunt` — đi săn thú (200 Star/lần, không cooldown, cấp cao rẻ hơn chút)",
-	"`cs autohunt` — tự săn 2 phút 30 giây/lượt, tối đa 2 giờ/phiên, phí như hunt tay; chọn trước ngân sách/thời lượng `cs autohunt 1000` hoặc `cs autohunt 1h`, `tat` để tắt, `trangthai` xem tiến trình",
+	"`cs autohunt` — tự săn 30 giây/lượt, mỗi lượt bằng 3 hunt tay, 120 Star/hunt, tối đa 2 giờ/phiên; chọn trước ngân sách/thời lượng `cs autohunt 1000` hoặc `cs autohunt 1h`, `tat` để tắt, `trangthai` xem tiến trình",
 	"`cs zoo` — xem vườn thú, lọc theo bậc hiếm",
 	"`cs sell` — bán thú lấy Star",
 	"`cs thongtin <loài>` (alias `loai`) — thẻ thông tin loài, gõ không dấu cũng được",

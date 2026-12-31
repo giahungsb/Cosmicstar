@@ -159,7 +159,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				const newBalance = Number(updateResult.coin || 0);
 				const resultText = win
 					? `${resultEmoji} Đồng xu dừng ở mặt **${displayResult.toLowerCase()}**, và bạn đã thắng **${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`
-					: `${resultEmoji} Đồng xu dừng ở mặt **${displayResult.toLowerCase()}**, và bạn đã thua **${bet.toLocaleString()} Star**.`;
+					: `${resultEmoji} Đồng xu dừng ở mặt **${displayResult.toLowerCase()}**, và bạn đã mất hết **${bet.toLocaleString()} Star**.`;
 				const embedColor = win ? "#00FF00" : "#FF0000";
 
 				if (win) {

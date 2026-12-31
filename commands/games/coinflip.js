@@ -6,9 +6,9 @@ const maxBet = 250000;
 const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
 const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
 const starCoinEmoji = "✨"; // Star emoji
-const spin = "🔄"; // Spinning emoji for animation
-const heads = "🟦"; // Blue square for heads
-const tails = "🟥"; // Red square for tails
+const spinFrames = ["🪙", "✨🪙", "🌙", "⭐", "🪙✨", "🌕", "🪙"];
+const heads = "🌕"; // Mặt ngửa
+const tails = "🌙"; // Mặt sấp
 
 module.exports.data = {
 	name: "coinflip",
@@ -119,10 +119,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
-		const message = await interaction.reply({ embeds: [spinningEmbed], fetchReply: true });
+		const sent = await interaction.reply({ embeds: [spinningEmbed], fetchReply: true });
+		const message = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => null);
+		if (!message?.edit) return sent;
 
-		// Simulate coin flip delay for suspense
-		setTimeout(async () => {
+		(async () => {
 			let committed = false;
 			try {
 				const result = Math.random() < 0.5 ? "heads" : "tails";
@@ -177,6 +178,22 @@ module.exports.execute = async ({ interaction, lang }) => {
 					)
 					.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
+				for (let i = 1; i < spinFrames.length; i += 1) {
+					await new Promise((resolve) => setTimeout(resolve, 260 + i * 55));
+					await message.edit({
+						embeds: [
+							new EmbedBuilder()
+								.setTitle(`${starCoinEmoji} Star Coinflip`)
+								.setColor("#FFD700")
+								.setDescription(
+									`**${userName}** cược **${bet.toLocaleString()} Star** · chọn **${displayChoice}**\n\n` +
+									`${spinFrames[i]} Đồng xu đang xoay${".".repeat((i % 3) + 1)}`,
+								)
+								.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true })),
+						],
+					}).catch(() => null);
+				}
+				await new Promise((resolve) => setTimeout(resolve, 420));
 				await message.edit({ embeds: [finalEmbed] });
 			} catch (error) {
 				console.error("Coinflip error:", error);
@@ -188,7 +205,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 					.setDescription("Có lỗi xảy ra khi thực hiện lệnh. Vui lòng thử lại!");
 				await message.edit({ embeds: [errorEmbed] }).catch(() => {});
 			}
-		}, 2500); // 2.5 second delay for suspense
+		})();
 	} catch (error) {
 		console.error("Coinflip error:", error);
 		const errorEmbed = new EmbedBuilder()

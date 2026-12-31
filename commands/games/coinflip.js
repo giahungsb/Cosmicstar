@@ -1,4 +1,5 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, PermissionFlagsBits } = require("discord.js");
+const path = require("path");
 const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
@@ -119,9 +120,18 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const displayChoice = choice === "heads" ? (words.head ?? "Ngửa") : (words.tail ?? "Sấp");
 
-		const coinEmoji = interaction.guild?.emojis?.cache?.find(
+		let coinEmoji = interaction.guild?.emojis?.cache?.find(
 			(emoji) => emoji.name === "cosmiccoin" && emoji.animated,
 		);
+		if (!coinEmoji && interaction.guild?.members?.me?.permissions?.has(PermissionFlagsBits.ManageGuildExpressions)) {
+			coinEmoji = await interaction.guild.emojis
+				.create({
+					attachment: path.join(__dirname, "..", "..", "emoji", "cosmiccoin.gif"),
+					name: "cosmiccoin",
+					reason: "Emoji dong xu Cosmicstar cho coinflip",
+				})
+				.catch(() => null);
+		}
 		const coinMarkup = coinEmoji ? `<a:cosmiccoin:${coinEmoji.id}>` : null;
 		const spinLine = (frame) =>
 			`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}** ${coinMarkup || frame}`;

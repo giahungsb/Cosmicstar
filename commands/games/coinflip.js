@@ -115,7 +115,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setTitle(`${starCoinEmoji} Star Coinflip`)
 			.setColor("#FFD700")
 			.setDescription(
-				`**${userName}** đã cược **${starCoinEmoji} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n${spin} Đồng xu đang quay...`,
+				`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n${spinFrames[0]} Đồng xu đang xoay...`,
 			)
 			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
@@ -158,8 +158,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 				committed = true;
 				const newBalance = Number(updateResult.coin || 0);
 				const resultText = win
-					? `${resultEmoji} **${displayResult}** - Bạn thắng **${starCoinEmoji} ${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`
-					: `${resultEmoji} **${displayResult}** - Bạn thua **${starCoinEmoji} ${bet.toLocaleString()} Star**... 😢`;
+					? `${resultEmoji} Đồng xu dừng ở mặt **${displayResult.toLowerCase()}**, và bạn đã thắng **${(payout - bet).toLocaleString()} Star** (nhận về ${payout.toLocaleString()} Star)!`
+					: `${resultEmoji} Đồng xu dừng ở mặt **${displayResult.toLowerCase()}**, và bạn đã thua **${bet.toLocaleString()} Star**.`;
 				const embedColor = win ? "#00FF00" : "#FF0000";
 
 				if (win) {
@@ -172,8 +172,8 @@ module.exports.execute = async ({ interaction, lang }) => {
 					.setTitle(`${starCoinEmoji} Star Coinflip - Kết quả`)
 					.setColor(embedColor)
 					.setDescription(
-						`**${userName}** đã cược **${starCoinEmoji} ${bet.toLocaleString()} Star** và chọn **${displayChoice}**\n\n` +
-							`🎯 ${words.result ?? "Kết quả"}: ${resultText}\n\n` +
+						`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n` +
+							`${resultText}\n\n` +
 							`💰 Số dư mới: **${newBalance.toLocaleString()} Star**`,
 					)
 					.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
@@ -186,7 +186,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 								.setTitle(`${starCoinEmoji} Star Coinflip`)
 								.setColor("#FFD700")
 								.setDescription(
-									`**${userName}** cược **${bet.toLocaleString()} Star** · chọn **${displayChoice}**\n\n` +
+									`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n` +
 									`${spinFrames[i]} Đồng xu đang xoay${".".repeat((i % 3) + 1)}`,
 								)
 								.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true })),

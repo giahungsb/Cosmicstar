@@ -37,5 +37,26 @@ module.exports = {
 
 		logger?.info?.(`Ready! Logged in as ${client.user.tag}`);
 		client.errorLog(`Ready! Logged in as ${client.user.tag}`);
+
+		// Cosmicstar v3.4.13: khôi phục phiên autohunt/autobattle còn hạn
+		// sau restart (lưu ZiData); phiên hết hạn tự xóa an toàn.
+		try {
+			const DataBase = useHooks.get("db");
+			if (DataBase?.ZiData) {
+				const { restoreAutoSessions } = require("../../utils/autoCore.js");
+				const { onAutoRound } = require("../../utils/autoUi.js");
+				const restored = await restoreAutoSessions(
+					DataBase,
+					async (channelId, userId) => {
+						const channel = channelId ? await client.channels.fetch(channelId).catch(() => null) : null;
+						return channel?.send ? (text) => channel.send({ content: `<@${userId}> ${text}` }) : null;
+					},
+					{ onRound: onAutoRound },
+				);
+				if (restored) logger?.info?.(`[auto] Khôi phục ${restored} phiên autohunt/autobattle.`);
+			}
+		} catch (error) {
+			logger?.error?.(`[auto] Khôi phục phiên tự động lỗi: ${error?.message || error}`);
+		}
 	},
 };

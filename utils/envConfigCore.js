@@ -31,6 +31,7 @@ const ENV_KEYS = [
 	"JWT_SECRET",
 	"HOYO_COOKIE_SECRET",
 	"NODE_ENV",
+	"FFMPEG_PATH",
 ];
 const ENV_KEY_SET = new Set(ENV_KEYS);
 const SECRET_KEYS = new Set([
@@ -60,6 +61,7 @@ const RESTART_KEYS = new Set([
 	"DASHBOARD_URL",
 	"API_URL",
 	"NODE_ENV",
+	"FFMPEG_PATH",
 ]);
 
 let writeQueue = Promise.resolve();
@@ -182,6 +184,9 @@ function validateEnvValue(key, rawValue) {
 	}
 	if (key === "NODE_ENV" && value && !["development", "production", "test"].includes(value)) {
 		throw new Error("NODE_ENV chỉ nhận development, production hoặc test.");
+	}
+	if (key === "FFMPEG_PATH" && value && !/^[A-Za-z0-9._~\/:\\-]+$/.test(value)) {
+		throw new Error("FFMPEG_PATH phải để trống hoặc là đường dẫn tới file ffmpeg.");
 	}
 	return key === "AUTO_UPDATE" ? value.toLowerCase() : value;
 }

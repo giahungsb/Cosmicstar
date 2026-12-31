@@ -54,6 +54,8 @@ const GAME_COMMANDS = new Set([
 	"dovui",
 	"dilam",
 	"muarole",
+	"autohunt",
+	"autobattle",
 ]);
 
 // Nút/menu game tính như một lệnh game (bấm săn tiếp là đường farm chính).

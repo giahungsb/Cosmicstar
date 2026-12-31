@@ -174,7 +174,7 @@ Không chạy hai bản bot cùng dùng một cơ sở dữ liệu.
 
 - Không chia sẻ `.env`, `config.js` chứa thông tin riêng, token hoặc khóa API.
 - Không mở cổng dashboard `2003` ra Internet nếu chưa có bảo vệ phù hợp.
-- `AUTO_UPDATE="true"` cho phép bot kiểm tra bản mới trên GitHub và tự cập nhật; đặt `AUTO_UPDATE="false"` nếu muốn cập nhật thủ công. Chủ bot/admin gõ `/capnhat` để kiểm tra ngay, `/capnhat action:capnhat` để cập nhật ngay.
+- `AUTO_UPDATE="true"` cho phép bot kiểm tra bản mới trên GitHub và tự cập nhật; đặt `AUTO_UPDATE="false"` nếu muốn cập nhật thủ công. Chủ bot/admin gõ `/capnhat` để kiểm tra ngay, `/capnhat action:capnhat` để cập nhật ngay. Chủ bot gõ `/env` để xem trạng thái đã che secret, `/env action:dat key:AUTO_UPDATE value:true` để cập nhật biến `.env` ngay trong Discord mà không cần mở file trên server; thêm `khoi_dong_lai:true` khi muốn bot tự khởi động lại sau khi lưu.
 - Sao lưu cơ sở dữ liệu trước khi nâng cấp.
 - Khi báo lỗi, gửi log đã che token và các khóa bí mật.
 

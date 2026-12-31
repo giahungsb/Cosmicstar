@@ -49,6 +49,7 @@ const GAME_HELP_LINES = [
 	"`cs gopy` — gửi góp ý, mọi người vote, admin duyệt",
 	"`cs starboard` — admin đặt kênh ghim tin nhắn được thả nhiều ⭐",
 	"`/capnhat` hoặc `cs capnhat` — chủ bot/admin kiểm tra bản mới; thêm `action:capnhat` để cập nhật ngay",
+	"`/env` — chỉ chủ bot xem/đặt/xóa biến .env ngay trong Discord, secret luôn được che",
 	"`/tienich encrypt|decrypt|mc-server|font|variable|statistics` — tiện ích phụ gộp một slash; prefix cũ `cs encrypt`... vẫn dùng được",
 	"",
 	"## 💞 Xã hội",

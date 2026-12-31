@@ -91,7 +91,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				)
 				.addFields({
 					name: "💡 Gợi ý",
-					value: "Sử dụng `/star` để kiểm tra số dư hoặc `/daily` để nhận Star miễn phí!",
+					value: "Sử dụng `/star xem` để kiểm tra số dư hoặc `/daily` để nhận Star miễn phí!",
 				});
 			return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 		}

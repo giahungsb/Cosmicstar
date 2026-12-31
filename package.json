@@ -1,6 +1,6 @@
 {
 	"name": "cosmicstar",
-	"version": "3.4.15",
+	"version": "3.4.16",
 	"description": "Cosmicstar - Discord bot săn thú, nhạc và quản lý server",
 	"main": "index.js",
 	"scripts": {

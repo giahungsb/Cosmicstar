@@ -1,4 +1,4 @@
-// Cosmicstar v3.4.13: giao diện lệnh cs autohunt / cs autobattle.
+// Cosmicstar v3.4.16: giao diện gọn lệnh cs autohunt / cs autobattle.
 // Prefix-only (data.slash=false) để slash global giữ nguyên 99/100 theo
 // chốt chặn phát hành; tắt phiên bằng lệnh hoặc nút bấm.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
@@ -133,18 +133,15 @@ function makeAutoCommand(kind) {
 				return interaction.reply({ content: message, ephemeral: true });
 			}
 			const embed = new EmbedBuilder()
-				.setTitle(`${label.icon} ${label.title} đã bật!`)
+				.setTitle(`${label.icon} ${label.title} đã bật`)
 				.setColor("#7C5CFF")
 				.setDescription(
-					`Bot sẽ tự ${kind === "autohunt" ? "săn" : "đánh"} **${label.intervalText}**, phí **${label.costText}**, kế hoạch **${started.plannedRounds} ${kind === "autohunt" ? "hunt" : "trận"}** rồi tự dừng báo tóm tắt.\n` +
-						`Chọn trước ngân sách/thời lượng kiểu \`cs ${kind} 1000\` hoặc \`cs ${kind} 1h\`; xem tiến trình bằng \`cs ${kind} trangthai\`.\n` +
-						`Hết Star là tự dừng. Tắt bất cứ lúc nào bằng nút dưới hoặc \`cs ${kind} tat\`.\n` +
-						(kind === "autohunt" ?
-							"Shiny tính tỉ lệ gốc, chuỗi liên hoàn không tăng khi treo máy — săn tay vẫn là nhất 🔥"
-						:	"Đội hình lấy theo `cs doihinh`, đối thủ ghép xứng tầm như battle thường."),
-				)
-				.setFooter({ text: "Cosmicstar ✨ Tự động nhưng vẫn tốn Star như thường" })
-				.setTimestamp();
+					kind === "autohunt" ?
+						`30 giây/lượt · **3 thú/lượt** · **120 Star/lượt** · kế hoạch **${started.plannedRounds} thú**\n` +
+						"Xem tiến trình: `cs autohunt trangthai` · Tắt: nút dưới hoặc `cs autohunt tat`"
+					:	`1 phút/trận · **150 Star/trận** · kế hoạch **${started.plannedRounds} trận**\n` +
+						"Xem tiến trình: `cs autobattle trangthai` · Tắt: nút dưới hoặc `cs autobattle tat`",
+				);
 			const row = new ActionRowBuilder().addComponents(
 				new ButtonBuilder().setCustomId(`B_autoStop:${userId}`).setLabel(`Tắt ${label.title}`).setStyle(ButtonStyle.Danger).setEmoji("⏹️"),
 			);

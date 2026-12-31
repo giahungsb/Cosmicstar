@@ -1,4 +1,4 @@
-// Cosmicstar v3.4.15: autohunt 30 giây/lượt, mỗi lượt bằng 3 hunt tay, phí 120 Star/lượt.
+// Cosmicstar v3.4.16: autohunt 30 giây/lượt, mỗi lượt bằng 3 hunt tay, phí 120 Star/lượt.
 //
 // Cân bằng/chống farm:
 // - Autohunt: 1 lượt / 30 giây, mỗi lượt chạy 3 hunt tay liên tiếp, phí
@@ -176,7 +176,7 @@ function summaryText(session, reason) {
 		manual: "bạn đã tắt",
 		insufficient: "hết Star",
 		expired: "hết giới hạn 2 giờ",
-		max_rounds: "đạt trần số lượt của phiên",
+		max_rounds: "đủ kế hoạch",
 		no_team: "đội hình không còn thú để đánh",
 		no_user: "không tìm thấy hồ sơ",
 		error: "gặp lỗi, phiên dừng an toàn",
@@ -193,18 +193,16 @@ function summaryText(session, reason) {
 	}
 	const rarityText = Object.entries(stats.rarityCounts || {})
 		.sort((a, b) => (RARITY_RANK[b[0]] || 0) - (RARITY_RANK[a[0]] || 0))
-		.map(([rarity, count]) => `${rarity} x${count}`)
+		.map(([rarity, count]) => `${{ common: "Thường", uncommon: "Khá hiếm", rare: "Hiếm", epic: "Sử thi", legendary: "Huyền thoại", mythical: "Thần thoại", seasonal: "Mùa lễ" }[rarity] || rarity} x${count}`)
 		.join(" · ");
 	const best = stats.best ?
-		`${stats.best.emoji} ${stats.best.name}${stats.best.isShiny ? " ✨SHINY" : ""} (${stats.best.rarity})`
+		`${stats.best.emoji} ${stats.best.name}${stats.best.isShiny ? " ✨SHINY" : ""} (${({ common: "Thường", uncommon: "Khá hiếm", rare: "Hiếm", epic: "Sử thi", legendary: "Huyền thoại", mythical: "Thần thoại", seasonal: "Mùa lễ" }[stats.best.rarity] || stats.best.rarity)})`
 	:	"—";
 	return (
-		`🏹 **Autohunt đã dừng** (${reasonText}).\n` +
-		`Lượt săn: **${stats.rounds}** · đã tiêu ${stats.spent.toLocaleString()} Star · ` +
-		`nhặt lại ${stats.earned.toLocaleString()} Star · Điểm Tinh Tú +${stats.starPoints.toLocaleString()}` +
-		`${stats.shiny ? ` · shiny x${stats.shiny}` : ""}\n` +
-		(rarityText ? `Theo bậc: ${rarityText}\n` : "") +
-		`Thú hiếm nhất phiên: **${best}**\nBật lại bằng \`cs autohunt\` nha!`
+		`🏹 **Autohunt xong** (${reasonText}) · Bắt được **${stats.rounds} thú**\n` +
+		(rarityText ? `${rarityText}\n` : "") +
+		`Hiếm nhất: **${best}**${stats.shiny ? ` · ✨ shiny x${stats.shiny}` : ""}\n` +
+		`Tiêu ${stats.spent.toLocaleString()} Star · nhặt lại ${stats.earned.toLocaleString()} Star · Điểm Tinh Tú +${stats.starPoints.toLocaleString()}`
 	);
 }
 
@@ -215,7 +213,8 @@ function statusText(session, now = Date.now()) {
 	const totalMs = Math.max(1, session.endsAt - session.startedAt);
 	const percent = Math.min(100, Math.floor(((now - session.startedAt) / totalMs) * 100));
 	const best = session.stats.best ? ` · hiếm nhất: ${session.stats.best.emoji} ${session.stats.best.name}` : "";
-	return `${label} đang chạy: **${session.stats.rounds}** lượt (${percent}% phiên), còn tối đa ~${remainMin} phút${best}. Tắt bằng \`cs ${session.kind} tat\`.`;
+	const unit = session.kind === "autobattle" ? "trận" : "thú";
+	return `${label} đang chạy · **${session.stats.rounds} ${unit}** · ${percent}% · còn ~${remainMin} phút${best}`;
 }
 
 async function persist(DataBase, session) {

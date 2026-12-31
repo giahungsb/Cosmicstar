@@ -56,7 +56,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 	const choice = interaction.options.getString("side");
 	let bet = interaction.options.getInteger("bet") || 100;
 	const words = lang?.Coinflip ?? {};
-	const userName = interaction.member?.displayName ?? interaction.user.globalName ?? interaction.user.username;
+	const userName = `<@${interaction.user.id}>`;
 
 	// Mặt đồng xu lạ (ngoài choices) báo lỗi, không tự tính thua.
 	if (choice !== "heads" && choice !== "tails") {

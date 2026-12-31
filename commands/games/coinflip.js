@@ -12,6 +12,7 @@ const tails = "🌙"; // Mặt sấp
 
 module.exports.data = {
 	name: "coinflip",
+	alias: ["cf", "tungxu"],
 	description: "Trò chơi tung đồng xu với hệ thống cược",
 	type: 1,
 	options: [
@@ -53,8 +54,15 @@ module.exports.execute = async ({ interaction, lang }) => {
 		);
 	}
 	const DataBase = useHooks.get("db");
-	const choice = interaction.options.getString("side");
-	let bet = interaction.options.getInteger("bet") || 100;
+	const rawChoice = String(interaction._coinflipChoice || interaction.options.getString("side") || "").toLowerCase();
+	const choice = ["h", "head", "heads", "ngua", "ngửa"].includes(rawChoice)
+		? "heads"
+		: ["t", "tail", "tails", "sap", "sấp"].includes(rawChoice)
+			? "tails"
+			: rawChoice;
+	const betText = String(interaction._coinflipBetText || "").toLowerCase();
+	const betAll = ["all", "tatca", "het", "hết"].includes(betText);
+	let bet = betAll ? maxBet : Number(betText.replace(/[.,]/g, "")) || interaction.options.getInteger("bet") || 100;
 	const words = lang?.Coinflip ?? {};
 	const userName = `<@${interaction.user.id}>`;
 
@@ -93,6 +101,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 		// Check if user has enough Star
 		const userDB = await DataBase.ZiUser.findOne({ userID: interaction.user.id });
 		const userBalance = userDB?.coin || 0;
+		if (betAll) bet = Math.min(userBalance, maxBet);
 
 		if (userBalance < bet) {
 			const errorEmbed = new EmbedBuilder()
@@ -179,7 +188,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 					.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
 
 				for (let i = 1; i < spinFrames.length; i += 1) {
-					await new Promise((resolve) => setTimeout(resolve, 260 + i * 55));
+					await new Promise((resolve) => setTimeout(resolve, 220 + i * 45));
 					await message.edit({
 						embeds: [
 							new EmbedBuilder()
@@ -193,7 +202,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 						],
 					}).catch(() => null);
 				}
-				await new Promise((resolve) => setTimeout(resolve, 420));
+				await new Promise((resolve) => setTimeout(resolve, 300));
 				await message.edit({ embeds: [finalEmbed] });
 			} catch (error) {
 				console.error("Coinflip error:", error);
@@ -214,4 +223,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setDescription("Có lỗi xảy ra khi thực hiện lệnh. Vui lòng thử lại!");
 		return await interaction.reply({ embeds: [errorEmbed], ephemeral: true });
 	}
+};
+
+
+module.exports.run = async ({ message, args, lang }) => {
+	const tokens = (args || []).map((token) => String(token).toLowerCase());
+	const sideTokens = ["h", "head", "heads", "ngua", "ngửa", "t", "tail", "tails", "sap", "sấp"];
+	message._coinflipChoice = tokens.find((token) => sideTokens.includes(token)) || null;
+	message._coinflipBetText = tokens.find((token) => !sideTokens.includes(token)) || null;
+	message.options = {
+		getString: () => null,
+		getInteger: () => null,
+	};
+	return module.exports.execute({ interaction: message, lang });
 };

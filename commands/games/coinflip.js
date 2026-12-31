@@ -1,6 +1,4 @@
-const { AttachmentBuilder, EmbedBuilder } = require("discord.js");
-const fs = require("fs");
-const path = require("path");
+const { EmbedBuilder } = require("discord.js");
 const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
@@ -8,16 +6,7 @@ const maxBet = 1000000;
 const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
 const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
 const starCoinEmoji = "✨"; // Star emoji
-const spinFrames = ["🪙", "✨🪙", "🌙", "⭐", "🪙✨", "🌕", "🪙"];
-let spinGif = null;
-try {
-	spinGif = Buffer.from(
-		fs.readFileSync(path.join(__dirname, "../../assets/coinflip-spin.gif.b64"), "utf8"),
-		"base64",
-	);
-} catch {}
-const spinAttachment = () =>
-	spinGif ? [new AttachmentBuilder(spinGif, { name: "coinflip-spin.gif" })] : [];
+const spinFrames = ["Ⓒ", "◐", "Ⓒ", "◑", "Ⓒ", "◒", "Ⓒ"];
 const heads = "🌕"; // Mặt ngửa
 const tails = "🌙"; // Mặt sấp
 
@@ -130,16 +119,13 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const displayChoice = choice === "heads" ? (words.head ?? "Ngửa") : (words.tail ?? "Sấp");
 
-		// Initial embed with spinning animation
-		const spinningEmbed = new EmbedBuilder()
-			.setTitle(`${starCoinEmoji} Star Coinflip`)
-			.setColor("#FFD700")
-			.setDescription(
-				`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n${spinFrames[0]} Đồng xu đang xoay...`,
-			)
-			.setThumbnail(spinGif ? "attachment://coinflip-spin.gif" : interaction.user.displayAvatarURL({ dynamic: true }));
-
-		const sent = await interaction.reply({ embeds: [spinningEmbed], files: spinAttachment(), fetchReply: true });
+		const spinLine = (frame) =>
+			`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}** ${frame}`;
+		const sent = await interaction.reply({
+			content: spinLine(spinFrames[0]),
+			allowedMentions: { parse: [] },
+			fetchReply: true,
+		});
 		const message = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => null);
 		if (!message?.edit) return sent;
 
@@ -188,33 +174,17 @@ module.exports.execute = async ({ interaction, lang }) => {
 					);
 				}
 
-				const finalEmbed = new EmbedBuilder()
-					.setTitle(`${starCoinEmoji} Star Coinflip - Kết quả`)
-					.setColor(embedColor)
-					.setDescription(
-						`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n` +
-							`${resultText}\n\n` +
-							`💰 Số dư mới: **${newBalance.toLocaleString()} Star**`,
-					)
-					.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
+				const finalText =
+					`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**, và ${win ? `bạn đã thắng **${(payout - bet).toLocaleString()} Star**` : `bạn đã mất hết **${bet.toLocaleString()} Star**`}.
+` +
+					`Số dư mới: **${newBalance.toLocaleString()} Star**`;
 
 				for (let i = 1; i < spinFrames.length; i += 1) {
 					await new Promise((resolve) => setTimeout(resolve, 220 + i * 45));
-					await message.edit({
-						embeds: [
-							new EmbedBuilder()
-								.setTitle(`${starCoinEmoji} Star Coinflip`)
-								.setColor("#FFD700")
-								.setDescription(
-									`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n` +
-									`${spinFrames[i]} Đồng xu đang xoay${".".repeat((i % 3) + 1)}`,
-								)
-								.setThumbnail(spinGif ? "attachment://coinflip-spin.gif" : interaction.user.displayAvatarURL({ dynamic: true })),
-						],
-					}).catch(() => null);
+					await message.edit({ content: spinLine(spinFrames[i]), allowedMentions: { parse: [] } }).catch(() => null);
 				}
 				await new Promise((resolve) => setTimeout(resolve, 300));
-				await message.edit({ embeds: [finalEmbed], attachments: [] });
+				await message.edit({ content: finalText, allowedMentions: { parse: [] } });
 			} catch (error) {
 				console.error("Coinflip error:", error);
 				// Tiền đã chốt thì không ghi đè kết quả bằng embed lỗi.

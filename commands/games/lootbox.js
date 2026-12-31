@@ -17,7 +17,7 @@ const gemEmoji = "💎"; // Biểu tượng đá quý
 
 module.exports.data = {
 	name: "lootbox",
-	description: "Mở lootbox để nhận rewards ngẫu nhiên! Kiểm tra inventory bằng /star",
+	description: "Mở lootbox để nhận rewards ngẫu nhiên! Kiểm tra inventory bằng /star xem",
 	type: 1,
 	options: [
 		{

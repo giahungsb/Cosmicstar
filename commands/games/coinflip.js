@@ -1,4 +1,6 @@
-const { EmbedBuilder } = require("discord.js");
+const { AttachmentBuilder, EmbedBuilder } = require("discord.js");
+const fs = require("fs");
+const path = require("path");
 const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
@@ -7,6 +9,15 @@ const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=
 const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
 const starCoinEmoji = "✨"; // Star emoji
 const spinFrames = ["🪙", "✨🪙", "🌙", "⭐", "🪙✨", "🌕", "🪙"];
+let spinGif = null;
+try {
+	spinGif = Buffer.from(
+		fs.readFileSync(path.join(__dirname, "../../assets/coinflip-spin.gif.b64"), "utf8"),
+		"base64",
+	);
+} catch {}
+const spinAttachment = () =>
+	spinGif ? [new AttachmentBuilder(spinGif, { name: "coinflip-spin.gif" })] : [];
 const heads = "🌕"; // Mặt ngửa
 const tails = "🌙"; // Mặt sấp
 
@@ -126,9 +137,10 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setDescription(
 				`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n${spinFrames[0]} Đồng xu đang xoay...`,
 			)
-			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }));
+			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
+			.setImage(spinGif ? "attachment://coinflip-spin.gif" : null);
 
-		const sent = await interaction.reply({ embeds: [spinningEmbed], fetchReply: true });
+		const sent = await interaction.reply({ embeds: [spinningEmbed], files: spinAttachment(), fetchReply: true });
 		const message = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => null);
 		if (!message?.edit) return sent;
 
@@ -198,12 +210,13 @@ module.exports.execute = async ({ interaction, lang }) => {
 									`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n` +
 									`${spinFrames[i]} Đồng xu đang xoay${".".repeat((i % 3) + 1)}`,
 								)
-								.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true })),
+								.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
+								.setImage(spinGif ? "attachment://coinflip-spin.gif" : null),
 						],
 					}).catch(() => null);
 				}
 				await new Promise((resolve) => setTimeout(resolve, 300));
-				await message.edit({ embeds: [finalEmbed] });
+				await message.edit({ embeds: [finalEmbed], attachments: [] });
 			} catch (error) {
 				console.error("Coinflip error:", error);
 				// Tiền đã chốt thì không ghi đè kết quả bằng embed lỗi.

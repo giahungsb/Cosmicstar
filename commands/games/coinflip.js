@@ -4,7 +4,7 @@ const path = require("path");
 const { useHooks } = require("zihooks");
 const { updateQuestProgress } = require("./quests.js");
 
-const maxBet = 250000;
+const maxBet = 1000000;
 const minBet = 20; // floor(bet*1.95): bet < 20 loses too much to rounding (bet=1 -> RTP 50%)
 const payoutMultiplier = 1.95; // total payout on win, RTP 97.5% before flooring
 const starCoinEmoji = "✨"; // Star emoji

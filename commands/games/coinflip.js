@@ -10,6 +10,7 @@ const starCoinEmoji = "✨"; // Star emoji
 const spinFrames = ["Ⓒ", "◐", "Ⓒ", "◑", "Ⓒ", "◒", "Ⓒ"];
 const heads = "🌕"; // Mặt ngửa
 const tails = "🌙"; // Mặt sấp
+const coinEmojiCreateFailedGuilds = new Set();
 
 module.exports.data = {
 	name: "coinflip",
@@ -123,14 +124,14 @@ module.exports.execute = async ({ interaction, lang }) => {
 		let coinEmoji = interaction.guild?.emojis?.cache?.find(
 			(emoji) => emoji.name === "cosmiccoin" && emoji.animated,
 		);
-		if (!coinEmoji && interaction.guild?.members?.me?.permissions?.has(PermissionFlagsBits.ManageGuildExpressions)) {
+		if (!coinEmoji && !coinEmojiCreateFailedGuilds.has(interaction.guild?.id) && interaction.guild?.members?.me?.permissions?.has(PermissionFlagsBits.ManageGuildExpressions)) {
 			coinEmoji = await interaction.guild.emojis
 				.create({
 					attachment: path.join(__dirname, "..", "..", "emoji", "cosmiccoin.gif"),
 					name: "cosmiccoin",
 					reason: "Emoji dong xu Cosmicstar cho coinflip",
 				})
-				.catch(() => null);
+				.catch(() => { coinEmojiCreateFailedGuilds.add(interaction.guild.id); return null; });
 		}
 		const coinMarkup = coinEmoji ? `<a:cosmiccoin:${coinEmoji.id}>` : null;
 		const spinLine = (frame) =>
@@ -140,7 +141,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			allowedMentions: { parse: [] },
 			fetchReply: true,
 		});
-		const message = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => null);
+		const message = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => { coinEmojiCreateFailedGuilds.add(interaction.guild.id); return null; });
 		if (!message?.edit) return sent;
 
 		(async () => {
@@ -163,7 +164,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				);
 
 				if (!updateResult) {
-					const fresh = await DataBase.ZiUser.findOne({ userID: interaction.user.id }).catch(() => null);
+					const fresh = await DataBase.ZiUser.findOne({ userID: interaction.user.id }).catch(() => { coinEmojiCreateFailedGuilds.add(interaction.guild.id); return null; });
 					const stillEnough = fresh && Number(fresh.coin || 0) >= bet;
 					const errorEmbed = new EmbedBuilder()
 						.setTitle(stillEnough ? "❌ Lỗi giao dịch" : "❌ Không đủ Star")
@@ -195,7 +196,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 				for (let i = 1; !coinMarkup && i < spinFrames.length; i += 1) {
 					await new Promise((resolve) => setTimeout(resolve, 220 + i * 45));
-					await message.edit({ content: spinLine(spinFrames[i]), allowedMentions: { parse: [] } }).catch(() => null);
+					await message.edit({ content: spinLine(spinFrames[i]), allowedMentions: { parse: [] } }).catch(() => { coinEmojiCreateFailedGuilds.add(interaction.guild.id); return null; });
 				}
 				await new Promise((resolve) => setTimeout(resolve, coinMarkup ? 1800 : 300));
 				await message.edit({ content: finalText, allowedMentions: { parse: [] } });

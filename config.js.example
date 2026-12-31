@@ -81,7 +81,7 @@ module.exports = {
 		 * Link mời bot
 		 * Bot's invite link
 		 */
-		InviteBot: "https://discord.com/oauth2/authorize?client_id=THAY-BANG-CLIENT-ID-CUA-BAN&permissions=2150648896&scope=bot%20applications.commands",
+		InviteBot: "https://discord.com/oauth2/authorize?client_id=THAY-BANG-CLIENT-ID-CUA-BAN&permissions=3224380720&scope=bot%20applications.commands",
 
 		/**
 		 * Link ảnh banner

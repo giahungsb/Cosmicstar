@@ -263,3 +263,6 @@ Người duy trì dự án có thể chỉnh sửa hoặc gỡ nội dung vi ph�
 ## Giấy phép
 
 Dự án được phát hành theo giấy phép trong file [LICENSE](LICENSE). Các thư mục trong `packages/` có file giấy phép riêng đi kèm.
+
+
+Coinflip dùng emoji động `cosmiccoin` nếu server đã có. Nếu chưa có và bot được cấp quyền tùy chọn **Manage Guild Expressions**, bot tự tạo emoji từ `emoji/cosmiccoin.gif`; không có quyền này bot vẫn chạy và hiện ký tự C thay thế.

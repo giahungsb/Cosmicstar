@@ -190,7 +190,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 				}
 
 				const finalText =
-					`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**, và ${win ? `bạn đã thắng **${(payout - bet).toLocaleString()} Star**` : `bạn đã mất hết **${bet.toLocaleString()} Star**`}.
+					`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**, và ${win ? `bạn đã thắng **${(payout - bet).toLocaleString()} Star**, nhận về tổng **${payout.toLocaleString()} Star**` : `bạn đã mất hết **${bet.toLocaleString()} Star**`}.
 ` +
 					`Số dư mới: **${newBalance.toLocaleString()} Star**`;
 

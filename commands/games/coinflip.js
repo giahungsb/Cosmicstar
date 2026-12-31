@@ -137,8 +137,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 			.setDescription(
 				`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n${spinFrames[0]} Đồng xu đang xoay...`,
 			)
-			.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
-			.setImage(spinGif ? "attachment://coinflip-spin.gif" : null);
+			.setThumbnail(spinGif ? "attachment://coinflip-spin.gif" : interaction.user.displayAvatarURL({ dynamic: true }));
 
 		const sent = await interaction.reply({ embeds: [spinningEmbed], files: spinAttachment(), fetchReply: true });
 		const message = sent?.edit ? sent : await interaction.fetchReply?.().catch(() => null);
@@ -210,8 +209,7 @@ module.exports.execute = async ({ interaction, lang }) => {
 									`**${userName}** đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}**\n\n` +
 									`${spinFrames[i]} Đồng xu đang xoay${".".repeat((i % 3) + 1)}`,
 								)
-								.setThumbnail(interaction.user.displayAvatarURL({ dynamic: true }))
-								.setImage(spinGif ? "attachment://coinflip-spin.gif" : null),
+								.setThumbnail(spinGif ? "attachment://coinflip-spin.gif" : interaction.user.displayAvatarURL({ dynamic: true })),
 						],
 					}).catch(() => null);
 				}

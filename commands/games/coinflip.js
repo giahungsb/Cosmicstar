@@ -119,8 +119,12 @@ module.exports.execute = async ({ interaction, lang }) => {
 
 		const displayChoice = choice === "heads" ? (words.head ?? "Ngửa") : (words.tail ?? "Sấp");
 
+		const coinEmoji = interaction.guild?.emojis?.cache?.find(
+			(emoji) => emoji.name === "cosmiccoin" && emoji.animated,
+		);
+		const coinMarkup = coinEmoji ? `<a:cosmiccoin:${coinEmoji.id}>` : null;
 		const spinLine = (frame) =>
-			`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}** ${frame}`;
+			`${userName} đã đặt **${bet.toLocaleString()} Star** vào mặt **${displayChoice.toLowerCase()}** ${coinMarkup || frame}`;
 		const sent = await interaction.reply({
 			content: spinLine(spinFrames[0]),
 			allowedMentions: { parse: [] },
@@ -179,11 +183,11 @@ module.exports.execute = async ({ interaction, lang }) => {
 ` +
 					`Số dư mới: **${newBalance.toLocaleString()} Star**`;
 
-				for (let i = 1; i < spinFrames.length; i += 1) {
+				for (let i = 1; !coinMarkup && i < spinFrames.length; i += 1) {
 					await new Promise((resolve) => setTimeout(resolve, 220 + i * 45));
 					await message.edit({ content: spinLine(spinFrames[i]), allowedMentions: { parse: [] } }).catch(() => null);
 				}
-				await new Promise((resolve) => setTimeout(resolve, 300));
+				await new Promise((resolve) => setTimeout(resolve, coinMarkup ? 1800 : 300));
 				await message.edit({ content: finalText, allowedMentions: { parse: [] } });
 			} catch (error) {
 				console.error("Coinflip error:", error);

@@ -14,7 +14,7 @@ const {
 const { fmt } = require("./gameEmbed.js");
 
 const LABELS = {
-	autohunt: { icon: "🏹", title: "Autohunt", intervalText: "30 giây/lượt, mỗi lượt bằng 3 hunt tay", costText: "120 Star/hunt, 360 Star/lượt" },
+	autohunt: { icon: "🏹", title: "Autohunt", intervalText: "30 giây/lượt, mỗi lượt bằng 3 hunt tay", costText: "120 Star/lượt x3 thú" },
 	autobattle: { icon: "⚔️", title: "Autobattle", intervalText: "1 phút/trận", costText: "150 Star/trận" },
 };
 

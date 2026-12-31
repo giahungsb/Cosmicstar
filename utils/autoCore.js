@@ -1,8 +1,8 @@
-// Cosmicstar v3.4.14: autohunt 30 giây/lượt, mỗi lượt bằng 3 hunt tay.
+// Cosmicstar v3.4.15: autohunt 30 giây/lượt, mỗi lượt bằng 3 hunt tay, phí 120 Star/lượt.
 //
 // Cân bằng/chống farm:
 // - Autohunt: 1 lượt / 30 giây, mỗi lượt chạy 3 hunt tay liên tiếp, phí
-//   120 Star/hunt (360 Star/lượt), shiny chỉ tỉ lệ
+//   120 Star cho cả lượt 3 hunt, shiny chỉ tỉ lệ
 //   gốc 2% — KHÔNG cộng bonus chuỗi liên hoàn và không tăng huntStreak,
 //   treo máy không "nóng tay" như săn tay. Điểm Tinh Tú/lootbox/thú mùa
 //   lễ tính như hunt tay (EV hunt vốn đã dưới giá, xem huntEconomy.js).
@@ -35,7 +35,7 @@ const { withLocks, userLockKey } = require("./keyedMutex.js");
 
 const AUTOHUNT_INTERVAL_MS = 30 * 1000;
 const AUTOHUNT_HUNTS_PER_TICK = 3;
-const AUTOHUNT_COST = 120; // Star/hunt, chị Quỳnh và Ánh đã chốt
+const AUTOHUNT_COST = 120; // Star cho cả lượt 3 hunt, chị Quỳnh và Ánh đã chốt
 const AUTOBATTLE_INTERVAL_MS = 60 * 1000;
 const AUTO_SESSION_MAX_MS = 2 * 60 * 60 * 1000;
 const AUTOHUNT_MAX_ROUNDS = 720; // 240 lượt x 3 hunt = 2 giờ
@@ -95,10 +95,10 @@ function rollLootbox(rng = Math.random) {
 }
 
 // Một lượt autohunt: trừ Star + cộng thú trong một update có điều kiện.
-async function performAutoHunt(DataBase, userId, now = new Date(), rng = Math.random) {
+async function performAutoHunt(DataBase, userId, now = new Date(), rng = Math.random, costOverride = AUTOHUNT_COST) {
 	const userDB = await DataBase.ZiUser.findOne({ userID: userId });
 	if (!userDB) return { ok: false, reason: "no_user" };
-	const cost = AUTOHUNT_COST;
+	const cost = Math.max(0, Number(costOverride) || 0);
 	if (Number(userDB.coin || 0) < cost) return { ok: false, reason: "insufficient", cost, coin: Number(userDB.coin || 0) };
 	const result = rollAutoHunt(userDB, now, rng);
 	const lootbox = rollLootbox(rng);
@@ -262,7 +262,7 @@ async function tick(DataBase, session, deps) {
 				if (session.stats.rounds + outcomes.length >= (session.maxRounds || maxRoundsFor(session.kind))) break;
 				const outcome = session.kind === "autobattle" ?
 					await performAutoBattle(DataBase, session.userId, new Date(now), deps.rng)
-				:	await performAutoHunt(DataBase, session.userId, new Date(now), deps.rng);
+				:	await performAutoHunt(DataBase, session.userId, new Date(now), deps.rng, i === 0 ? AUTOHUNT_COST : 0);
 				if (!outcome.ok) {
 					failure = outcome;
 					break;
@@ -342,7 +342,7 @@ async function startSession(DataBase, { kind, userId, channelId, guildId, notify
 	// Ngân sách/thời lượng chọn trước (học cơ chế OwO): quy ra trần số
 	// lượt, không vượt trần phiên 2 giờ.
 	let plannedRounds = maxRoundsFor(kind);
-	if (budget) plannedRounds = Math.min(plannedRounds, Math.floor(budget / cost));
+	if (budget) plannedRounds = Math.min(plannedRounds, Math.floor(budget / cost) * (kind === "autohunt" ? AUTOHUNT_HUNTS_PER_TICK : 1));
 	if (durationMs) {
 		const ticks = Math.max(1, Math.floor(durationMs / intervalFor(kind)));
 		plannedRounds = Math.min(plannedRounds, ticks * (kind === "autohunt" ? AUTOHUNT_HUNTS_PER_TICK : 1));
